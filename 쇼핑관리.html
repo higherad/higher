@@ -259,7 +259,6 @@
   <!-- 매크로 설정(SR_쇼핑_접수.py·SR_템플릿_수정.py가 실행 때 서버 /ext-macro-cfg로 받아감) -->
   <div id="shop-mc"><div class="box">
     <div class="ttl">매크로 설정</div>
-    <div class="sub" id="sh-mc-at"></div>
     <h4>유효키워드 개수 (자동 접수)</h4>
     <div class="ln"><span>기준 일목표</span><input data-k="cut"> 개</div>
     <div class="ln"><span>기준 미만</span>일 목표 <input data-k="underRate"> % ± <input data-k="underTol"></div>
@@ -288,7 +287,6 @@
   <!-- 접수 설정(마감) — shop/order_cfg, 서버 /shop-order와 광고주 사이트가 같은 값으로 마감 판단 -->
   <div id="shop-oc"><div class="box">
     <div class="ttl">접수 설정</div>
-    <div class="sub" id="sh-oc-at"></div>
     <h4>접수 마감</h4>
     <div class="ln"><span>마감 시각</span>매일 <input id="sh-oc-cut" type="number" min="1" max="24"> 시부터 자정까지 접수 불가 <em>(24 = 마감 없음)</em></div>
     <div class="ln"><span>접수 불가 요일</span><span id="sh-oc-days" style="display:flex;gap:8px"></span></div>
@@ -1221,7 +1219,6 @@
   const mcFillAccts = list => { $('sh-mc-accts').innerHTML = ''; const a = Object.values(list || {}); [...a, ...Array(Math.max(0, 2 - a.length)).fill({})].forEach(mcAcct); };
   window.openShopMacroCfg = () => {
     mcFill(MACRO_CFG); mcFillAccts(MACRO_CFG.accounts); $('shop-mc').querySelectorAll('.sh-mc-det').forEach(d => d.open = false);
-    $('sh-mc-at').textContent = MACRO_CFG.at ? `마지막 저장 ${MACRO_CFG.at} · ${MACRO_CFG.by || ''}` : '';
     $('shop-mc').classList.add('show');
   };
   $('sh-mc-reset').onclick = () => mcFill(MACRO_DEF);
@@ -1255,7 +1252,6 @@
   };
   window.openShopOrderCfg = () => {
     ocFill(ORDER_CFG);
-    $('sh-oc-at').textContent = ORDER_CFG.at ? `마지막 저장 ${ORDER_CFG.at} · ${ORDER_CFG.by || ''}` : '';
     $('shop-oc').classList.add('show');
   };
   $('sh-oc-reset').onclick = () => ocFill(OC_DEF);
