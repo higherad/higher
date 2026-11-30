@@ -119,6 +119,22 @@
   #shop-mc .sh-mc-det ul { margin:8px 0 0; padding-left:18px; line-height:1.7; }
   #shop-mc .foot { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
   #shop-mc .foot button { padding:8px 18px; border-radius:7px; font-size:13px; cursor:pointer; font-family:inherit; }
+  /* 접수 설정 팝업 — 매크로 설정과 같은 모양 */
+  #shop-oc { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:none; align-items:center; justify-content:center; }
+  #shop-oc.show { display:flex; }
+  #shop-oc .box { background:#fff; border-radius:16px; width:480px; max-height:90vh; overflow:auto; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  #shop-oc .ttl { font-size:17px; font-weight:700; margin-bottom:4px; }
+  #shop-oc .sub { font-size:12px; color:var(--muted); margin-bottom:16px; }
+  #shop-oc h4 { font-size:13px; margin:16px 0 8px; }
+  #shop-oc .ln { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text2); margin-bottom:8px; flex-wrap:wrap; }
+  #shop-oc .ln > span:first-child { width:110px; }
+  #shop-oc .ln em { font-style:normal; color:var(--muted); font-size:12px; }
+  #shop-oc #sh-oc-cut { width:60px; padding:6px 8px; border:1px solid var(--border); border-radius:7px; font-size:13px; text-align:center; font-family:inherit; }
+  #shop-oc #sh-oc-days label { display:flex; align-items:center; gap:3px; cursor:pointer; }
+  #shop-oc textarea { width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid var(--border); border-radius:7px; font-size:13px; font-family:inherit; resize:vertical; }
+  #shop-oc .bad { border-color:var(--danger) !important; }
+  #shop-oc .foot { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+  #shop-oc .foot button { padding:8px 18px; border-radius:7px; font-size:13px; cursor:pointer; font-family:inherit; }
   /* 접수 팝업(개별·엑셀) */
   #shop-or { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:none; align-items:center; justify-content:center; }
   #shop-or.show { display:flex; }
@@ -194,7 +210,7 @@
     <div class="filter-bar"><input id="sh-fu-q" style="width:240px" placeholder="영업점, 아이디 검색">
       <button class="btn-go" style="margin-left:auto;padding:7px 16px" onclick="openShopUser()">+ 영업점 추가</button></div>
     <div class="tbl-wrap"><table class="fx"><colgroup><col style="width:140px"><col style="width:100px"><col style="width:150px"><col style="width:160px"><col style="width:100px"><col style="width:100px"><col style="width:80px"><col><col style="width:70px"><col style="width:80px"></colgroup>
-      <thead><tr><th>가입일</th><th>최종 접수일</th><th>구분</th><th>영업점</th><th>단가(원)</th><th>아이디</th><th>캠페인 수</th><th>메모</th><th>상태</th><th>액션</th></tr></thead>
+      <thead><tr><th>가입일</th><th>최종 접수일</th><th>구분</th><th>영업점</th><th>단가(원)</th><th>아이디</th><th>캠페인 수</th><th>상태</th><th>액션</th></tr></thead>
       <tbody id="sh-user-rows"></tbody>
     </table></div>
     <div class="pagination" id="sh-user-pg"></div>
@@ -237,7 +253,6 @@
       <div class="f"><label>비즈핏 충전 아이디 <span style="font-weight:400;color:var(--muted)">(정산 충전용)</span></label><input id="sh-um-cid" maxlength="60" placeholder="BizFit 아이디" autocomplete="off"></div>
       <div class="f"><label>비즈핏 충전 비밀번호</label><input id="sh-um-cpw" maxlength="64" class="pw-masked" placeholder="BizFit 비밀번호" autocomplete="off"></div>
     </div>
-    <div class="f"><label>메모</label><input id="sh-um-memo" maxlength="200"></div>
     <div class="foot"><button class="act" id="sh-um-block" style="padding:9px 16px"></button><button class="act act-del" id="sh-um-del" style="margin-right:auto;padding:9px 16px">삭제</button><button style="border:1px solid var(--border);background:#fff" id="sh-um-cancel">취소</button><button class="btn-go" id="sh-um-save">저장</button></div>
   </div></div>
 
@@ -268,6 +283,19 @@
       <li>로그인 대기는 시간 제한 없음 — 보안문자·새 기기 등록 화면은 그 크롤 창에서 직접 처리</li>
     </ul></details>
     <div class="foot"><button style="border:1px solid var(--border);background:#fff;margin-right:auto" id="sh-mc-reset">기본값</button><button style="border:1px solid var(--border);background:#fff" onclick="document.getElementById('shop-mc').classList.remove('show')">취소</button><button class="btn-go" id="sh-mc-save">저장</button></div>
+  </div></div>
+
+  <!-- 접수 설정(마감) — shop/order_cfg, 서버 /shop-order와 광고주 사이트가 같은 값으로 마감 판단 -->
+  <div id="shop-oc"><div class="box">
+    <div class="ttl">접수 설정</div>
+    <div class="sub" id="sh-oc-at"></div>
+    <h4>접수 마감</h4>
+    <div class="ln"><span>마감 시각</span>매일 <input id="sh-oc-cut" type="number" min="1" max="24"> 시부터 자정까지 접수 불가 <em>(24 = 마감 없음)</em></div>
+    <div class="ln"><span>접수 불가 요일</span><span id="sh-oc-days" style="display:flex;gap:8px"></span></div>
+    <h4>휴무일 <span style="font-weight:400;color:var(--muted)">(공휴일 등 하루 종일 접수 불가 — 한 줄에 날짜 하나, 예: 2026-12-25)</span></h4>
+    <textarea id="sh-oc-hol" rows="6" placeholder="2026-12-25&#10;2027-01-01"></textarea>
+    <div class="sub" style="margin:10px 0 0">어드민 접수는 마감 없이 언제든 됩니다.</div>
+    <div class="foot"><button style="border:1px solid var(--border);background:#fff;margin-right:auto" id="sh-oc-reset">기본값</button><button style="border:1px solid var(--border);background:#fff" onclick="document.getElementById('shop-oc').classList.remove('show')">취소</button><button class="btn-go" id="sh-oc-save">저장</button></div>
   </div></div>
 
   <!-- 접수(개별·엑셀) — 광고주 사이트 접수와 같음 -->
@@ -609,7 +637,8 @@
     const list = picked.filter(x => ['run', 'refund'].includes(slotState(x)));
     if (!pre.length && !list.length) throw new Error('환불할 캠페인을 선택해 주세요.');
     const amt = list.reduce((a, x) => { const is = ISSUES.find(i => i.userId === x.userId && i.no === x.issueNo); return a + Math.round((is?.price || 0) * stopDays(x) / termDays(is || {})); }, 0);
-    if (!confirm([pre.length && `진행 전 ${pre.length}개: 바로 취소, 전액 환불`, list.length && `진행중 ${list.length}개: 비즈핏 강제종료 후 남은 일수 ${won(amt)}원(VAT 별도) 환불`]
+    const preSent = pre.filter(x => x.sentAt).length;
+    if (!confirm([pre.length && `진행 전 ${pre.length}개: 바로 취소, 전액 환불${preSent ? ` (그중 ${preSent}개는 엑셀을 내려받은 건 — 비즈핏에 등록됐으면 직접 강제종료해 주세요)` : ''}`, list.length && `진행중 ${list.length}개: 비즈핏 강제종료 후 남은 일수 ${won(amt)}원(VAT 별도) 환불`]
       .filter(Boolean).join('\n') + '\n\n되돌릴 수 없습니다.')) return;
     const removed = pre.length || run.length ? (await HI.shopCall('/shop-refund', { items: [...pre, ...run].map(x => ({ userId: x.userId, no: x.no })) })).removed : 0;
     const groups = {}, fails = []; let done = 0;
@@ -687,9 +716,12 @@
   const excelTerm = x => x.start >= today() ? [x.start > today() ? '익일진행' : '당일진행', termDays(x)]
     : [`접수일 지남(시작 ${md(x.start)}) — 당일진행/익일진행으로 수정`, daysBetween(today(), x.end) + 1];
   window.shopExcel = () => {
-    const rows = SLOTS.filter(x => PICKED.size ? PICKED.has(slotKey(x)) : ['wait', 'run'].includes(slotState(x)) && slotShown(x))
-      .sort(newestFirst).map(x => [String(agencyOf(userOf(x.userId)).company || '').trim(), '스모키', x.url, x.ourl || '', x.kw, ...excelTerm(x), dailyOf(x)]);
+    const list = SLOTS.filter(x => PICKED.size ? PICKED.has(slotKey(x)) : ['wait', 'run'].includes(slotState(x)) && slotShown(x)).sort(newestFirst);
+    const rows = list.map(x => [String(agencyOf(userOf(x.userId)).company || '').trim(), '스모키', x.url, x.ourl || '', x.kw, ...excelTerm(x), dailyOf(x)]);
     if (!rows.length) return alert('내보낼 접수·진행중 캠페인이 없습니다.');
+    // 내려받은 접수 캠페인 = 비즈핏 등록 시작(sentAt) — 서버가 영업점의 수정·진행 전 삭제를 막음(환불은 요청으로)
+    const sent = list.filter(x => slotState(x) === 'wait' && !x.sentAt).map(x => ({ userId: x.userId, no: x.no }));
+    if (sent.length) HI.shopCall('/shop-sent', { items: sent }).catch(e => alert(`등록 시작 표시 실패(${e.message}) — 영업점이 수정·삭제할 수 있으니 다시 내려받아 주세요.`));
     const ws = XLSX.utils.aoa_to_sheet([['영업점', '등급', '상품URL', '원부URL\n(가격비교 상품)', '순위키워드', '당일 진행 여부\n(당일진행 or 익일진행 택1)', '일수\n(1~7)', '일목표\n(최소 10)'], ...rows]);
     ws['!cols'] = [{ wch: 16 }, { wch: 10 }, { wch: 50 }, { wch: 50 }, { wch: 30 }, { wch: 26 }, { wch: 10 }, { wch: 20 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '접수');
@@ -714,7 +746,7 @@
         ${[x.url, x.ourl].map((u, i) => `<td>${safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--text2)">${esc(u)}</a>` : u ? esc(u) : i ? '-' : miss}</td>`).join('')}
         <td>${termDays(x)}</td><td>${md(x.start)}</td><td>${md(x.end)}</td><td>${dailyOf(x).toLocaleString()}</td>
         ${(r => `<td>${rk(r?.prev)}</td><td>${rk(r?.rank)}</td><td>${delta(r?.delta)}</td><td${r ? ` data-rk="${esc(slotKey(x))}" style="cursor:pointer" title="클릭하면 순위 추이 상세"` : ''}>${spark(r?.hist)}</td>`)(RANKS[slotKey(x)])}
-        <td class="void-keep"><span class="pill p-${STATE[st][1]}"${x.runAt ? ` title="${esc(x.runAt)} ${esc(x.runBy)}"` : ''}>${STATE[st][0]}</span></td></tr>`;
+        <td class="void-keep"><span class="pill p-${STATE[st][1]}"${x.runAt ? ` title="${esc(x.runAt)} ${esc(x.runBy)}"` : ''}>${STATE[st][0]}</span>${st === 'wait' && x.sentAt ? `<div style="font-size:10px;color:var(--muted)" title="엑셀 내려받음 = 비즈핏 등록 시작 — 영업점은 수정·삭제 불가">엑셀 ${md(x.sentAt.slice(0, 10))}</div>` : ''}</td></tr>`;
     }).join('') || `<tr class="empty-row"><td colspan="17">${loaded ? '조회된 캠페인이 없습니다.' : '불러오는 중…'}</td></tr>`;
   }
 
@@ -880,7 +912,8 @@
     const todo = list.filter(is => !!is.paidAt !== on);
     if (!todo.length) return alert(on ? '입금 확인할 건이 없습니다.' : '입금 취소할 건이 없습니다.');
     const who = staffName(), at = on ? kstNow().toISOString().slice(0, 16).replace('T', ' ') : null, upd = {};
-    todo.forEach(is => { const f = is.dist ? 'distPaid' : 'paid'; upd[`issues/${is.userId}/i${is.no}/${f}At`] = at; upd[`issues/${is.userId}/i${is.no}/${f}By`] = on ? who : null; });
+    // 총판 입금(distPaid)은 shop/dist_bills — 하부점이 못 읽는 경로
+    todo.forEach(is => { const [base, f] = is.dist ? ['dist_bills', 'distPaid'] : ['issues', 'paid']; upd[`${base}/${is.userId}/i${is.no}/${f}At`] = at; upd[`${base}/${is.userId}/i${is.no}/${f}By`] = on ? who : null; });
     busy(btn, async () => { await HI.shopUpdate(upd); done?.(); });
   }
   window.shopPaidGroup = (k, on, btn) => { const g = GROUPS[k]; if (g) paidMany(g.list, on, `${userOf(g.payer).company} ${g.date} `, btn); };
@@ -1108,7 +1141,7 @@
         <td>${gradePill(u)}</td>
         <td><b class="price-link" style="color:inherit" onclick="shopUserPopup('${esc(u.id)}')" title="정산 요약">${esc(u.company)}</b>${subs ? `<br><span class="tg">${open ? '▾' : '▸'} 하부점 ${subs}</span>` : ''}</td><td><span class="price-link" onclick="shopPriceLog('${esc(u.id)}')" title="단가 변경 이력">${won(u.price)}</span></td><td>${esc(u.id)}</td>
         <td>${own}</td>
-        <td>${esc(u.memo)}</td><td>${u.blocked ? '<span class="pill p-r">차단</span>' : '<span class="pill p-g">사용</span>'}</td>
+        <td>${u.blocked ? '<span class="pill p-r">차단</span>' : '<span class="pill p-g">사용</span>'}</td>
         <td><button class="act act-edit" onclick="openShopUser('${esc(u.id)}')">수정</button></td></tr>`;
     }).join('') || `<tr class="empty-row"><td colspan="12">${loaded ? '영업점이 없습니다. 영업점 추가 버튼으로 계정을 만드세요.' : '불러오는 중…'}</td></tr>`;
   }
@@ -1145,12 +1178,12 @@
   window.openShopUser = id => {
     if (!$('shop-page')) return;
     editId = id || null;
-    const u = USERS.find(x => x.id === id) || { company: '', id: '', price: '', memo: '' };
+    const u = USERS.find(x => x.id === id) || { company: '', id: '', price: '' };
     $('sh-um-title').textContent = id ? '영업점 정보 수정' : '영업점 추가';
     $('sh-um-pw-l').innerHTML = id ? '비밀번호 <span style="font-weight:400;color:var(--muted)">(바꿀 때만 입력)</span>' : '비밀번호<span class="req">*</span>';
     $('sh-um-company').value = u.company; $('sh-um-id').value = u.id; $('sh-um-id').disabled = !!id;
     $('sh-um-dist').checked = u.role === 'dist'; $('sh-um-dist-f').style.display = u.parent ? 'none' : '';  // 하부점은 총판 불가(2단계까지)
-    $('sh-um-pw').value = ''; $('sh-um-price').value = u.price; $('sh-um-memo').value = u.memo || '';
+    $('sh-um-pw').value = ''; $('sh-um-price').value = u.price;
     $('sh-um-charge-f').style.display = u.parent ? 'none' : '';
     $('sh-um-cid').value = CHARGE[u.id]?.id || ''; $('sh-um-cpw').value = CHARGE[u.id]?.pw || '';
     const bl = $('sh-um-block');  // 차단·해제는 수정 팝업 안에서만(추가할 땐 숨김)
@@ -1160,7 +1193,7 @@
   $('sh-um-cancel').onclick = () => $('shop-um').classList.remove('show');
   $('sh-um-save').onclick = () => busy($('sh-um-save'), async () => {
     const d = { isNew: !editId, dist: $('sh-um-dist').checked, id: $('sh-um-id').value.trim(), company: $('sh-um-company').value.trim(), pw: $('sh-um-pw').value,
-      price: parseInt($('sh-um-price').value), memo: $('sh-um-memo').value.trim(), cid: $('sh-um-cid').value.trim(), cpw: $('sh-um-cpw').value };
+      price: parseInt($('sh-um-price').value), cid: $('sh-um-cid').value.trim(), cpw: $('sh-um-cpw').value };
     if (!d.cid !== !d.cpw) throw new Error('비즈핏 충전 아이디·비밀번호를 둘 다 입력하거나 둘 다 비워 주세요.');
     if (!d.company || !d.id || !(d.price > 0) || (!editId && !d.pw)) throw new Error('필수 항목을 입력해 주세요.');
     await HI.shopCall('/shop-user', d);
@@ -1208,6 +1241,34 @@
     });
     if (bad) return alert('빨간 칸을 확인해 주세요. (숫자 칸은 0 이상 정수, 템플릿은 KW-000 형식, 계정은 아이디·비밀번호 둘 다)');
     busy($('sh-mc-save'), async () => { await HI.shopUpdate({ macro_cfg: { ...out, accounts, at: nowStr(), by: staffName() } }); $('shop-mc').classList.remove('show'); });
+  };
+  // 접수 설정 — shop/order_cfg {cutoff, off(접수 불가 JS 요일 숫자를 이은 문자열, '06' = 일·토 — RTDB가 빈 목록을 버려서 문자열), holidays}, 기본값 = 서버 order_cfg 기본(17시·토일)
+  let ORDER_CFG = {};
+  const OC_DEF = { cutoff: 17, off: '06', holidays: [] };
+  $('sh-oc-days').innerHTML = [...'일월화수목금토'].map((d, i) => `<label><input type="checkbox" value="${i}">${d}</label>`).join('');
+  const ocFill = c => {
+    $('sh-oc-cut').value = c.cutoff ?? OC_DEF.cutoff;
+    const off = c.off ?? OC_DEF.off;
+    $('sh-oc-days').querySelectorAll('input').forEach(el => { el.checked = String(off).includes(el.value); });
+    $('sh-oc-hol').value = (c.holidays || []).join('\n');
+    $('sh-oc-cut').classList.remove('bad'); $('sh-oc-hol').classList.remove('bad');
+  };
+  window.openShopOrderCfg = () => {
+    ocFill(ORDER_CFG);
+    $('sh-oc-at').textContent = ORDER_CFG.at ? `마지막 저장 ${ORDER_CFG.at} · ${ORDER_CFG.by || ''}` : '저장한 적 없음 — 기본값(17시 마감·토일 접수 불가) 적용 중';
+    $('shop-oc').classList.add('show');
+  };
+  $('sh-oc-reset').onclick = () => ocFill(OC_DEF);
+  $('sh-oc-save').onclick = () => {
+    const cut = $('sh-oc-cut').value.trim(), okCut = /^\d+$/.test(cut) && +cut >= 1 && +cut <= 24;
+    const lines = $('sh-oc-hol').value.split(/[\s,]+/).filter(Boolean);
+    const okHol = lines.every(s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00Z')));
+    $('sh-oc-cut').classList.toggle('bad', !okCut); $('sh-oc-hol').classList.toggle('bad', !okHol);
+    if (!okCut || !okHol) return alert('빨간 칸을 확인해 주세요. (마감 시각 1~24, 휴무일은 2026-12-25 형식)');
+    const off = [...$('sh-oc-days').querySelectorAll('input:checked')].map(el => el.value).join('');
+    if (off.length === 7) return alert('모든 요일을 접수 불가로 할 수 없습니다.');
+    const holidays = [...new Set(lines)].filter(s => s >= today()).sort();  // 지난 날짜는 저장 안 함
+    busy($('sh-oc-save'), async () => { await HI.shopUpdate({ order_cfg: { cutoff: +cut, off, holidays, at: nowStr(), by: staffName() } }); $('shop-oc').classList.remove('show'); });
   };
   // 단가 변경 이력 팝업 — 기록은 서버(/shop-user)가 단가가 바뀔 때만 남김
   window.shopPriceLog = id => {
@@ -1297,12 +1358,15 @@
     const v = demoView(raw);
     USERS = Object.entries(v.users || {}).map(([id, u]) => ({ id, ...u })).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     // 하이어가 받을 돈 기준 — 하부점 발급 건(dist)은 총판에게 총판 단가로 청구, 입금 확인도 총판 입금(distPaidAt)
-    ISSUES = Object.entries(v.issues || {}).flatMap(([uid, o]) => Object.values(o || {}).map(x => ({ ...x, userId: uid,
+    // 총판 쪽 금액(distUnit·distPrice·distRefund·distPaid*, 슬롯 distRefundAmt)은 shop/dist_bills/{하부점}/i{no}·s{no}에 따로 있어 합쳐 씀
+    const DB = v.dist_bills || {};
+    ISSUES = Object.entries(v.issues || {}).flatMap(([uid, o]) => Object.values(o || {}).map(x => ({ ...x, ...DB[uid]?.[`i${x.no}`] })).map(x => ({ ...x, userId: uid,
       subPrice: x.price, price: x.dist ? x.distPrice : x.price, refund: (x.dist ? x.distRefund : x.refund) || 0, paidAt: x.dist ? x.distPaidAt || '' : x.paidAt || '',
       paidBy: x.dist ? x.distPaidBy : x.paidBy, unitShown: x.dist ? x.distUnit : x.unit })));
     PRICE_LOG = v.price_log || {}; SETTLE = v.settle || {}; PENDING = v.pending_refunds || {}; CHARGE = v.charge_accts || {}; MACRO_CFG = v.macro_cfg || {}; PENDING_DRAW?.();
     RANKS = Object.fromEntries(Object.entries(v.ranks || {}).flatMap(([uid, o]) => Object.entries(o || {}).map(([k, r]) => [`${uid}|${k.slice(1)}`, r])));
-    SLOTS = Object.entries(v.slots || {}).flatMap(([uid, o]) => Object.values(o || {}).map(x => ({ ...x, userId: uid })));
+    SLOTS = Object.entries(v.slots || {}).flatMap(([uid, o]) => Object.values(o || {}).map(x => ({ ...x, ...DB[uid]?.[`s${x.no}`], userId: uid })));
+    ORDER_CFG = v.order_cfg || {};
     loaded = true;
     renderAll();
   });
