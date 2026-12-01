@@ -129,6 +129,7 @@
   const fmt  =n=>n?Number(n).toLocaleString():'';
   const gcls =n=>({대행사:'agency',직광고주:'direct',유입플:'youpfl',SR:'sr',기타:'etc'})[n]||'solo';
   const COLORS={agency:'34,197,94',direct:'245,158,11',youpfl:'168,85,247',solo:'59,130,246',sr:'225,29,72',etc:'100,116,139'};
+  const glbl =n=>n==='SR'?'쇼핑 SR':n; // 저장 데이터의 그룹명은 'SR' 그대로, 표시만 변경
   const esc  =s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
   function toast(msg,type='ok'){
@@ -672,11 +673,11 @@
 
         // 구분 셀
         const groupCell=isFirst
-          ?`<td rowspan="${stores.length}" style="background:${bgDeep};${topB}border-bottom:2px solid ${border};font-weight:800;text-align:center;vertical-align:middle;color:#1e293b">${g.name}</td>`
+          ?`<td rowspan="${stores.length}" style="background:${bgDeep};${topB}border-bottom:2px solid ${border};font-weight:800;text-align:center;vertical-align:middle;color:#1e293b">${glbl(g.name)}</td>`
           :'';
         // 총합계 셀
         const totalCell=isFirst
-          ?`<td rowspan="${stores.length}" style="background:${bgDeep};${topB}border-bottom:2px solid ${border};font-weight:800;text-align:center;vertical-align:middle;white-space:nowrap;color:#1e293b">${fmt(g.gSum)}<span class="ac-badge ac-badge-${cls}">${g.name}</span></td>`
+          ?`<td rowspan="${stores.length}" style="background:${bgDeep};${topB}border-bottom:2px solid ${border};font-weight:800;text-align:center;vertical-align:middle;white-space:nowrap;color:#1e293b">${fmt(g.gSum)}<span class="ac-badge ac-badge-${cls}">${glbl(g.name)}</span></td>`
           :'';
 
         // 월별 합계 셀 (업체별)
@@ -793,7 +794,7 @@
     const{groupSums,total}=r;
     let csv='\uFEFF구분,업체명,NS트래픽,NP트래픽,NP저장,N자동완성,방문미션,KKO상품찜,합계,총합계\n';
     groupSums.forEach(g=>(g.stores||[]).forEach((s,i)=>{
-      csv+=`${i===0?g.name:''},${s.name},${s.ns||''},${s.np||''},${s.nps||''},${s.na||''},${s.vm||''},${s.kko||''},${s.sum||''},${i===0?g.gSum:''}\n`;
+      csv+=`${i===0?glbl(g.name):''},${s.name},${s.ns||''},${s.np||''},${s.nps||''},${s.na||''},${s.vm||''},${s.kko||''},${s.sum||''},${i===0?g.gSum:''}\n`;
     }));
     csv+=`,총합,${total.ns||''},${total.np||''},${total.nps||''},${total.na||''},${total.vm||''},${total.kko||''},${total.sum||''}\n`;
     return csv;
