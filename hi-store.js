@@ -82,6 +82,7 @@ const P = {
   ranks:          `${ROOT}/ranks`,
   adClassify:     `${ROOT}/ad_classify`,
   kwCategories:   `${ROOT}/kw_categories`,  // 순위키워드 분류 [{name, keywords:[...]}] — 접수 시 캠페인 category로 저장
+  npRules:        `${ROOT}/np_rules`,       // 키워드 찾기 설정(직원 공용 1벌, 없으면 등록툴 기본값)
   planB:          `${ROOT}/planb`,          // Plan-B 설정 {enabled, excludeWords:[...]} — google-pipeline planb.py가 읽음
   rankBase:       `${ROOT}/rank_base`,       // MID별 시작일 기준순위 {date, rank} — google-pipeline이 14시에 통째로 저장
   pipeline:       `${ROOT}/pipeline`,
@@ -896,6 +897,8 @@ const HI = {
   kwCategoryOf,
   async getKwCategories() { return Object.values((await get(ref(db, P.kwCategories))).val() || {}); },
   saveKwCategories(list) { return set(ref(db, P.kwCategories), list); },
+  async getNpRules() { return (await get(ref(db, P.npRules))).val(); },
+  saveNpRules(r) { return set(ref(db, P.npRules), r || null); },
   async getPlanB() { return (await get(ref(db, P.planB))).val() || {}; },
   savePlanB(cfg) { return set(ref(db, P.planB), cfg); },
   // Plan-B 변경 내역(최근 14일, 서버가 정리) — 날짜 목록·그날 캠페인 목록은 작고, 조각(pieces)은 엑셀 받을 때만 읽음
