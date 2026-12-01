@@ -847,7 +847,12 @@ const HI = {
     await set(ref(db, `${P.dispatch}/${key}`), { ...entry, status: 'pending', createdAt: nowIso() });
     return key;
   },
-  updateScheduleDispatch(id, patch) { return update(ref(db, `${P.dispatch}/${id}`), patch); },
+  // 하위 경로 update는 지워진 항목(완료 2일 정리·취소·재분류)을 그 필드만 가진 유령 항목으로 되살리므로 존재 확인 후 씀
+  async updateScheduleDispatch(id, patch) {
+    const root = id.split('/')[0];
+    if (!(await get(ref(db, `${P.dispatch}/${root}/status`))).exists()) throw new Error('이미 처리되었거나 삭제된 예약 항목입니다 — 새로고침 후 다시 확인하세요.');
+    return update(ref(db, `${P.dispatch}/${id}`), patch);
+  },
   // 예약 항목·조각 수를 한 번에(원자적) — 키는 schedule 기준 상대경로('dispatch/{id}', 'batches/{key}/total' 등)
   updateSchedule(patch) {
     const bad = Object.keys(patch).filter(k => !/^(dispatch|batches)\//.test(k));
