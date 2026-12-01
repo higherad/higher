@@ -1288,13 +1288,16 @@ window.toggleProdPanel = function(e) {
         .np-rules label { display:flex; flex-direction:column; gap:3px; color:var(--text2); font-weight:600; }
         .np-rules input { padding:5px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px; font-family:inherit; width:100%; box-sizing:border-box; }
       </style>`;
-  function npFillRules(root, r) {
-    const q = id => root.querySelector('#np-' + id);
+  // 분류 → 꼬리키워드 칸에 보여줄 업종(엔진 segments.js 키). 기타 = 위에 안 든 업종 전부. 숨긴 업종 값도 그대로 보냄(엔진이 업종을 다르게 잡을 수 있어서)
+  const NP_CAT_SEGS = { 맛집: ['restaurant'], 뷰티: ['hairshop', 'nailshop'], 병원: ['hospital', 'pharmacy'] };
+  const npSegShown = cat => !cat ? () => true : NP_CAT_SEGS[cat] ? seg => NP_CAT_SEGS[cat].includes(seg) : seg => !Object.values(NP_CAT_SEGS).flat().includes(seg);
+  function npFillRules(root, r, cat = '') {
+    const q = id => root.querySelector('#np-' + id), shown = npSegShown(cat);
     NP_RULE_NUM.forEach(k => q(k).value = r[k] ?? '');
     q('excludeName').checked = !!r.excludeName;
     q('required').value = (r.required || []).join(', '); q('exclude').value = (r.exclude || []).join(', ');
-    if (r.tailSets) q('tails').innerHTML = Object.entries(r.tailSets).map(([seg, v]) =>
-      `<span style="font-weight:600;color:var(--text2);white-space:nowrap;">${escProd(npSegLabels[seg] || seg)}</span><input data-seg="${escProd(seg)}" value="${escProd(v.join(', '))}">`).join('');
+    if (r.tailSets) q('tails').innerHTML = Object.entries(r.tailSets).map(([seg, v]) => { const hide = shown(seg) ? '' : ' style="display:none;"';
+      return `<span${hide || ' style="font-weight:600;color:var(--text2);white-space:nowrap;"'}>${escProd(npSegLabels[seg] || seg)}</span><input data-seg="${escProd(seg)}" value="${escProd(v.join(', '))}"${hide}>`; }).join('');
   }
   function npReadRules(root) {
     const q = id => root.querySelector('#np-' + id);
@@ -1325,8 +1328,9 @@ window.toggleProdPanel = function(e) {
       </div>
       ${npRulesHtml()}
       <div style="display:flex;align-items:center;gap:8px;margin:12px 0 8px;">
-        <button type="button" id="np-go" onclick="npStart()" class="btn-save" style="padding:6px 16px;">시작</button>
-        <span id="np-prog" style="font-size:11px;color:var(--text2);">규칙 불러오는 중…</span>
+        <button type="button" id="np-save" onclick="npSaveRules()" class="btn-cancel" style="padding:6px 12px;flex-shrink:0;" disabled>설정 저장</button>
+        <span id="np-prog" style="flex:1;min-width:0;font-size:11px;color:var(--text2);">규칙 불러오는 중…</span>
+        <button type="button" id="np-go" onclick="npStart()" class="btn-save" style="padding:6px 16px;flex-shrink:0;">시작</button>
       </div>
       <details id="np-mat" style="font-size:11px;margin-bottom:8px;display:none;"><summary style="cursor:pointer;font-weight:700;color:var(--text2);">추출 재료</summary><div id="np-mat-body" style="margin-top:6px;max-height:22vh;overflow-y:auto;"></div></details>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
@@ -1357,11 +1361,15 @@ window.toggleProdPanel = function(e) {
     np = { mid, panel, ac: null, rows: [], out: [], sel: new Set(), busy: false };   // rows = 범위 안(유효), out = 범위 밖(완료 뒤)
     const run = np;
     try {
-      const [j, saved] = await Promise.all([npFetchRules(), npSavedRules(), Object.keys(guideAllow).length ? null : loadGuide().catch(e => console.warn('가이드 불러오기 실패:', e))]);
+      const [j, saved] = await Promise.all([npFetchRules(), npSavedRules()]);
       if (np !== run) return;
-      const cat = npSlotCat(mid);   // 저장 설정(없으면 등록툴 설정) 위에 분류별 가이드 가능 키워드
-      npFillRules(panel, npRulesForCat(saved || j.rules, cat));
-      npEl('np-prog').textContent = `등록툴 ${j.version}` + (guideAllow[cat]?.length ? ` · ${cat} 가이드 키워드 적용` : '')
+      // 가이드_접수 켜짐 = 저장 설정 위에 분류별 가이드 가능 키워드, 꺼짐 = 저장 설정(없으면 등록툴 설정) 그대로
+      const cat = npSlotCat(mid), useGuide = guideModeOn && !!guideAllow[cat]?.length;
+      run.guide = useGuide; run.defaults = j.rules;
+      // 설정 저장 = 일괄 설정과 같은 hi/np_rules. 가이드_접수 켜짐이면 칸에 가이드 규칙이 덮여 있어 막음
+      const sv = npEl('np-save'); sv.disabled = useGuide; sv.title = useGuide ? '가이드_접수가 켜져 있어 가이드 규칙으로 찾는 중 — 끄면 저장할 수 있어요' : '이 설정을 저장해 다음부터 상세·일괄 키워드 찾기에 씀';
+      npFillRules(panel, useGuide ? npRulesForCat(saved || j.rules, cat) : (saved || j.rules), cat);
+      npEl('np-prog').textContent = `등록툴 ${j.version}` + (useGuide ? ` · ${cat} 가이드 키워드 적용` : saved ? ' · 저장된 설정' : '')
         + (j.latest && j.latest !== j.version ? ` · 웹스토어 최신 ${j.latest} — 등록툴 깔린 PC에서 '등록툴 업데이트' 필요` : '');
     } catch (e) { if (np === run) npEl('np-prog').textContent = '규칙 불러오기 실패: ' + (e.message || e); }
   };
@@ -1483,6 +1491,17 @@ window.toggleProdPanel = function(e) {
     const el = document.getElementById(inputId); if (!el) return;
     el.value = kws.join(','); updateKwCount();
   };
+  // 저장 판정은 일괄 설정 팝업과 같음 — 등록툴 기본값과 같으면 지움(null)
+  const npSameAsDefault = (d, r) => d && NP_RULE_NUM.every(k => Number(d[k]) === r[k]) && !!d.excludeName === r.excludeName && !r.required.length && !r.exclude.length
+    && JSON.stringify(d.tailSets || {}) === JSON.stringify(r.tailSets || {});
+  window.npSaveRules = async function() {
+    if (!np || np.guide) return;
+    const r = npReadRules(np.panel), btn = npEl('np-save');
+    btn.disabled = true;
+    try { await HI.saveNpRules(npSameAsDefault(np.defaults, r) ? null : r); npToast('키워드 찾기 설정을 저장했습니다'); }
+    catch (e) { alert('저장 실패: ' + (e.message || e)); }
+    if (np) btn.disabled = false;
+  };
   window.npStart = async function() {
     if (!np) return;
     if (np.busy) { np.ac.abort(); return; }   // 진행 중이면 멈춤
@@ -1505,7 +1524,7 @@ window.toggleProdPanel = function(e) {
     if (!last || last.type === 'progress' || last.type === 'kw' || last.type === 'detail') { prog.textContent = '서버 연결이 끊겼습니다'; npRender(); return; }
     if (last.type === 'stopped') { prog.textContent = '멈춤'; npRender(); return; }
     if (last.type === 'error') { prog.textContent = last.message === '중단됨' ? '멈춤' : '실패: ' + last.message; npRender(); return; }
-    const named = npDropName(last, [run.detail?.name, allSlots.find(s => s.mid === run.mid)?.storeName], run.detail);
+    const named = run.guide ? npDropName(last, [run.detail?.name, allSlots.find(s => s.mid === run.mid)?.storeName], run.detail) : 0;   // 상호명 금지 = 가이드 규칙
     run.rows = last.rows; run.out = last.out || []; run.sel = new Set();
     prog.textContent = `완료 · 유효 ${last.rows.length}개 (검색량 있음 ${last.a.length} · 없음 ${last.b.length}) · C급 ${(last.c || []).length}${named ? ` · 업체명 든 키워드 ${named}개 뺌` : ''}${last.failed ? ` · 조회 실패 ${last.failed}건` : ''}${last.nameFallback ? ' · 업체명 키워드 추가' : ''} · 등록툴 ${last.version}`;
     npRender();
@@ -2971,7 +2990,7 @@ window.toggleProdPanel = function(e) {
     paint();
   }
   // 키워드 찾기 설정 — 저장하면 hi/np_rules(직원 공용)에 남아 상세 패널·일괄 둘 다 그 값으로 시작, 등록툴 기본값과 같으면 지움(null).
-  // 제목 옆 ↻ = 칸을 등록툴 기본값으로(저장은 '저장'을 눌러야). 실행 때 캠페인 분류의 가이드 가능 키워드를 그 위에 덮음
+  // 제목 옆 ↻ = 칸을 등록툴 기본값으로(저장은 '저장'을 눌러야). 가이드_접수 켜짐이면 실행 때 캠페인 분류의 가이드 가능 키워드를 그 위에 덮음
   async function kfOpenSettings(ov) {
     const so = document.createElement('div');
     so.className = 'modal-overlay';
@@ -2999,9 +3018,7 @@ window.toggleProdPanel = function(e) {
     so.querySelector('#kf-set-reset').onclick = () => { if (defaults) npFillRules(so, defaults); };
     so.querySelector('#kf-set-save').onclick = async () => {
       const r = npReadRules(so);
-      const same = defaults && NP_RULE_NUM.every(k => Number(defaults[k]) === r[k]) && !!defaults.excludeName === r.excludeName && !r.required.length && !r.exclude.length
-        && JSON.stringify(defaults.tailSets || {}) === JSON.stringify(r.tailSets || {});
-      try { await HI.saveNpRules(same ? null : r); so.remove(); }
+      try { await HI.saveNpRules(npSameAsDefault(defaults, r) ? null : r); so.remove(); }
       catch (e) { fail('저장 실패: ' + (e.message || e)); }
     };
   }
@@ -3014,8 +3031,9 @@ window.toggleProdPanel = function(e) {
     if (!confirm(`MID ${todo.length}개(대기 캠페인 ${nSlots}건)를 차례로 키워드 찾기 → 접수 전환합니다.\n한 건에 수 분 걸릴 수 있고, 창을 닫으면 멈춥니다. 계속할까요?`)) return;
     kfRun = { ac: new AbortController(), stop: false };
     runBtn.textContent = '■ 멈춤'; todo.forEach(x => x.res = '대기'); paint();
-    // 기준 = 저장 설정(없으면 등록툴 설정), MID마다 그 캠페인 분류의 가이드 가능 키워드를 덮음
-    const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules(), Object.keys(guideAllow).length ? null : loadGuide().catch(e => console.warn('가이드 불러오기 실패:', e))]);
+    // 기준 = 저장 설정(없으면 등록툴 설정)
+    const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules()]);
+    const useGuide = guideModeOn;   // 실행 시작 때 가이드_접수 켜짐이면 MID마다 분류별 가이드 가능 키워드·업체명 거르기, 꺼짐이면 저장 설정 그대로
     const base = saved || j?.rules || null;
     let ok = 0;
     for (const x of todo) {
@@ -3025,7 +3043,7 @@ window.toggleProdPanel = function(e) {
       if (x !== todo[0]) { x.res = '차단 방지 대기(15초)'; paint(); await kfSleep(15000, kfRun.ac); if (kfRun.stop) { x.res = '멈춤'; break; } }
       x.res = '찾는 중…'; paint();
       let last, detail = null;
-      const rules = npRulesForCat(base, x.slots.find(s => s.category)?.category) || undefined;
+      const rules = (useGuide ? npRulesForCat(base, x.slots.find(s => s.category)?.category) : base) || undefined;
       for (;;) {   // 다른 사람 사용 중이면 같은 MID 다시
         kfRun.ac = new AbortController();
         last = await npFindStream({ mid: x.mid, rules }, kfRun.ac, m => { if (m.type === 'progress') { x.res = m.text; paint(); } else if (m.type === 'detail') detail = m.detail; });
@@ -3035,7 +3053,7 @@ window.toggleProdPanel = function(e) {
       }
       if (kfRun.stop) { x.res = '멈춤'; break; }
       if (!last || last.type !== 'done') { x.res = '실패: ' + (last?.message || '서버 연결이 끊겼습니다'); paint(); continue; }
-      npDropName(last, [detail?.name, x.slots[0].storeName], detail || {});
+      if (useGuide) npDropName(last, [detail?.name, x.slots[0].storeName], detail || {});
       if (!last.rows.length) { x.res = `유효키워드 없음 — 전환 안 함${last.failed ? ` (조회 실패 ${last.failed}건)` : ''}`; paint(); continue; }
       const a = last.a.join(','), b = last.b.join(','), c = (last.c || []).join(','), kw = joinAB(a, b);
       const slots = x.slots.filter(s => allSlots.find(y => y._key === s._key)?.status === 'pending');   // 도는 사이 다른 데서 바뀐 건 제외
@@ -4349,7 +4367,7 @@ window.toggleProdPanel = function(e) {
   // 진짜 신규 오픈("접수" 버튼)만 이 진입점을 타서 애드로그는 켬으로 초기화
   async function openSubmitModal(target) {
     adlogAutoOn = true;
-    kwAFixedOn = false; kwAFixedDraft = false;
+    kwAFixedOn = false; kwAFixedDraft = true;   // A급 고정은 기본 켬(키워드 분할과 같이 적용 눌러야 반영)
     scheduleConfig = null;
     scheduleDraftRows = [{ time: '10:00', pct: 100 }];
     scheduleKwSplit = false;
@@ -4810,7 +4828,7 @@ window.toggleProdPanel = function(e) {
           <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#92400e;margin-bottom:8px;">
             <span>📋 가이드 분류별 시간대</span>
             <span class="ha-switch"><input type="checkbox" id="sch-bycat-on" ${scheduleByCatDraft?'checked':''} onchange="onScheduleByCatToggle(this.checked)"><span class="ha-switch-track"></span></span>
-            <span style="font-size:11px;font-weight:400;color:var(--text2);">10개 미만 조각은 비율이 가장 큰 시간대에 합침</span>
+            <span style="font-size:11px;font-weight:400;color:var(--text2);">10개 미만 조각은 마지막 시간대에 합침</span>
           </label>` : ''}
           <div id="schedule-rows"></div>
           <div id="schedule-editor-warn" style="font-size:11px;color:var(--danger);font-weight:600;margin-top:6px;display:none;"></div>
@@ -5466,14 +5484,17 @@ window.toggleProdPanel = function(e) {
   // 분류별인데 분류·시간대를 못 찾은 캠페인(업체명 목록, 중복 없음)
   const scheduleNoCatRows = () => scheduleByCatDraft
     ? [...new Map(scheduleValidationRows.filter(r => !scheduleCatDraft[slotCategory(r._slotKey)]?.length).map(r => [r._slotKey, r.업체명 || r._slotKey])).values()] : [];
-  // 행 하나에 쓸 시간대 — 분류별이면 그 분류 시간대, 최소 수량(10, 총목표 100) 미만 조각은 비율 가장 큰 시간대에 합침
+  // 행 하나에 쓸 시간대 — 분류별이면 그 분류 시간대, 최소 수량(10, 총목표 100) 미만 조각은 마지막(가장 늦은) 시간대에 합침
   function rowSchedule(row, schedule, cats = scheduleCatConfig) {
     const times = cats ? cats[slotCategory(row._slotKey)] : null;
     if (!times?.length) return schedule;
     const min = row._daysMultiplied ? 100 : 10;
     const n = lrm(times.map((t, i) => ({ id: i, ratio: t.pct })), row.일목표 || 0);
-    const big = times.reduce((b, t, i) => t.pct > times[b].pct ? i : b, 0);
-    times.map((_, i) => i).sort((a, b) => times[a].pct - times[b].pct).forEach(i => { if (i !== big && n[i] < min) { n[big] += n[i]; n[i] = 0; } });
+    const order = times.map((_, i) => i).sort((a, b) => times[a].time.localeCompare(times[b].time)), last = order[order.length - 1];
+    order.forEach(i => { if (i !== last && n[i] < min) { n[last] += n[i]; n[i] = 0; } });
+    // 마지막 시간대 자체가 모자라면 남은 것 중 가장 늦은 시간대로 넘김
+    const kept = order.filter(i => i !== last && n[i] > 0);
+    if (n[last] < min && kept.length) { n[kept[kept.length - 1]] += n[last]; n[last] = 0; }
     const out = times.map((t, i) => ({ time: t.time, pct: n[i] })).filter(t => t.pct > 0);
     return out.length ? out : times;
   }
