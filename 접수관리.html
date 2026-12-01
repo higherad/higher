@@ -4356,7 +4356,8 @@ window.toggleProdPanel = function(e) {
     scheduleKwSplitDraft = { on:true }; // 키워드 분할은 기본 켬(적용 눌러야 반영)
     if (!guideRules.length) { try { await loadGuide(); } catch (e) { console.warn('가이드 불러오기 실패 — 풀스택 탭 비율 없음:', e); } }
     // 가이드에 분류별 시간대가 있으면 편집기 기본 = 분류별 시간대(적용은 직원이 눌러야 함)
-    scheduleByCat = false; scheduleByCatDraft = Object.keys(guideTimes).length > 0;
+    scheduleCatConfig = null; scheduleByCatDraft = Object.keys(guideTimes).length > 0;
+    scheduleCatDraft = JSON.parse(JSON.stringify(guideTimes));
     return renderSubmitModal(target);
   }
 
@@ -4806,19 +4807,12 @@ window.toggleProdPanel = function(e) {
             <button type="button" onclick="clearScheduleConfig()" style="padding:5px 12px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;background:var(--panel);cursor:pointer;">끄기</button>
           </div>
           ${Object.keys(guideTimes).length ? `
-          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#92400e;margin-bottom:4px;">
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#92400e;margin-bottom:8px;">
             <span>📋 가이드 분류별 시간대</span>
             <span class="ha-switch"><input type="checkbox" id="sch-bycat-on" ${scheduleByCatDraft?'checked':''} onchange="onScheduleByCatToggle(this.checked)"><span class="ha-switch-track"></span></span>
-          </label>
-          <div id="sch-bycat-note" style="font-size:11px;color:var(--text2);margin-bottom:8px;line-height:1.6;display:${scheduleByCatDraft?'block':'none'};">
-            ${Object.entries(guideTimes).map(([c, t]) => `<b>${escProd(c)}</b> ${t.map(r => `${r.time}(${r.pct}%)`).join(' · ')}`).join('<br>')}
-            <br>※ 분류·시간대가 없는 캠페인만 아래 시간 사용 · 10개 미만 조각은 비율이 가장 큰 시간대에 합침
-          </div>` : ''}
+            <span style="font-size:11px;font-weight:400;color:var(--text2);">10개 미만 조각은 비율이 가장 큰 시간대에 합침</span>
+          </label>` : ''}
           <div id="schedule-rows"></div>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
-            <button type="button" onclick="addScheduleRow()" style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;background:var(--panel);cursor:pointer;">+ 시간 추가</button>
-            <span id="schedule-sum-note" style="font-size:12px;color:var(--muted);"></span>
-          </div>
           <div id="schedule-editor-warn" style="font-size:11px;color:var(--danger);font-weight:600;margin-top:6px;display:none;"></div>
           <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;">
           <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#92400e;margin-top:8px;">
@@ -5464,12 +5458,17 @@ window.toggleProdPanel = function(e) {
   // scheduleKwSplitDraft=편집 중인 체크박스(적용 전)
   let scheduleKwSplit = false;
   let scheduleKwSplitDraft = { on:true };
-  // 가이드 분류별 시간대 — 켜면 캠페인마다 자기 분류의 가이드 시간대·비율로 나눔(편집기 시간 행은 분류·시간대 못 찾은 캠페인에만)
-  let scheduleByCat = false, scheduleByCatDraft = false;
+  // 가이드 분류별 시간대 — 켜면 캠페인마다 자기 분류 시간대·비율로 나눔. 편집기 기본값 = 가이드 시트 '시간대' 열, 이 팝업에서 고친 값은 이번 접수만
+  // scheduleCatDraft = 편집 중 {분류: [{time,pct}]}, scheduleCatConfig = 적용된 값(null = 분류별 꺼짐). 분류(또는 그 분류 시간대) 없는 캠페인이 있으면 적용 막음
+  let scheduleByCatDraft = false, scheduleCatDraft = {}, scheduleCatConfig = null;
   const slotCategory = key => { const s = allSlots.find(x => x._key === key); return s?.category || (s ? HI.kwCategoryOf(s.rankKeyword, guideCats) : ''); };
+  const scheduleDraftCats = () => scheduleByCatDraft ? scheduleCatDraft : null;
+  // 분류별인데 분류·시간대를 못 찾은 캠페인(업체명 목록, 중복 없음)
+  const scheduleNoCatRows = () => scheduleByCatDraft
+    ? [...new Map(scheduleValidationRows.filter(r => !scheduleCatDraft[slotCategory(r._slotKey)]?.length).map(r => [r._slotKey, r.업체명 || r._slotKey])).values()] : [];
   // 행 하나에 쓸 시간대 — 분류별이면 그 분류 시간대, 최소 수량(10, 총목표 100) 미만 조각은 비율 가장 큰 시간대에 합침
-  function rowSchedule(row, schedule, byCat = scheduleByCat) {
-    const times = byCat ? guideTimes[slotCategory(row._slotKey)] : null;
+  function rowSchedule(row, schedule, cats = scheduleCatConfig) {
+    const times = cats ? cats[slotCategory(row._slotKey)] : null;
     if (!times?.length) return schedule;
     const min = row._daysMultiplied ? 100 : 10;
     const n = lrm(times.map((t, i) => ({ id: i, ratio: t.pct })), row.일목표 || 0);
@@ -5485,7 +5484,7 @@ window.toggleProdPanel = function(e) {
     const today = scheduleDateForOffset(null, 0);
     return scheduleValidationRows.reduce((a, r) => {
       const days = Math.max(1, r._days || 0);
-      const n = rowSchedule(r, scheduleDraftRows, scheduleByCatDraft).length;
+      const n = rowSchedule(r, scheduleDraftRows, scheduleDraftCats()).length;
       return a + (scheduleDateForOffset(r.예약일, 0) === today ? 1 + (days - 1) * n : days * n);
     }, 0);
   }
@@ -5519,7 +5518,7 @@ window.toggleProdPanel = function(e) {
     rows.forEach(r => {
       if (!(r.일목표 > 0)) return;
       if (scheduleDateForOffset(r.예약일, 0) === today) return; // 오늘 시작분은 나누지 않고 바로 보냄(splitRowBySchedule)
-      rowSchedule(r, schedule, scheduleByCatDraft).forEach(s => {
+      rowSchedule(r, schedule, scheduleDraftCats()).forEach(s => {
         if (new Date(scheduleTimeToIso(s.time, r.예약일, 0)) <= now) {
           violations.push({ name: r.상품등급명, time: s.time, date: r.예약일 || scheduleDateForOffset() });
         }
@@ -5535,7 +5534,7 @@ window.toggleProdPanel = function(e) {
     rows.forEach(r => {
       if (!(r.일목표 > 0)) return;
       const min = r._daysMultiplied ? 100 : 10;
-      const sch = rowSchedule(r, schedule, scheduleByCatDraft);
+      const sch = rowSchedule(r, schedule, scheduleDraftCats());
       const portions = lrm(sch.map((s, i) => ({ id: i, ratio: s.pct })), r.일목표);
       sch.forEach((s, i) => {
         const p = portions[i] || 0;
@@ -5548,20 +5547,25 @@ window.toggleProdPanel = function(e) {
   // %만 바뀌었을 때(updateScheduleRow) 행 전체를 다시 그리면 입력 중인 포커스/커서가 끊기므로,
   // 합계 표시만 따로 갱신하는 헬퍼로 분리 — renderScheduleRows(행 추가/삭제 시)와 공유.
   function updateScheduleSumNote() {
-    const sum = scheduleDraftRows.reduce((a,r) => a + (Number(r.pct)||0), 0);
+    const sumOf = rows => rows.reduce((a,r) => a + (Number(r.pct)||0), 0);
+    const sum = sumOf(scheduleDraftRows);
     const note = document.getElementById('schedule-sum-note');
     if (note) { note.textContent = `합계 ${sum}%`; note.style.color = sum === 100 ? 'var(--accent)' : 'var(--danger)'; }
+    Object.keys(scheduleCatDraft).forEach((c, gi) => {   // 분류별 합계
+      const el = document.getElementById(`schedule-sum-note-${gi}`), v = sumOf(scheduleCatDraft[c]);
+      if (el) { el.textContent = `합계 ${v}%`; el.style.color = v === 100 ? 'var(--accent)' : 'var(--danger)'; }
+    });
     const countEl = document.getElementById('schedule-split-count');
     if (countEl) countEl.textContent = `· 분할 수량 ${scheduleSplitCount()}개`;
+    const badSum = scheduleByCatDraft ? Object.keys(scheduleCatDraft).filter(c => sumOf(scheduleCatDraft[c]) !== 100) : (sum !== 100 ? [''] : []);
+    const noCat = scheduleNoCatRows();
+    const warn = badSum.length ? `⚠ 비율 합계는 100%여야 합니다 (${scheduleByCatDraft ? badSum.join('·') : `현재 ${sum}%`})`
+      : noCat.length ? `⚠ 분류가 없는 캠페인 ${noCat.length}건은 분할할 수 없습니다 — 분류 설정 후 다시 열어 주세요 (${noCat.slice(0, 3).join(', ')}${noCat.length > 3 ? ' 외' : ''})` : '';
     const warnEl = document.getElementById('schedule-editor-warn');
-    if (warnEl) {
-      if (sum !== 100) { warnEl.style.display = 'block'; warnEl.textContent = `⚠ 비율 합계는 100%여야 합니다 (현재 ${sum}%)`; }
-      else { warnEl.style.display = 'none'; warnEl.textContent = ''; }
-    }
-    if (warnEl && scheduleByCatDraft) { warnEl.style.display = 'none'; warnEl.textContent = ''; }
+    if (warnEl) { warnEl.style.display = warn ? 'block' : 'none'; warnEl.textContent = warn; }
     const btn = document.getElementById('schedule-apply-btn');
     if (btn) {
-      const blocked = sum !== 100 && !scheduleByCatDraft;
+      const blocked = !!warn;
       btn.disabled = blocked;
       btn.style.background = blocked ? 'var(--muted)' : '#f59e0b';
       btn.style.cursor = blocked ? 'not-allowed' : 'pointer';
@@ -5574,21 +5578,36 @@ window.toggleProdPanel = function(e) {
     return Array.from({length: max}, (_, n) => String(n).padStart(2, '0'))
       .map(v => `<option value="${v}"${v === selected ? ' selected' : ''}>${v}</option>`).join('');
   }
-  function renderScheduleRows() {
-    const wrap = document.getElementById('schedule-rows');
-    if (!wrap) return;
+  const scheduleRowsOf = gi => gi < 0 ? scheduleDraftRows : scheduleCatDraft[Object.keys(scheduleCatDraft)[gi]];
+  function scheduleRowsHtml(gi) {
+    const rows = scheduleRowsOf(gi), id = `${gi}-`;
     const selStyle = 'padding:3px 4px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;';
-    wrap.innerHTML = scheduleDraftRows.map((r, i) => {
+    return rows.map((r, i) => {
       const [hh, mm] = (r.time || '10:00').split(':');
       return `
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
-        <select id="sch-hh-${i}" onchange="updateScheduleRow(${i},'time',this.value+':'+document.getElementById('sch-mm-${i}').value)" style="${selStyle}">${scheduleTimeSelectOptions(24, hh)}</select>
+        <select id="sch-hh-${id}${i}" onchange="updateScheduleRow(${gi},${i},'time',this.value+':'+document.getElementById('sch-mm-${id}${i}').value)" style="${selStyle}">${scheduleTimeSelectOptions(24, hh)}</select>
         :
-        <select id="sch-mm-${i}" onchange="updateScheduleRow(${i},'time',document.getElementById('sch-hh-${i}').value+':'+this.value)" style="${selStyle}">${scheduleTimeSelectOptions(60, mm)}</select>
-        <input type="number" min="1" max="100" value="${r.pct}" oninput="updateScheduleRow(${i},'pct',this.value)" style="width:36px;padding:3px 6px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;text-align:center;">%
-        ${scheduleDraftRows.length > 1 ? `<button type="button" onclick="removeScheduleRow(${i})" style="border:none;background:transparent;color:var(--danger);cursor:pointer;font-size:14px;">✕</button>` : ''}
+        <select id="sch-mm-${id}${i}" onchange="updateScheduleRow(${gi},${i},'time',document.getElementById('sch-hh-${id}${i}').value+':'+this.value)" style="${selStyle}">${scheduleTimeSelectOptions(60, mm)}</select>
+        <input type="number" min="1" max="100" value="${r.pct}" oninput="updateScheduleRow(${gi},${i},'pct',this.value)" style="width:36px;padding:3px 6px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;text-align:center;">%
+        ${rows.length > 1 ? `<button type="button" onclick="removeScheduleRow(${gi},${i})" style="border:none;background:transparent;color:var(--danger);cursor:pointer;font-size:14px;">✕</button>` : ''}
       </div>`;
     }).join('');
+  }
+  function renderScheduleRows() {
+    const wrap = document.getElementById('schedule-rows');
+    if (!wrap) return;
+    const addBtn = gi => `<button type="button" onclick="addScheduleRow(${gi})" style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;background:var(--panel);cursor:pointer;">+ 시간 추가</button>`;
+    // 분류별: 분류마다 이름·시간 행·추가·합계 / 꺼짐: 기존 한 묶음
+    wrap.innerHTML = scheduleByCatDraft
+      ? Object.keys(scheduleCatDraft).map((c, gi) => `
+        <div style="padding:8px 10px;border:1px solid var(--border);border-radius:7px;background:var(--panel);margin-bottom:8px;">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px;">${escProd(c)}</div>
+          ${scheduleRowsHtml(gi)}
+          <div style="display:flex;align-items:center;gap:8px;">${addBtn(gi)}<span id="schedule-sum-note-${gi}" style="font-size:12px;"></span></div>
+        </div>`).join('')
+      : `${scheduleRowsHtml(-1)}
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">${addBtn(-1)}<span id="schedule-sum-note" style="font-size:12px;color:var(--muted);"></span></div>`;
     updateScheduleSumNote();
   }
 
@@ -5600,26 +5619,24 @@ window.toggleProdPanel = function(e) {
     if (show) renderScheduleRows();
   };
 
-  window.addScheduleRow = function() {
-    scheduleDraftRows.push({ time: '12:00', pct: 0 });
+  window.addScheduleRow = function(gi = -1) {
+    scheduleRowsOf(gi).push({ time: '12:00', pct: 0 });
     renderScheduleRows();
   };
 
-  window.removeScheduleRow = function(i) {
-    scheduleDraftRows.splice(i, 1);
+  window.removeScheduleRow = function(gi, i) {
+    scheduleRowsOf(gi).splice(i, 1);
     renderScheduleRows();
   };
 
-  window.updateScheduleRow = function(i, field, value) {
-    scheduleDraftRows[i][field] = field === 'time' ? value : (Number(value) || 0);
+  window.updateScheduleRow = function(gi, i, field, value) {
+    scheduleRowsOf(gi)[i][field] = field === 'time' ? value : (Number(value) || 0);
     if (field === 'pct') updateScheduleSumNote();
   };
 
   window.onScheduleByCatToggle = function(checked) {
     scheduleByCatDraft = checked;
-    const note = document.getElementById('sch-bycat-note');
-    if (note) note.style.display = checked ? 'block' : 'none';
-    updateScheduleSumNote();
+    renderScheduleRows();
   };
   window.onScheduleKwSplitToggle = function(checked) {
     scheduleKwSplitDraft.on = checked;
@@ -5641,8 +5658,10 @@ window.toggleProdPanel = function(e) {
   }
 
   window.applyScheduleConfig = function() {
-    const sum = scheduleDraftRows.reduce((a,r) => a + (Number(r.pct)||0), 0);
-    if (sum !== 100 && !scheduleByCatDraft) return; // 적용 버튼이 이미 막혀있어 정상 흐름에서 도달 안 함 — 방어적으로만 남겨둠(팝업 없음)
+    const btn = document.getElementById('schedule-apply-btn');
+    if (btn?.disabled) return; // 합계·분류 없음 경고가 있으면 버튼이 막혀 있음 — 방어적으로만 남겨둠(팝업 없음)
+    const noCat = scheduleNoCatRows();
+    if (noCat.length) { alert(`분류가 없는 캠페인은 분할할 수 없습니다. 분류 설정 후 다시 열어 주세요.\n${noCat.slice(0, 5).map(n => `- ${n}`).join('\n')}${noCat.length > 5 ? `\n외 ${noCat.length - 5}건` : ''}`); return; }
     const pastViolations = schedulePastViolations(scheduleValidationRows, scheduleDraftRows);
     if (pastViolations.length) {
       const lines = pastViolations.slice(0, 5).map(v => `- ${v.name} ${v.date} ${v.time}`);
@@ -5658,7 +5677,7 @@ window.toggleProdPanel = function(e) {
       return;
     }
     scheduleConfig = scheduleDraftRows.map(r => ({ time: r.time, pct: Number(r.pct)||0 }));
-    scheduleByCat = scheduleByCatDraft;
+    scheduleCatConfig = scheduleByCatDraft ? JSON.parse(JSON.stringify(scheduleCatDraft)) : null;
     scheduleKwSplit = scheduleKwSplitDraft.on;
     setKwAFixed(scheduleKwSplit && kwAFixedDraft);
     const icon = document.getElementById('schedule-toggle-icon');
@@ -5667,7 +5686,7 @@ window.toggleProdPanel = function(e) {
     if (label) label.style.color = '#f59e0b';
     const fmt = t => t.map(r => `${r.time}(${r.pct}%)`).join(' / ');
     alert(['⏰ 분할 예약 설정 완료', '',
-      ...(scheduleByCat ? ['· 가이드 분류별 시간대', ...Object.entries(guideTimes).map(([c, t]) => `   ${c}: ${fmt(t)}`), `   분류 없음: ${fmt(scheduleConfig)}`]
+      ...(scheduleCatConfig ? ['· 분류별 시간대', ...Object.entries(scheduleCatConfig).map(([c, t]) => `   ${c}: ${fmt(t)}`)]
         : [`· 매일 ${fmt(scheduleConfig)}`]),
       '· 접수 신청 → 예약 저장',
       ...(scheduleKwSplit ? ['· 키워드도 시간대별로 나눔'] : []),
@@ -5676,7 +5695,7 @@ window.toggleProdPanel = function(e) {
 
   window.clearScheduleConfig = function() {
     scheduleConfig = null;
-    scheduleByCat = false;
+    scheduleCatConfig = null;
     scheduleKwSplit = false;
     setKwAFixed(false);
     const icon = document.getElementById('schedule-toggle-icon');
