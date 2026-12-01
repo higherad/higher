@@ -2991,10 +2991,15 @@ window.toggleProdPanel = function(e) {
   }
   // 키워드 찾기 설정 — 저장하면 hi/np_rules(직원 공용)에 남아 상세 패널·일괄 둘 다 그 값으로 시작, 등록툴 기본값과 같으면 지움(null).
   // 제목 옆 ↻ = 칸을 등록툴 기본값으로(저장은 '저장'을 눌러야). 가이드_접수 켜짐이면 실행 때 캠페인 분류의 가이드 가능 키워드를 그 위에 덮음
+  // 설정창 = 일괄 팝업 오른쪽에 나란히(상세 키워드 찾기 패널과 같은 방식 — 같은 오버레이에 modal-box 하나 더). 다시 누르면 닫힘
   async function kfOpenSettings(ov) {
+    const old = ov.querySelector('#kf-set-box');
+    if (old) { old.remove(); ov.style.gap = ''; return; }
     const so = document.createElement('div');
-    so.className = 'modal-overlay';
-    so.innerHTML = `<div class="modal-box" style="width:min(96vw,520px);">
+    so.id = 'kf-set-box';
+    so.className = 'modal-box';
+    so.style.cssText = 'width:min(96vw,520px);';
+    so.innerHTML = `<div>
         <div class="modal-title" style="display:flex;align-items:center;gap:6px;">일괄 키워드 찾기 설정
           <button type="button" id="kf-set-reset" title="기본값으로" aria-label="기본값으로" style="border:none;background:none;cursor:pointer;color:var(--text2);padding:2px;display:inline-flex;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -3007,18 +3012,20 @@ window.toggleProdPanel = function(e) {
           <button class="btn-save" id="kf-set-save">저장</button>
         </div>
       </div>`;
-    document.body.appendChild(so);
+    ov.style.gap = '16px';
+    ov.appendChild(so);
+    const close = () => { so.remove(); ov.style.gap = ''; };
     const msg = so.querySelector('#kf-set-msg');
     const fail = t => { msg.textContent = t; msg.style.display = 'block'; };
     let defaults = null;
     const [j, saved] = await Promise.all([npFetchRules().catch(e => { fail('등록툴 설정 불러오기 실패: ' + (e.message || e)); return null; }), npSavedRules()]);
     defaults = j?.rules || null;
     if (saved || defaults) npFillRules(so, saved || defaults);
-    so.querySelector('#kf-set-cancel').onclick = () => so.remove();
+    so.querySelector('#kf-set-cancel').onclick = close;
     so.querySelector('#kf-set-reset').onclick = () => { if (defaults) npFillRules(so, defaults); };
     so.querySelector('#kf-set-save').onclick = async () => {
       const r = npReadRules(so);
-      try { await HI.saveNpRules(npSameAsDefault(defaults, r) ? null : r); so.remove(); }
+      try { await HI.saveNpRules(npSameAsDefault(defaults, r) ? null : r); close(); }
       catch (e) { fail('저장 실패: ' + (e.message || e)); }
     };
   }
