@@ -291,7 +291,7 @@
     <div class="ln"><span>마감 시각</span>매일 <input id="sh-oc-cut" type="number" min="1" max="24"> 시부터 자정까지 접수 불가 <em>(24 = 마감 없음)</em></div>
     <div class="ln"><span>접수 불가 요일</span><span id="sh-oc-days" style="display:flex;gap:8px"></span></div>
     <h4>휴무일 <span style="font-weight:400;color:var(--muted)">(공휴일 등 하루 종일 접수 불가 — 한 줄에 날짜 하나, 예: 2026-12-25)</span></h4>
-    <textarea id="sh-oc-hol" rows="6" placeholder="2026-12-25&#10;2027-01-01"></textarea>
+    <textarea id="sh-oc-hol" rows="6" placeholder="26-12-25&#10;27-01-01"></textarea>
     <div class="sub" style="margin:10px 0 0">어드민 접수는 마감 없이 언제든 됩니다.</div>
     <div class="foot"><button style="border:1px solid var(--border);background:#fff;margin-right:auto" id="sh-oc-reset">기본값</button><button style="border:1px solid var(--border);background:#fff" onclick="document.getElementById('shop-oc').classList.remove('show')">취소</button><button class="btn-go" id="sh-oc-save">저장</button></div>
   </div></div>
@@ -1247,7 +1247,7 @@
     $('sh-oc-cut').value = c.cutoff ?? OC_DEF.cutoff;
     const off = c.off ?? OC_DEF.off;
     $('sh-oc-days').querySelectorAll('input').forEach(el => { el.checked = String(off).includes(el.value); });
-    $('sh-oc-hol').value = (c.holidays || []).join('\n');
+    $('sh-oc-hol').value = (c.holidays || []).map(d => d.slice(2)).join('\n');  // 화면 날짜 표기 yy-mm-dd에 맞춤(저장은 YYYY-MM-DD)
     $('sh-oc-cut').classList.remove('bad'); $('sh-oc-hol').classList.remove('bad');
   };
   window.openShopOrderCfg = () => {
@@ -1257,10 +1257,10 @@
   $('sh-oc-reset').onclick = () => ocFill(OC_DEF);
   $('sh-oc-save').onclick = () => {
     const cut = $('sh-oc-cut').value.trim(), okCut = /^\d+$/.test(cut) && +cut >= 1 && +cut <= 24;
-    const lines = $('sh-oc-hol').value.split(/[\s,]+/).filter(Boolean);
-    const okHol = lines.every(s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00Z')));
+    const lines = $('sh-oc-hol').value.split(/[\s,]+/).filter(Boolean).map(v => /^\d{2}-\d{2}-\d{2}$/.test(v) ? '20' + v : v);  // 26-12-25·2026-12-25 둘 다 받음
+    const okHol = lines.every(s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s);  // 02-30 같은 없는 날짜도 거름
     $('sh-oc-cut').classList.toggle('bad', !okCut); $('sh-oc-hol').classList.toggle('bad', !okHol);
-    if (!okCut || !okHol) return alert('빨간 칸을 확인해 주세요. (마감 시각 1~24, 휴무일은 2026-12-25 형식)');
+    if (!okCut || !okHol) return alert('빨간 칸을 확인해 주세요. (마감 시각 1~24, 휴무일은 26-12-25 형식)');
     const off = [...$('sh-oc-days').querySelectorAll('input:checked')].map(el => el.value).join('');
     if (off.length === 7) return alert('모든 요일을 접수 불가로 할 수 없습니다.');
     const holidays = [...new Set(lines)].filter(s => s >= today()).sort();  // 지난 날짜는 저장 안 함
