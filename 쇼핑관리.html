@@ -1306,7 +1306,8 @@
     });
     SLOTS.forEach(x => {
       const tg = noLabel([seqNo(x)]), dist = issueOf.get(`${x.userId}|${x.issueNo}`)?.dist;
-      if (x.setAt) add(x.setAt, '정보 수정', 'n', x.userId, tg, x.mid ? `키워드 '${esc(x.kw)}' · MID ${esc(x.mid)}` : '정보 비움');
+      if (x.setAt && x.setAt !== issueOf.get(`${x.userId}|${x.issueNo}`)?.at) add(x.setAt, '정보 수정',  // 접수 때 찍힌 setAt(= 접수 시각)은 접수 줄과 겹쳐서 뺌
+         'n', x.userId, tg, x.mid ? `키워드 '${esc(x.kw)}' · MID ${esc(x.mid)}` : '정보 비움');
       if (x.refundAt) add(x.refundAt, '환불 요청', 'r', x.userId, tg, `키워드 '${esc(x.kw)}'`);
       if (x.stoppedAt) add(x.stoppedAt, '환불', 'rd', x.userId, tg, `남은 ${x.refundDays}일 환불 ${won(dist ? x.distRefundAmt : x.refundAmt)}원 (VAT 별도)`);
     });
