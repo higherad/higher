@@ -2904,6 +2904,8 @@ window.toggleProdPanel = function(e) {
     defaults = j?.rules || null;
     if (saved || defaults) npFillRules(so, saved || defaults);
     so.querySelector('#kf-set-cancel').onclick = close;
+    // 가이드_접수 켜짐이면 실행 때 가이드 규칙이 덮여 저장값이 안 쓰임 — 상세 패널과 같이 저장 막음
+    const sv = so.querySelector('#kf-set-save'); sv.disabled = guideModeOn; sv.title = guideModeOn ? '가이드_접수가 켜져 있어 가이드 규칙으로 찾는 중 — 끄면 저장할 수 있어요' : '';
     so.querySelector('#kf-set-reset').onclick = () => { if (defaults) npFillRules(so, defaults); };
     so.querySelector('#kf-set-save').onclick = async () => {
       const r = npReadRules(so);
