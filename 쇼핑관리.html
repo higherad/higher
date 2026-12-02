@@ -446,8 +446,8 @@
   const OPEN = new Set();
   let GROUPS = {};
   const userOf = id => USERS.find(u => u.id === id) || { company: id, price: 0 };
-  // 계정 구분(글자색만) — 총판 주황 / '소속 총판 | 하부점' 회색 / 일반 파랑. 네 탭의 구분 칸이 모두 이것
-  const gradePill = u => u.role === 'dist' ? '<b style="color:#ea580c">총판</b>' : u.parent ? `<b style="color:#64748b">${esc(userOf(u.parent).company)} | 하부점</b>` : '<b style="color:#2563eb">일반</b>';
+  // 계정 구분(글자색만) — 총판 주황 / '소속 총판 | 광고주' 회색 / 일반 파랑. 네 탭의 구분 칸이 모두 이것
+  const gradePill = u => u.role === 'dist' ? '<b style="color:#ea580c">총판</b>' : u.parent ? `<b style="color:#64748b">${esc(userOf(u.parent).company)} | 광고주</b>` : '<b style="color:#2563eb">일반</b>';
 
   async function busy(btn, fn) {
     if (btn) btn.disabled = true;
@@ -618,7 +618,7 @@
     PICKED.clear(); $('sh-cb-all').checked = false; pickedN();
     if (r.skipped) alert(`${r.changed}개 전환, ${r.skipped}개는 이미 진행중·환불·종료라 건너뛰었습니다.`);
   });
-  // 환불 요청 슬롯 중단 — 영업점(업체명[SR], 하부점은 총판)·MID로 비즈핏 진행 캠페인을 찾아 강제종료, 재접수는 만들지 않음
+  // 환불 요청 슬롯 중단 — 영업점(업체명[SR], 광고주는 총판)·MID로 비즈핏 진행 캠페인을 찾아 강제종료, 재접수는 만들지 않음
   // 찾은 캠페인 수가 슬롯 수와 다르면 어느 캠페인인지 정할 수 없어 자동 종료하지 않음(직원이 비즈핏에서 직접 종료 후 슬롯만 중단 가능)
   const BIZFIT_STOP_SERVER = 'https://higherad-bizfit-stop-938928195180.asia-northeast3.run.app', STOP_CHUNK = 3;
   async function bizPost(path, body) {
@@ -703,8 +703,8 @@
       && !(noEnd && closedState(slotState(x))) && (!fst || slotState(x) === fst);
   }
   // 확장(키워드 추출·캠페인 등록) 업로드용 — 쇼핑 접수 가이드 양식. 선택한 슬롯, 없으면 화면에 보이는 접수·진행중 슬롯
-  // 확장 업로드용 엑셀 — URL 머리글은 '상품URL'(확장 업로드 파서가 읽는 이름) · 영업점 = 대행사 업체명 그대로(하부점은 총판) · 등급 스모키 · 일수·일목표 = 캠페인 값(없는 옛 건 7·100)
-  // 비즈핏 영업점 이름 = 대행사 업체명 + '[SR]'(매크로가 영업점[SR]로 등록) — 하부점은 총판, 그 밖은 본인 업체명. 이미 [SR]로 끝나면 그대로
+  // 확장 업로드용 엑셀 — URL 머리글은 '상품URL'(확장 업로드 파서가 읽는 이름) · 영업점 = 대행사 업체명 그대로(광고주는 총판) · 등급 스모키 · 일수·일목표 = 캠페인 값(없는 옛 건 7·100)
+  // 비즈핏 영업점 이름 = 대행사 업체명 + '[SR]'(매크로가 영업점[SR]로 등록) — 광고주는 총판, 그 밖은 본인 업체명. 이미 [SR]로 끝나면 그대로
   // 쓰는 곳: 환불(비즈핏 캠페인 조회) · 충전 입금완료 확정. 화면·엑셀은 업체명 그대로
   // 공백 없이 붙여 씀(코로나[SR]) — 업체명 끝 공백·이미 붙은 '[SR]'/' [SR]'은 떼고 다시 붙임
   const srName = n => { n = String(n || '').replace(/\s*\[SR\]\s*$/i, '').trim(); return n ? n + '[SR]' : ''; };
@@ -766,7 +766,7 @@
     settleShown = rows;
     const shownKeys = new Set(rows.map(slotKey));
     [...SPICK].forEach(k => shownKeys.has(k) || SPICK.delete(k));
-    // 입금할 쪽(하부점 발급분은 총판)별로 같은 발급일끼리 한 줄로 합침(1건이어도) — 클릭하면 개별 건 펼침
+    // 입금할 쪽(광고주 발급분은 총판)별로 같은 발급일끼리 한 줄로 합침(1건이어도) — 클릭하면 개별 건 펼침
     GROUPS = {};
     const items = [];
     rows.forEach(is => {
@@ -774,7 +774,7 @@
       if (!GROUPS[k]) items.push(GROUPS[k] = { k, payer, date: is.at.slice(0, 10), list: [] });
       GROUPS[k].list.push(is);
     });
-    // 대행사 칸 = 구분(총판·일반·하부점) 한 줄 + 업체명 한 줄, 담당자 칸 = 이름 + 시각(정산관리와 같음)
+    // 대행사 칸 = 구분(총판·일반·광고주) 한 줄 + 업체명 한 줄, 담당자 칸 = 이름 + 시각(정산관리와 같음)
     const agencyCell = (u, sub) => `<div style="font-size:11px">${gradePill(u)}</div><div><b>${esc(u.company)}</b>${sub || ''}</div>`;
     const staffCell = (name, at) => name ? `<span style="font-size:11px;font-weight:700;color:var(--info)">${esc(name)}</span><br><span style="font-size:10px;color:var(--muted)">${md(at)}</span>` : '<span class="muted">-</span>';
     const goalOf = is => is.qty * termDays(is) * dailyOf(is);
@@ -812,7 +812,7 @@
   $('sh-settle-rows').addEventListener('click', e => toggleGroup(e, renderSettle));
   $('sh-user-rows').addEventListener('click', e => toggleGroup(e, renderUsers));
   // 정산 등록(정산관리와 같은 구성) — 체크한 건(없으면 지금 목록 전체)을 입금할 쪽별로 묶고 '복사'로 입금 안내 문구
-  // 입금할 쪽 = 하부점 발급 건은 총판(총판 단가로 청구), 나머지는 광고주 본인
+  // 입금할 쪽 = 광고주 발급 건은 총판(총판 단가로 청구), 나머지는 광고주 본인
   window.shopSettleReg = () => {
     // 체크한 묶음만 — 체크 없이 누르면 전체를 불러오지 않고 안내
     if (!SPICK.size) return alert('정산할 항목을 먼저 체크해 주세요.');
@@ -905,19 +905,19 @@
       '월별 합산', ['월', '발급 건수', '캠페인 수', '정산 금액(VAT 별도)', '입금액(VAT 포함)'],
       Object.keys(byMonth).sort().reverse().map(m => amtRow(m, byMonth[m])), 1000);
   };
-  // 입금 확인·취소(정산 묶음 '입금' 버튼, 정산관리처럼 확인 창 없이 토글) — 하부점 발급 건은 총판이 하이어에 낸 돈(distPaid)
+  // 입금 확인·취소(정산 묶음 '입금' 버튼, 정산관리처럼 확인 창 없이 토글) — 광고주 발급 건은 총판이 하이어에 낸 돈(distPaid)
   function paidMany(list, on, label, btn, done) {
     const todo = list.filter(is => !!is.paidAt !== on);
     if (!todo.length) return alert(on ? '입금 확인할 건이 없습니다.' : '입금 취소할 건이 없습니다.');
     const who = staffName(), at = on ? kstNow().toISOString().slice(0, 16).replace('T', ' ') : null, upd = {};
-    // 총판 입금(distPaid)은 shop/dist_bills — 하부점이 못 읽는 경로
+    // 총판 입금(distPaid)은 shop/dist_bills — 광고주가 못 읽는 경로
     todo.forEach(is => { const [base, f] = is.dist ? ['dist_bills', 'distPaid'] : ['issues', 'paid']; upd[`${base}/${is.userId}/i${is.no}/${f}At`] = at; upd[`${base}/${is.userId}/i${is.no}/${f}By`] = on ? who : null; });
     busy(btn, async () => { await HI.shopUpdate(upd); done?.(); });
   }
   window.shopPaidGroup = (k, on, btn) => { const g = GROUPS[k]; if (g) paidMany(g.list, on, `${userOf(g.payer).company} ${g.date} `, btn); };
 
   /* ── 충전·메모·환불·환불 등록(정산관리와 같은 구성) ──
-     정산 묶음 = 입금할 쪽(하부점 발급 건은 총판) + 발급일. 충전·메모는 shop/settle/{입금할 쪽}__{발급일}(직원 전용)에 기록
+     정산 묶음 = 입금할 쪽(광고주 발급 건은 총판) + 발급일. 충전·메모는 shop/settle/{입금할 쪽}__{발급일}(직원 전용)에 기록
      충전 = 입금할 쪽의 '비즈핏 충전 계정'(영업점 관리에서 지정 = hi/bizfit_charge 키)으로 비즈핏 캐시 충전 → 입금완료 자동 확정
      환불 버튼 = 묶음 추가 환불(묶음 첫 발급 건 adj), 환불 등록 = shop/pending_refunds — 서버가 등록 다음 날 이후 발급 건에 autoAdj로 자동 차감 */
   const CHARGE_SERVER = 'https://higherad-bizfit-charge-938928195180.asia-northeast3.run.app';
@@ -1124,7 +1124,7 @@
   /* ── 영업점 관리 ── */
   function renderUsers() {
     const q = $('sh-fu-q').value.trim().toLowerCase();
-    // 하부점은 총판 줄 아래에 접어 둠(총판 줄 클릭 = 펼침). 검색이 하부점에 걸리면 그 총판을 펼쳐서 보여줌
+    // 광고주는 총판 줄 아래에 접어 둠(총판 줄 클릭 = 펼침). 검색이 광고주에 걸리면 그 총판을 펼쳐서 보여줌
     const hit = u => !q || orHit(u, q), has = id => USERS.some(x => x.id === id);
     const subsOf = id => USERS.filter(x => x.parent === id && !x.deleted);
     const list = pageOf(USERS.filter(u => !u.deleted && !(u.parent && has(u.parent)) && (hit(u) || subsOf(u.id).some(hit))), 'sh-user', renderUsers).flatMap(u => {
@@ -1132,18 +1132,18 @@
       return [{ u, subs: subs.length, open }, ...(open ? subs.map(x => ({ u: x, child: true })) : [])];
     });
     $('sh-user-rows').innerHTML = list.map(({ u, subs, open, child }) => {
-      // 하이어 청구 대상 건: 직속·총판 본인 발급(dist 없음) + 총판이면 하부점 발급분(dist = 이 총판). 하부점은 총판이 정산
+      // 하이어 청구 대상 건: 직속·총판 본인 발급(dist 없음) + 총판이면 광고주 발급분(dist = 이 총판). 광고주는 총판이 정산
       const last = shopIssuesOf(u).reduce((a, x) => x.at > a ? x.at : a, '');
       const own = SLOTS.filter(x => x.userId === u.id && !closedState(slotState(x))).length;
       return `<tr${child ? ' class="child"' : subs ? ` class="grp" data-g="u|${esc(u.id)}"` : ''}><td>${esc(u.createdAt)}</td><td>${last ? last.slice(0, 10) : '-'}</td>
         <td>${gradePill(u)}</td>
-        <td><b class="price-link" style="color:inherit" onclick="shopUserPopup('${esc(u.id)}')" title="정산 요약">${esc(u.company)}</b>${subs ? `<br><span class="tg">${open ? '▾' : '▸'} 하부점 ${subs}</span>` : ''}</td><td><span class="price-link" onclick="shopPriceLog('${esc(u.id)}')" title="단가 변경 이력">${won(u.price)}</span></td><td>${esc(u.id)}</td>
+        <td><b class="price-link" style="color:inherit" onclick="shopUserPopup('${esc(u.id)}')" title="정산 요약">${esc(u.company)}</b>${subs ? `<br><span class="tg">${open ? '▾' : '▸'} 광고주 ${subs}</span>` : ''}</td><td><span class="price-link" onclick="shopPriceLog('${esc(u.id)}')" title="단가 변경 이력">${won(u.price)}</span></td><td>${esc(u.id)}</td>
         <td>${own}</td>
         <td>${u.blocked ? '<span class="pill p-r">차단</span>' : '<span class="pill p-g">사용</span>'}</td>
         <td><button class="act act-edit" onclick="openShopUser('${esc(u.id)}')">수정</button></td></tr>`;
     }).join('') || `<tr class="empty-row"><td colspan="12">${loaded ? '영업점이 없습니다. 영업점 추가 버튼으로 계정을 만드세요.' : '불러오는 중…'}</td></tr>`;
   }
-  // 하이어 청구 대상 건 — 일반·총판 본인 발급(dist 없음) + 총판이면 하부점 발급분(dist = 이 총판), 하부점은 자기 건(총판 단가 기준)
+  // 하이어 청구 대상 건 — 일반·총판 본인 발급(dist 없음) + 총판이면 광고주 발급분(dist = 이 총판), 광고주는 자기 건(총판 단가 기준)
   const shopIssuesOf = u => ISSUES.filter(x => u.parent ? x.userId === u.id : (x.userId === u.id && !x.dist) || x.dist === u.id);
   // 대행사 클릭 팝업 — 회원관리 대행사 팝업과 같은 구성(진행중 캠페인·전체 목표·누적 정산·누적 입금액 + 월별 정산 현황)
   window.shopUserPopup = id => {
@@ -1158,7 +1158,7 @@
     const ov = document.createElement('div');
     ov.className = 'sp-overlay';
     ov.innerHTML = `<div class="total-popup-box" style="width:860px;max-width:calc(100vw - 32px)">
-      <div class="sp-title">${esc(u.company)}${u.role === 'dist' ? ' (총판)' : u.parent ? ` (${esc(userOf(u.parent).company)} 하부점)` : ''}</div>
+      <div class="sp-title">${esc(u.company)}${u.role === 'dist' ? ' (총판)' : u.parent ? ` (${esc(userOf(u.parent).company)} 광고주)` : ''}</div>
       <div class="sp-sub">아이디: ${esc(u.id)} · 단가: ${won(u.price)}원/개${u.parent ? ' · 금액은 총판 청구 기준' : ''}</div>
       <div class="sp-cards" style="grid-template-columns:repeat(5,1fr)">
         ${card('c-green', '진행중 캠페인', active.length, '건', 'var(--accent)')}${card('c-green', '전체 목표', totalTarget, '개', 'var(--accent)')}
@@ -1180,7 +1180,7 @@
     $('sh-um-title').textContent = id ? '영업점 정보 수정' : '영업점 추가';
     $('sh-um-pw-l').innerHTML = id ? '비밀번호 <span style="font-weight:400;color:var(--muted)">(바꿀 때만 입력)</span>' : '비밀번호<span class="req">*</span>';
     $('sh-um-company').value = u.company; $('sh-um-id').value = u.id; $('sh-um-id').disabled = !!id;
-    $('sh-um-dist').checked = u.role === 'dist'; $('sh-um-dist-f').style.display = u.parent ? 'none' : '';  // 하부점은 총판 불가(2단계까지)
+    $('sh-um-dist').checked = u.role === 'dist'; $('sh-um-dist-f').style.display = u.parent ? 'none' : '';  // 광고주는 총판 불가(2단계까지)
     $('sh-um-pw').value = ''; $('sh-um-price').value = u.price;
     $('sh-um-charge-f').style.display = u.parent ? 'none' : '';
     $('sh-um-cid').value = CHARGE[u.id]?.id || ''; $('sh-um-cpw').value = CHARGE[u.id]?.pw || '';
@@ -1195,7 +1195,7 @@
     if (!d.cid !== !d.cpw) throw new Error('비즈핏 충전 아이디·비밀번호를 둘 다 입력하거나 둘 다 비워 주세요.');
     if (!d.company || !d.id || !(d.price > 0) || (!editId && !d.pw)) throw new Error('필수 항목을 입력해 주세요.');
     await HI.shopCall('/shop-user', d);
-    // 비즈핏 충전 계정(하부점은 총판 계정으로 충전) — shop/charge_accts/{아이디}, 직원 전용 경로(광고주는 못 읽음)
+    // 비즈핏 충전 계정(광고주는 총판 계정으로 충전) — shop/charge_accts/{아이디}, 직원 전용 경로(광고주는 못 읽음)
     if ($('sh-um-charge-f').style.display !== 'none') await HI.shopUpdate({ [`charge_accts/${d.id}`]: d.cid ? { id: d.cid, pw: d.cpw } : null });
     $('shop-um').classList.remove('show');
   });
@@ -1287,7 +1287,7 @@
     busy($('sh-um-del'), async () => { await HI.shopCall('/shop-user-delete', { id: u.id }); $('shop-um').classList.remove('show'); });
   };
 
-  /* ── 변경 이력 ── 광고주 사이트 historyHtml과 같은 항목, 금액은 하이어 청구 기준(하부점 건 = 총판 단가) */
+  /* ── 변경 이력 ── 광고주 사이트 historyHtml과 같은 항목, 금액은 하이어 청구 기준(광고주 건 = 총판 단가) */
   function renderHistory() {
     const uid = $('sh-fh-user').value, type = $('sh-fh-type').value, ev = [];
     const issueOf = new Map(ISSUES.map(is => [`${is.userId}|${is.no}`, is]));
@@ -1353,8 +1353,8 @@
     if ($('shop-page') !== pageEl) { unsub?.(); return; }
     const v = demoView(raw);
     USERS = Object.entries(v.users || {}).map(([id, u]) => ({ id, ...u })).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-    // 하이어가 받을 돈 기준 — 하부점 발급 건(dist)은 총판에게 총판 단가로 청구, 입금 확인도 총판 입금(distPaidAt)
-    // 총판 쪽 금액(distUnit·distPrice·distRefund·distPaid*, 슬롯 distRefundAmt)은 shop/dist_bills/{하부점}/i{no}·s{no}에 따로 있어 합쳐 씀
+    // 하이어가 받을 돈 기준 — 광고주 발급 건(dist)은 총판에게 총판 단가로 청구, 입금 확인도 총판 입금(distPaidAt)
+    // 총판 쪽 금액(distUnit·distPrice·distRefund·distPaid*, 슬롯 distRefundAmt)은 shop/dist_bills/{광고주}/i{no}·s{no}에 따로 있어 합쳐 씀
     const DB = v.dist_bills || {};
     ISSUES = Object.entries(v.issues || {}).flatMap(([uid, o]) => Object.values(o || {}).map(x => ({ ...x, ...DB[uid]?.[`i${x.no}`] })).map(x => ({ ...x, userId: uid,
       subPrice: x.price, price: x.dist ? x.distPrice : x.price, refund: (x.dist ? x.distRefund : x.refund) || 0, paidAt: x.dist ? x.distPaidAt || '' : x.paidAt || '',
