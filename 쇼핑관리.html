@@ -228,6 +228,8 @@
     </table></div>
     <div class="pagination" id="sh-hist-pg"></div>
   </section>
+  <!-- 비즈핏 대조(매일 09시) 끝난 시각 — 빨간 글씨면 그날 동기화가 안 돈 것 -->
+  <div id="sh-bfsync" style="margin-top:18px;text-align:right;font-size:11px;color:var(--muted)"></div>
 
   <!-- 단가 변경 이력 -->
   <div id="shop-pl" onclick="if(event.target===this)this.classList.remove('show')"><div class="box">
@@ -1315,6 +1317,14 @@
       || `<tr class="empty-row"><td colspan="5">${loaded ? '이력이 없습니다.' : '불러오는 중…'}</td></tr>`;
   }
 
+  // 비즈핏 대조 업데이트 시각 — 마지막으로 돌았어야 할 09시(09:10 전이면 어제)보다 옛것이면 빨간 글씨
+  function drawBfSync(d) {
+    const now = new Date(Date.now() + 9 * 3600e3), due = new Date(now); due.setUTCHours(9, 0, 0, 0);
+    if (now.getUTCHours() * 60 + now.getUTCMinutes() < 9 * 60 + 10) due.setUTCDate(due.getUTCDate() - 1);
+    const dueStr = due.toISOString().slice(0, 16).replace('T', ' '), late = !d?.at || d.at < dueStr;
+    $('sh-bfsync').style.color = late ? 'var(--danger)' : '';
+    $('sh-bfsync').textContent = d?.at ? `비즈핏 대조 업데이트 ${d.at} · 추가 ${d.added || 0}건${d.unknown?.length ? ` · 계정 없는 업체 ${d.unknown.join(', ')}` : ''}${late ? ' · 오늘 업데이트 안 됨' : ''}` : '비즈핏 대조 업데이트 기록 없음';
+  }
   function renderAll() {
     if (!$('shop-page')) return;
     const opts = all => (all ? `<option value="">${all}</option>` : '') + USERS.map(u => `<option value="${esc(u.id)}">${esc(u.company)} (${esc(u.id)})${u.deleted ? ' · 삭제' : ''}</option>`).join('');
@@ -1363,6 +1373,7 @@
     RANKS = Object.fromEntries(Object.entries(v.ranks || {}).flatMap(([uid, o]) => Object.entries(o || {}).map(([k, r]) => [`${uid}|${k.slice(1)}`, r])));
     SLOTS = Object.entries(v.slots || {}).flatMap(([uid, o]) => Object.values(o || {}).map(x => ({ ...x, ...DB[uid]?.[`s${x.no}`], userId: uid })));
     ORDER_CFG = v.order_cfg || {};
+    drawBfSync(v.bfsync_done);
     loaded = true;
     renderAll();
   });
