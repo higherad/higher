@@ -578,8 +578,9 @@
     } catch {}
   }
   const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
-  // 노트 한 줄 = 첫 줄 제목 + 나머지 줄(\n)은 하위 글머리
-  const noteLi = m => { const [head, ...sub] = m.split('\n'); return `<li>${esc(head)}${sub.length ? `<ul style="margin:2px 0 4px;padding-left:16px;color:var(--text2,#6b7280);font-size:.95em">${sub.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</li>`; };
+  // 노트 한 줄 = 첫 줄 제목 + 나머지 줄(\n)은 하위 글머리, **글자** = 굵게
+  const fmt = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  const noteLi = m => { const [head, ...sub] = m.split('\n'); return `<li>${fmt(head)}${sub.length ? `<ul style="margin:2px 0 4px;padding-left:16px;color:var(--text2,#6b7280);font-size:.95em">${sub.map(x => `<li>${fmt(x)}</li>`).join('')}</ul>` : ''}</li>`; };
   function showNotesPopup(texts) {
     if (document.getElementById('notes-popup')) return;
     const el = document.createElement('div');
