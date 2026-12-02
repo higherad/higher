@@ -399,7 +399,7 @@ export function remainingAfterCancel(slot, canceledDates, keptDates) {
 // 풀스텍 상품 = [배지 짧은 이름, 사이트 프리셋, 로그인 가능(검색 유입)] — 시트 분류 열·배지 순서도 이 순서. 시트 분류·가이드_접수·풀스택 탭 공용
 export const FULL_PRODS = [['기본', 'basic', 1], ['둘러보고', 'browse', 1], ['카톡(길찾기)', 'kakao_route'], ['카톡(공유)', 'kakao_share'],
   ['길찾기', 'action', 1], ['지도', 'map'], ['인스타', 'insta_vendor'], ['저장', 'save'], ['리뷰', 'react'],
-  ['블로그', 'external'], ['필터', 'filter', 1], ['근처', 'near', 1], ['AI', 'ai_home'], ['AI(길찾기)', 'ai_route']];
+  ['블로그', 'external'], ['필터', 'filter', 1], ['근처', 'near', 1], ['AI', 'ai_home'], ['AI(길찾기)', 'ai_route'], ['테스트A', 'spread']];
 export const FS_FIX_NOTE = '풀스택[개별]';
 
 // 풀스택 접수 양식(풀스택[개별], 접수관리 엑셀 접수 창·진행현황 상단 버튼) — 기본 양식 + 하루 키워드 수 + 상품·분할 4쌍 + 세부조정 5열, 2~101행 선택창(비고·상품·세부조정)·정수 검사(분할).

@@ -2365,7 +2365,7 @@ window.toggleProdPanel = function(e) {
   const FULL_PRODS = HI.FULL_PRODS || [];
   // 홈페이지(website)·급등형(surge)은 없음 — 사이트가 홈페이지 주소·피크 시각·세기 없이는 접수를 거절(가이드 드롭다운에도 없음)
   // 가이드 상품 이름 → 배지 이름: 위에서부터 처음 맞는 말(사이트 프리셋 이름 그대로든 배지 이름이든). 못 찾으면 이름 그대로
-  const FULL_MATCH = [[/AI.*길찾기/, 'AI(길찾기)'], [/AI/, 'AI'], [/카톡.*공유/, '카톡(공유)'], [/카톡/, '카톡(길찾기)'], [/인스타/, '인스타'], [/급등/, '급등형'], [/필터/, '필터'], [/근처/, '근처'],
+  const FULL_MATCH = [[/테스트/, '테스트A'], [/AI.*길찾기/, 'AI(길찾기)'], [/AI/, 'AI'], [/카톡.*공유/, '카톡(공유)'], [/카톡/, '카톡(길찾기)'], [/인스타/, '인스타'], [/급등/, '급등형'], [/필터/, '필터'], [/근처/, '근처'],
     [/저장/, '저장'], [/반응/, '리뷰'], [/홈페이지/, '홈페이지'], [/블로그|SNS/, '블로그'], [/길찾기/, '길찾기'], [/지도/, '지도'],
     [/둘러/, '둘러보고'], [/리뷰/, '리뷰'], [/기본/, '기본']];
   // 가이드 풀스택 탭 세부조정 열(헤더 '세부조정(…)' 공백 제거 후 포함하는 말) → 사이트 scenario 키
@@ -4312,6 +4312,7 @@ window.toggleProdPanel = function(e) {
     const t = fsTuneOf(rule?.tune);
     return mix.map((m, i) => {
       const scenario = { ...(m.login ? { login: 'login' } : {}), ...t.scenario };
+      if (m.preset === 'spread') delete scenario.focus;   // 테스트A는 상품 자체가 focus 'spread'(검색어를 사이트가 정함) — 세부조정 '어디에 쓰나'로 덮지 않음
       return { key: 'ABCDEFGH'[i], preset: m.preset, share: shares[i], ...(Object.keys(scenario).length ? { scenario } : {}),
         ...(t.from != null ? { timing_from: t.from, timing_to: t.to } : {}) };
     });
