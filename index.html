@@ -431,8 +431,6 @@
     ['inquiry',  '쇼핑·플레이스 문의',  'higherlab.kr 문의'],
   ];
   // 전체 설정(모든 받는 곳 표)은 admin만, 직원은 본인 1:1 켬/끔만(kakao_alerts/me/{카톡 이름}) — 직원 카톡 이름은 kakao_alerts/people(DB에서 직접)
-  // shortcut: 확인용으로 admin도 개인 화면 — 확인 끝나면 KAKAO_ADMIN_FULL = true
-  const KAKAO_ADMIN_FULL = false;
   window.openKakaoAlerts = async function() {
     if (document.getElementById('ka-modal')) return;
     if (!HI.getKakaoAlerts) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); return; }
@@ -440,7 +438,7 @@
     try { cfg = await HI.getKakaoAlerts(); }
     catch (e) { alert('설정을 불러오지 못했습니다: ' + e.message); return; }
     const cur = HI.getCurrentUser() || {};
-    if (!(KAKAO_ADMIN_FULL && cur.role === 'admin')) return openMyKakaoAlerts(cfg, cur);
+    if (cur.role !== 'admin') return openMyKakaoAlerts(cfg, cur);
     const targets = [...(cfg.targets || [])];
     const on = {};
     KAKAO_KINDS.forEach(([k]) => { on[k] = { ...((cfg.on || {})[k] || {}) }; });
