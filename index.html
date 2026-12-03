@@ -443,8 +443,12 @@
     catch (e) { alert('설정을 불러오지 못했습니다: ' + e.message); return; }
     const cur = HI.getCurrentUser() || {};
     if (cur.role !== 'admin') return openMyKakaoAlerts(cfg, cur);
-    const staff = Object.entries(cfg.people || {});   // [[직원 이름, 카톡 이름]]
-    const rooms = (cfg.targets || []).filter(t => !staff.some(([, kk]) => kk === t));
+    // 열 = 단톡방(targets 중 직원 카톡 이름이 아닌 것) + 직원 카톡 이름, 순서는 hi/kakao_alerts/columns(없는 열은 뒤에)
+    const staffKakao = Object.values(cfg.people || {});
+    const all = [...(cfg.targets || []).filter(t => !staffKakao.includes(t)), ...staffKakao];
+    const order = cfg.columns || [];
+    const cols = all.map(t => ({ t, staff: staffKakao.includes(t) }))
+      .sort((a, b) => ((order.indexOf(a.t) + 1) || 1e9) - ((order.indexOf(b.t) + 1) || 1e9));
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.id = 'ka-modal';
@@ -457,14 +461,12 @@
           <div style="font-size:17px;font-weight:700;">카톡 알림</div>
           <span id="ka-x" style="cursor:pointer;font-size:22px;color:var(--muted);line-height:1;">&times;</span>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">단톡방 배정과 직원별 1:1 수신(직원이 직접 켜고 끈 것 포함) — 캠페인 종료 알림은 직원 본인이 건 알림만</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">단톡방 배정과 직원 1:1 수신(직원이 직접 켜고 끈 것 포함) — 캠페인 종료 알림은 직원 본인이 건 알림만</div>
         <div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;font-size:13px;">
-          <thead><tr><th style="${th}"></th><th colspan="${rooms.length}" style="${th}color:var(--muted);">단톡방</th><th colspan="${staff.length}" style="${th}color:var(--muted);">직원 1:1</th></tr>
-            <tr><th style="${th}text-align:left;">알림</th>${rooms.map(t => `<th style="${th}">${esc(t)}</th>`).join('')}${staff.map(([n]) => `<th style="${th}">${esc(n)}</th>`).join('')}</tr></thead>
+          <thead><tr><th style="${th}text-align:left;">알림</th>${cols.map(c => `<th style="${th}">${esc(c.t)}</th>`).join('')}</tr></thead>
           <tbody>${KAKAO_KINDS.map(([k, name, desc]) => `<tr>
             <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><b>${name}</b><div style="font-size:11px;color:var(--muted);">${desc}</div></td>
-            ${rooms.map(t => `<td style="${td}">${box(k, `data-room="${esc(t)}"`, cfg.on?.[k]?.[t])}</td>`).join('')}
-            ${staff.map(([, kk]) => `<td style="${td}">${box(k, `data-kakao="${esc(kk)}"`, kakaoIsOn(cfg, kk, k))}</td>`).join('')}
+            ${cols.map(c => `<td style="${td}">${c.staff ? box(k, `data-kakao="${esc(c.t)}"`, kakaoIsOn(cfg, c.t, k)) : box(k, `data-room="${esc(c.t)}"`, cfg.on?.[k]?.[c.t])}</td>`).join('')}
           </tr>`).join('')}</tbody>
         </table></div>
         <div style="display:flex;margin-top:18px;">
