@@ -422,13 +422,13 @@
   // 텔레그램 전용(분할 예약 실패 split·파이프라인 pipeline·광고분류 classify)은 목록에 없음 — 서버가 넣어도 켠 곳이 없어 PC가 안 보내고 지움
   const KAKAO_KINDS = [
     ['receipt',  '새 캠페인 접수',     '접수관리 개별·엑셀 접수'],
-    ['settle',   '정산 내역',          '매일 정해진 시각, 대행사별'],
     ['campaign', '캠페인 종료 알림',    '진행현황 🔔로 건 알림'],
     ['planb',    'Plan-B 결과',        '순위 하락 키워드 변경'],
     ['traffic',  '물동량 이미지(자동)',  '13시 정기·도구모음 실행'],
     ['traffic_live', '물동량 이미지(실시간)', '광고분류 실시간 조회 캡처'],
-    ['inquiry',  '쇼핑·플레이스 문의',      'higherlab.kr 문의'],
-    ['deposit',  '입금 내역',          '입금 문자'],
+    ['settle',   '정산 내역',          '매일 정해진 시각, 대행사별'],
+    ['deposit',  '입금 내역',          '입금 내역 확인'],
+    ['inquiry',  '쇼핑·플레이스 문의',  'higherlab.kr 문의'],
   ];
   // 전체 설정(모든 받는 곳 표)은 admin만, 직원은 본인 1:1 켬/끔만(kakao_alerts/me/{카톡 이름}) — 직원 카톡 이름은 kakao_alerts/people(DB에서 직접)
   // shortcut: 확인용으로 admin도 개인 화면 — 확인 끝나면 KAKAO_ADMIN_FULL = true
@@ -532,7 +532,7 @@
           <div style="font-size:17px;font-weight:700;">카톡 알림</div>
           <span id="ka-x" style="cursor:pointer;font-size:22px;color:var(--muted);line-height:1;">&times;</span>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">켠 알림을 내 카톡(${esc(me)}) 1:1로 받습니다</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">켠 알림을 ${esc(cur.name || cur.username)} 님 카톡 1:1로 받습니다</div>
         <table style="border-collapse:collapse;width:100%;font-size:13px;"><tbody>${KAKAO_KINDS.map(([k, name, desc]) => `<tr>
           <td style="${td}"><b>${name}</b><div style="font-size:11px;color:var(--muted);">${KAKAO_REQ_KINDS.includes(k) ? '내가 건 알림만' : desc}</div></td>
           <td style="${td}text-align:center;width:48px;"><input type="checkbox" data-k="${k}" ${isOn(k) ? 'checked' : ''} aria-label="${name}" style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;"></td>
