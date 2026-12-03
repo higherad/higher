@@ -355,7 +355,7 @@
   window.loadDashboard = function() {
     document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
     document.getElementById('page-heading').textContent = '운영 현황 대시보드';
-    renderPageActions(null);
+    renderPageActions('dashboard');
     renderDashboard();
     window.scrollTo(0, 0);
   };
@@ -383,6 +383,7 @@
     // tab = 쇼핑관리 탭 이름 — 그 탭에서만 보임(탭 전환 때 쇼핑관리.html이 data-tab으로 켜고 끔)
     '쇼핑관리.html': [[['clipboard-plus', '접수', "shopOrderOpen('xlsx')", { tab: 'slots' }]], [['calculator', '정산하기', 'shopSettleReg()', { tab: 'settle' }], ['undo-2', '환불 등록', 'shopPendingRefund()', { tab: 'settle' }]],
       [['download', '엑셀 다운로드', 'shopExcel()', { title: '확장 업로드용 접수 엑셀 — 체크한 캠페인, 없으면 접수 현황에 보이는 접수·진행중' }]]],
+    'dashboard': [[['message-circle', '카톡 알림', 'openKakaoAlerts()']]],
     '회원관리.html': [[['refresh-cw', '단가 불러오기', 'refreshYupflVendorList(this)', { title: '가이드 시트 탭 이름으로 리워드·유입플 업체 항목만 불러옴(설정된 단가는 그대로)' }], ['user-plus', '회원 추가', 'openUserModal(null)']]],
   };
   // 타이틀 바로 오른쪽 버튼 묶음(형식 PAGE_ACTIONS와 같음)
@@ -412,6 +413,112 @@
       alert(`항목을 불러왔습니다.\n리워드: ${rewards.join(', ')}\n유입플: ${vendors.join(', ')}`);
     } catch (e) { alert('가이드 시트를 불러오지 못했습니다: ' + e.message); }
     finally { if (btn) { btn.disabled = false; label.textContent = '단가 불러오기'; btn.style.width = btn.style.justifyContent = ''; } }
+  };
+
+  // ── 카톡 알림 설정(운영 현황 대시보드) — 알림 종류 × 받는 곳(카톡 단톡방 이름·1:1 상대 이름) 켬/끔 → hi/kakao_alerts
+  // 서버들이 텔레그램과 같은 알림을 naver_bot/kakao_out 대기열에 넣고(work/cloudrun/common/kakao_out.py), 회사 PC kakao_poll.py가 이 설정대로 보냄
+  // 종류 키는 서버 kakao_out.push(kind) 값과 같아야 함. '신청자' 칸 = 그 알림을 건 직원 1:1(직원 카톡 이름 표로 찾음) — 알림에 건 사람이 있는 종류만
+  const KAKAO_REQ = '신청자', KAKAO_REQ_KINDS = ['campaign'];
+  const KAKAO_KINDS = [
+    ['receipt',  '새 캠페인 접수',     '접수관리 개별·엑셀 접수'],
+    ['split',    '분할 예약 등록 실패', '시간대 분할 예약 조각 실패'],
+    ['settle',   '정산 내역',          '매일 정해진 시각, 대행사별'],
+    ['campaign', '캠페인 종료 알림',    '진행현황 🔔로 건 알림'],
+    ['planb',    'Plan-B 결과',        '순위 하락 키워드 변경'],
+    ['pipeline', '파이프라인',          '데이터 시트 수집 완료·실패·오류'],
+    ['traffic',  '물동량 이미지(자동)',  '13시 정기·도구모음 실행'],
+    ['traffic_live', '물동량 이미지(실시간)', '광고분류 실시간 조회 캡처'],
+    ['classify', '광고분류 물동량',     '확인·분류 완료·오류'],
+    ['inquiry',  '랜딩 문의 접수',      'higherlab.kr 문의'],
+  ];
+  window.openKakaoAlerts = async function() {
+    if (document.getElementById('ka-modal')) return;
+    if (!HI.getKakaoAlerts) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); return; }
+    let cfg, staffNames;
+    try { [cfg, staffNames] = await Promise.all([HI.getKakaoAlerts(), HI.getStaffNames?.() || []]); }
+    catch (e) { alert('설정을 불러오지 못했습니다: ' + e.message); return; }
+    const targets = [...(cfg.targets || [])];
+    const people = { ...(cfg.people || {}) };
+    const on = {};
+    KAKAO_KINDS.forEach(([k]) => { on[k] = { ...((cfg.on || {})[k] || {}) }; });
+    const overlay = document.createElement('div');
+    overlay.className = 'modal-overlay';
+    overlay.id = 'ka-modal';
+    overlay.innerHTML = `
+      <div style="background:#fff;border-radius:16px;width:min(96vw,820px);max-height:86vh;overflow:auto;overscroll-behavior:contain;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <div style="font-size:17px;font-weight:700;">카톡 알림</div>
+          <span id="ka-x" style="cursor:pointer;font-size:22px;color:var(--muted);line-height:1;">&times;</span>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:14px;" title="알림 PC에 그 이름의 카톡 창이 열려 있어야 보내짐">받는 곳 = 카톡 단톡방 이름 또는 1:1 상대 이름(알림 PC 카톡에 보이는 그대로)</div>
+        <div id="ka-table" style="overflow-x:auto;"></div>
+        <div style="display:flex;gap:8px;margin-top:14px;">
+          <input id="ka-name" maxlength="40" placeholder="받는 곳 이름" style="flex:1;max-width:260px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
+          <button id="ka-add" type="button" style="padding:8px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;">추가</button>
+        </div>
+        <div style="font-size:13px;font-weight:700;margin:20px 0 8px;" title="신청자에게 보낼 때 이 이름의 1:1 창으로 보냄">직원 카톡 이름</div>
+        <div id="ka-people" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;"></div>
+        <div style="display:flex;margin-top:18px;">
+          <button id="ka-save" type="button" style="margin-left:auto;padding:8px 18px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;font-size:13px;">저장</button>
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    const close = () => overlay.remove();
+    overlay.querySelector('#ka-x').onclick = close;
+    overlay.onclick = e => { if (e.target === overlay) close(); };
+    const th = 'padding:8px 10px;border-bottom:1px solid var(--border);font-size:12px;white-space:nowrap;';
+    const td = 'text-align:center;border-bottom:1px solid var(--border);';
+    const box = (k, t) => `<input type="checkbox" data-k="${k}" data-t="${esc(t)}" ${on[k][t] ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;">`;
+    const render = () => {
+      overlay.querySelector('#ka-table').innerHTML = `
+        <table style="border-collapse:collapse;width:100%;font-size:13px;">
+          <thead><tr><th style="${th}text-align:left;">알림</th><th style="${th}text-align:center;color:var(--muted);" title="알림을 건 직원에게 1:1">${KAKAO_REQ}</th>${targets.map((t, i) =>
+            `<th style="${th}text-align:center;">${esc(t)} <span data-del="${i}" title="받는 곳 삭제" style="cursor:pointer;color:var(--muted);">&times;</span></th>`).join('')}</tr></thead>
+          <tbody>${KAKAO_KINDS.map(([k, name, desc]) => `<tr>
+            <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><b>${name}</b><div style="font-size:11px;color:var(--muted);">${desc}</div></td>
+            <td style="${td}">${KAKAO_REQ_KINDS.includes(k) ? box(k, KAKAO_REQ) : ''}</td>
+            ${targets.map(t => `<td style="${td}">${box(k, t)}</td>`).join('')}
+          </tr>`).join('')}</tbody>
+        </table>`;
+    };
+    const names = [...new Set([...staffNames, ...Object.keys(people)])];
+    overlay.querySelector('#ka-people').innerHTML = names.map(n => `
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;">
+        <span style="width:56px;flex-shrink:0;">${esc(n)}</span>
+        <input data-p="${esc(n)}" value="${esc(people[n] || '')}" maxlength="40" placeholder="카톡 이름" style="flex:1;min-width:0;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;">
+      </label>`).join('');
+    overlay.querySelector('#ka-table').onclick = e => {
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        const t = targets[+del.dataset.del];
+        if (!confirm(`'${t}' 받는 곳을 삭제할까요?`)) return;
+        targets.splice(+del.dataset.del, 1);
+        KAKAO_KINDS.forEach(([k]) => delete on[k][t]);
+        render();
+      }
+    };
+    overlay.querySelector('#ka-table').onchange = e => {
+      const c = e.target.closest('input[data-k]');
+      if (c) on[c.dataset.k][c.dataset.t] = c.checked;
+    };
+    const add = () => {
+      const inp = overlay.querySelector('#ka-name'), t = inp.value.trim();
+      if (!t) return;
+      if (/[.$#\[\]\/]/.test(t)) { alert('이름에 . $ # [ ] / 는 쓸 수 없습니다'); return; }
+      if (targets.includes(t) || t === KAKAO_REQ) { alert('이미 있는 이름입니다'); return; }
+      targets.push(t); inp.value = ''; render();
+    };
+    overlay.querySelector('#ka-add').onclick = add;
+    overlay.querySelector('#ka-name').onkeydown = e => { if (e.key === 'Enter') add(); };
+    overlay.querySelector('#ka-save').onclick = async () => {
+      // 켠 칸만 저장(끈 칸·삭제한 받는 곳은 지움)
+      const saveOn = {}, savePeople = {};
+      KAKAO_KINDS.forEach(([k]) => [KAKAO_REQ, ...targets].forEach(t => { if (on[k][t]) (saveOn[k] ||= {})[t] = true; }));
+      overlay.querySelectorAll('[data-p]').forEach(i => { if (i.value.trim()) savePeople[i.dataset.p] = i.value.trim(); });
+      try { await HI.saveKakaoAlerts({ targets, on: saveOn, people: savePeople }); close(); }
+      catch (e) { alert('저장하지 못했습니다: ' + e.message); }
+    };
+    render();
   };
 
   window.loadPage = async function(page, navEl, afterLoad) {
@@ -515,6 +622,7 @@
     document.body.style.display = 'flex';
     lucide.createIcons();
     if (navGen === 0) {
+      renderPageActions('dashboard');
       await renderDashboard();
     }
     lucide.createIcons();

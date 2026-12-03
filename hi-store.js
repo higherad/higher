@@ -173,20 +173,16 @@ async function callServer(path, body) {
 async function sendTelegram(message) {
   try { await callServer('/notify', { message }); } catch (e) { console.warn('텔레그램 알림 실패:', e); }
 }
-function receiptMessage(title, slots) {
+// 접수 알림(텔레그램·카톡 공용) — 아이콘(📄 개별·📚 엑셀)만으로 구분, 2줄
+// 단가 · 전체 목표 · 충전(금액, VAT 별도) · 입금(VAT 포함). 단가는 첫 캠페인 기준
+function receiptMessage(icon, slots) {
   const totalTarget = slots.reduce((s, x) => s + (x.dailyTarget || 0) * (x.days || 0), 0);
   const amount      = slots.reduce((s, x) => s + (x.dailyTarget || 0) * (x.days || 0) * (x.unitPrice || 0), 0);
-  return `${title}
-━━━━━━━━━━━━━━━━
-• 대행사: ${slots[0].agencyId || '-'}
-• 캠페인 수: ${slots.length}건
-• 전체 목표: ${totalTarget.toLocaleString()}개
-• 단가: ${(slots[0].unitPrice || 0).toLocaleString()}원
-• 금액: ${amount.toLocaleString()}원(VAT 별도)
-• 입금액: ${Math.round(amount * 1.1).toLocaleString()}원 (VAT 포함)
-⏰ 접수시간: ${new Date().toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}
-━━━━━━━━━━━━━━━━
-👉 <a href="https://higherad.kro.kr/">어드민에서 확인하세요</a>`;
+  const kst = new Date(Date.now() + 9 * 3600e3);
+  const md  = `${String(kst.getUTCMonth() + 1).padStart(2, '0')}/${String(kst.getUTCDate()).padStart(2, '0')}`;
+  const won = n => `${Math.round(n).toLocaleString()}원`;
+  return `${icon} ${md} 접수 · ${slots[0].agencyId || '-'} · ${slots.length}건
+${won(slots[0].unitPrice || 0)} · ${totalTarget.toLocaleString()}개 · 충전 ${won(amount)} · 입금 ${won(amount * 1.1)}`;
 }
 
 // ── 공유 실시간 캐시 ─────────────────────────────────────────
@@ -820,12 +816,12 @@ const HI = {
   },
 
   // ── 접수 알림·검증 ────────────────────────────────────────
-  notifySingle(slot, { label = '개별' } = {}) {
-    return sendTelegram(receiptMessage(`📥 <b>새 캠페인 접수 (${label})</b>`, [slot]));
+  notifySingle(slot) {
+    return sendTelegram(receiptMessage('📄', [slot]));
   },
-  notifyExcelBatch(slots, { label = '엑셀' } = {}) {
+  notifyExcelBatch(slots) {
     if (!slots.length) return;
-    return sendTelegram(receiptMessage(`📊 <b>새 캠페인 접수 (${label})</b>`, slots));
+    return sendTelegram(receiptMessage('📚', slots));
   },
   // 엑셀 파일 안 같은 캠페인 행 중복 표시 — 텔레그램 봇 엑셀접수와 같은 기준
   // 엑셀 접수: 행 그대로 한 행 = 캠페인 1건(같은 업체를 일 목표·비고·키워드 다르게 여러 건 받아도 됨 — 풀스택은 같은 MID·기간
@@ -879,6 +875,10 @@ const HI = {
   // 등급·순위·파이프라인·광고분류
   // ════════════════════════════════════════════════════════
   // 플레이스 키워드 시트 메인 탭 그 MID 줄(higherad-auto가 매일 01:10 복사) — {store, a, b, at} 또는 null
+  // 카톡 알림 설정 {targets:[카톡 창 제목…], on:{알림 종류:{창 제목·'신청자':true}}, people:{직원 이름:카톡 이름}} — 회사 PC work/kakao-sender/kakao_poll.py가 읽음
+  async getKakaoAlerts() { return (await get(ref(db, `${ROOT}/kakao_alerts`))).val() || {}; },
+  saveKakaoAlerts(v) { return set(ref(db, `${ROOT}/kakao_alerts`), v); },
+  async getStaffNames() { return Object.values((await get(ref(db, P.staff))).val() || {}).map(s => s?.name).filter(Boolean); },
   async getCampaignAlarms() { return (await get(ref(db, P.alarms))).val() || {}; },
   async addCampaignAlarm(slotKey, days, hour) {
     const cu = HI.getCurrentUser() || {};
