@@ -875,12 +875,11 @@ const HI = {
   // 등급·순위·파이프라인·광고분류
   // ════════════════════════════════════════════════════════
   // 플레이스 키워드 시트 메인 탭 그 MID 줄(higherad-auto가 매일 01:10 복사) — {store, a, b, at} 또는 null
-  // 카톡 알림 설정 {targets:[카톡 창 제목…], on:{알림 종류:{창 제목·'신청자':true}}, people:{직원 이름:카톡 이름}} — 회사 PC automation/kakao-sender/kakao_poll.py가 읽음
+  // 카톡 알림 설정 {targets:[카톡 창 제목…], on:{알림 종류:{창 제목·'신청자':true}}, people:{직원 이름:카톡 이름}} — 알림 전용 PC automation/kakao-sender/kakao_poll.py가 읽음
   async getKakaoAlerts() { return (await get(ref(db, `${ROOT}/kakao_alerts`))).val() || {}; },
   saveKakaoAlerts(v) { return set(ref(db, `${ROOT}/kakao_alerts`), v); },
   // 직원 본인 1:1 켬/끔 {kind: true|false} — 관리자 설정(on)보다 우선, 바꾼 종류만 씀
   saveMyKakaoAlerts(kakaoName, v) { return update(ref(db, `${ROOT}/kakao_alerts/me/${kakaoName}`), v); },
-  async getStaffNames() { return Object.values((await get(ref(db, P.staff))).val() || {}).map(s => s?.name).filter(Boolean); },
   async getCampaignAlarms() { return (await get(ref(db, P.alarms))).val() || {}; },
   async addCampaignAlarm(slotKey, days, hour) {
     const cu = HI.getCurrentUser() || {};
