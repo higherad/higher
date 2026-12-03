@@ -430,7 +430,11 @@
     ['deposit',  '입금 내역',          '입금 내역 확인'],
     ['inquiry',  '쇼핑·플레이스 문의',  'higherlab.kr 문의'],
   ];
-  // 전체 설정(모든 받는 곳 표)은 admin만, 직원은 본인 1:1 켬/끔만(kakao_alerts/me/{카톡 이름}) — 직원 카톡 이름은 kakao_alerts/people(DB에서 직접)
+  // admin = 단톡방(targets 중 직원 카톡 이름이 아닌 것) + 직원별 실제 받는지(개인 설정 반영) 전체 표, 직원 = 본인 켬/끔만
+  // 받는 곳(단톡방) 추가·삭제·직원 카톡 이름은 DB hi/kakao_alerts에서 직접
+  // 직원이 받는지 = 본인 설정(me) → 없으면 관리자 설정(신청자 종류는 '신청자', 나머지는 targets의 본인 칸) — kakao_poll.py targets_for와 같은 규칙
+  const kakaoIsOn = (cfg, kakao, k) => ((cfg.me || {})[kakao] || {})[k]
+    ?? !!(KAKAO_REQ_KINDS.includes(k) ? cfg.on?.[k]?.[KAKAO_REQ] : (cfg.targets || []).includes(kakao) && cfg.on?.[k]?.[kakao]);
   window.openKakaoAlerts = async function() {
     if (document.getElementById('ka-modal')) return;
     if (!HI.getKakaoAlerts) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); return; }
@@ -439,24 +443,30 @@
     catch (e) { alert('설정을 불러오지 못했습니다: ' + e.message); return; }
     const cur = HI.getCurrentUser() || {};
     if (cur.role !== 'admin') return openMyKakaoAlerts(cfg, cur);
-    const targets = [...(cfg.targets || [])];
-    const on = {};
-    KAKAO_KINDS.forEach(([k]) => { on[k] = { ...((cfg.on || {})[k] || {}) }; });
+    const staff = Object.entries(cfg.people || {});   // [[직원 이름, 카톡 이름]]
+    const rooms = (cfg.targets || []).filter(t => !staff.some(([, kk]) => kk === t));
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.id = 'ka-modal';
+    const th = 'padding:8px 10px;border-bottom:1px solid var(--border);font-size:12px;white-space:nowrap;text-align:center;';
+    const td = 'text-align:center;border-bottom:1px solid var(--border);';
+    const box = (k, attr, checked) => `<input type="checkbox" data-k="${k}" ${attr} ${checked ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;">`;
     overlay.innerHTML = `
-      <div style="background:#fff;border-radius:16px;width:min(96vw,820px);max-height:86vh;overflow:auto;overscroll-behavior:contain;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+      <div style="background:#fff;border-radius:16px;width:min(96vw,980px);max-height:86vh;overflow:auto;overscroll-behavior:contain;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <div style="font-size:17px;font-weight:700;">카톡 알림</div>
           <span id="ka-x" style="cursor:pointer;font-size:22px;color:var(--muted);line-height:1;">&times;</span>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:14px;" title="알림 PC에 그 이름의 카톡 창이 열려 있어야 보내짐">받는 곳 = 카톡 단톡방 이름 또는 1:1 상대 이름(알림 PC 카톡에 보이는 그대로)</div>
-        <div id="ka-table" style="overflow-x:auto;"></div>
-        <div style="display:flex;gap:8px;margin-top:14px;">
-          <input id="ka-name" maxlength="40" placeholder="받는 곳 이름" style="flex:1;max-width:260px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;">
-          <button id="ka-add" type="button" style="padding:8px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;">추가</button>
-        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">단톡방 배정과 직원별 1:1 수신(직원이 직접 켜고 끈 것 포함) — 캠페인 종료 알림은 직원 본인이 건 알림만</div>
+        <div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;font-size:13px;">
+          <thead><tr><th style="${th}"></th><th colspan="${rooms.length}" style="${th}color:var(--muted);">단톡방</th><th colspan="${staff.length}" style="${th}color:var(--muted);">직원 1:1</th></tr>
+            <tr><th style="${th}text-align:left;">알림</th>${rooms.map(t => `<th style="${th}">${esc(t)}</th>`).join('')}${staff.map(([n]) => `<th style="${th}">${esc(n)}</th>`).join('')}</tr></thead>
+          <tbody>${KAKAO_KINDS.map(([k, name, desc]) => `<tr>
+            <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><b>${name}</b><div style="font-size:11px;color:var(--muted);">${desc}</div></td>
+            ${rooms.map(t => `<td style="${td}">${box(k, `data-room="${esc(t)}"`, cfg.on?.[k]?.[t])}</td>`).join('')}
+            ${staff.map(([, kk]) => `<td style="${td}">${box(k, `data-kakao="${esc(kk)}"`, kakaoIsOn(cfg, kk, k))}</td>`).join('')}
+          </tr>`).join('')}</tbody>
+        </table></div>
         <div style="display:flex;margin-top:18px;">
           <button id="ka-save" type="button" style="margin-left:auto;padding:8px 18px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;cursor:pointer;font-size:13px;">저장</button>
         </div>
@@ -465,52 +475,17 @@
     const close = () => overlay.remove();
     overlay.querySelector('#ka-x').onclick = close;
     overlay.onclick = e => { if (e.target === overlay) close(); };
-    const th = 'padding:8px 10px;border-bottom:1px solid var(--border);font-size:12px;white-space:nowrap;';
-    const td = 'text-align:center;border-bottom:1px solid var(--border);';
-    const box = (k, t) => `<input type="checkbox" data-k="${k}" data-t="${esc(t)}" ${on[k][t] ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent);cursor:pointer;">`;
-    const render = () => {
-      overlay.querySelector('#ka-table').innerHTML = `
-        <table style="border-collapse:collapse;width:100%;font-size:13px;">
-          <thead><tr><th style="${th}text-align:left;">알림</th><th style="${th}text-align:center;color:var(--muted);" title="알림을 건 직원에게 1:1">${KAKAO_REQ}</th>${targets.map((t, i) =>
-            `<th style="${th}text-align:center;">${esc(t)} <span data-del="${i}" title="받는 곳 삭제" style="cursor:pointer;color:var(--muted);">&times;</span></th>`).join('')}</tr></thead>
-          <tbody>${KAKAO_KINDS.map(([k, name, desc]) => `<tr>
-            <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><b>${name}</b><div style="font-size:11px;color:var(--muted);">${desc}</div></td>
-            <td style="${td}">${KAKAO_REQ_KINDS.includes(k) ? box(k, KAKAO_REQ) : ''}</td>
-            ${targets.map(t => `<td style="${td}">${box(k, t)}</td>`).join('')}
-          </tr>`).join('')}</tbody>
-        </table>`;
-    };
-    overlay.querySelector('#ka-table').onclick = e => {
-      const del = e.target.closest('[data-del]');
-      if (del) {
-        const t = targets[+del.dataset.del];
-        if (!confirm(`'${t}' 받는 곳을 삭제할까요?`)) return;
-        targets.splice(+del.dataset.del, 1);
-        KAKAO_KINDS.forEach(([k]) => delete on[k][t]);
-        render();
-      }
-    };
-    overlay.querySelector('#ka-table').onchange = e => {
-      const c = e.target.closest('input[data-k]');
-      if (c) on[c.dataset.k][c.dataset.t] = c.checked;
-    };
-    const add = () => {
-      const inp = overlay.querySelector('#ka-name'), t = inp.value.trim();
-      if (!t) return;
-      if (/[.$#\[\]\/]/.test(t)) { alert('이름에 . $ # [ ] / 는 쓸 수 없습니다'); return; }
-      if (targets.includes(t) || t === KAKAO_REQ) { alert('이미 있는 이름입니다'); return; }
-      targets.push(t); inp.value = ''; render();
-    };
-    overlay.querySelector('#ka-add').onclick = add;
-    overlay.querySelector('#ka-name').onkeydown = e => { if (e.key === 'Enter') add(); };
     overlay.querySelector('#ka-save').onclick = async () => {
-      // 켠 칸만 저장(끈 칸·삭제한 받는 곳은 지움). 직원 카톡 이름·직원 개인 설정은 그대로
-      const saveOn = {};
-      KAKAO_KINDS.forEach(([k]) => [KAKAO_REQ, ...targets].forEach(t => { if (on[k][t]) (saveOn[k] ||= {})[t] = true; }));
-      try { await HI.saveKakaoAlerts({ targets, on: saveOn, people: cfg.people || {}, me: cfg.me || {} }); close(); }
+      // 단톡방 칸 = on, 직원 칸 = 바꾼 것만 그 직원 개인 설정(me)으로 — 나머지 값(받는 곳 목록·카톡 이름)은 그대로
+      const on = structuredClone(cfg.on || {}), me = structuredClone(cfg.me || {});
+      overlay.querySelectorAll('input[data-k]').forEach(c => {
+        const k = c.dataset.k;
+        if (c.dataset.room) { if (c.checked) (on[k] ||= {})[c.dataset.room] = true; else if (on[k]) delete on[k][c.dataset.room]; }
+        else if (c.checked !== kakaoIsOn(cfg, c.dataset.kakao, k)) (me[c.dataset.kakao] ||= {})[k] = c.checked;
+      });
+      try { await HI.saveKakaoAlerts({ ...cfg, on, me }); close(); }
       catch (e) { alert('저장하지 못했습니다: ' + e.message); }
     };
-    render();
   };
 
   // 직원 개인 화면 — 알림 종류마다 '내 카톡 1:1로 받기' 켬/끔. 안 바꾼 종류는 관리자 설정대로(신청자 종류 = 내가 건 알림만)
@@ -518,8 +493,7 @@
   function openMyKakaoAlerts(cfg, cur) {
     const me = (cfg.people || {})[cur.name || ''];
     if (!me) { alert(`'${cur.name || cur.username}' 계정의 카톡 이름이 등록되지 않았습니다. 관리자에게 요청해 주세요`); return; }
-    const mine = (cfg.me || {})[me] || {}, on = cfg.on || {};
-    const isOn = k => mine[k] ?? !!(KAKAO_REQ_KINDS.includes(k) ? on[k]?.[KAKAO_REQ] : on[k]?.[me]);
+    const isOn = k => kakaoIsOn(cfg, me, k);
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.id = 'ka-modal';
