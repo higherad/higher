@@ -449,6 +449,7 @@
     const order = cfg.columns || [];
     const cols = all.map(t => ({ t, staff: staffKakao.includes(t) }))
       .sort((a, b) => ((order.indexOf(a.t) + 1) || 1e9) - ((order.indexOf(b.t) + 1) || 1e9));
+    const mine = (cfg.people || {})[cur.name || ''];   // 로그인한 관리자 본인 열 — 색으로 구분
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.id = 'ka-modal';
@@ -463,7 +464,7 @@
         </div>
         <div style="font-size:12px;color:var(--muted);margin-bottom:14px;">단톡방 배정과 직원 1:1 수신(직원이 직접 켜고 끈 것 포함) — 캠페인 종료 알림은 직원 본인이 건 알림만</div>
         <div style="overflow-x:auto;"><table style="border-collapse:collapse;width:100%;font-size:13px;">
-          <thead><tr><th style="${th}text-align:left;">알림</th>${cols.map(c => `<th style="${th}">${esc(c.t)}</th>`).join('')}</tr></thead>
+          <thead><tr><th style="${th}text-align:left;">알림</th>${cols.map(c => `<th style="${th}${c.t === mine ? 'color:var(--accent);' : ''}">${esc(c.t)}</th>`).join('')}</tr></thead>
           <tbody>${KAKAO_KINDS.map(([k, name, desc]) => `<tr>
             <td style="padding:8px 10px;border-bottom:1px solid var(--border);"><b>${name}</b><div style="font-size:11px;color:var(--muted);">${desc}</div></td>
             ${cols.map(c => `<td style="${td}">${c.staff ? box(k, `data-kakao="${esc(c.t)}"`, kakaoIsOn(cfg, c.t, k)) : box(k, `data-room="${esc(c.t)}"`, cfg.on?.[k]?.[c.t])}</td>`).join('')}
