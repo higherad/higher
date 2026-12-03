@@ -17,6 +17,9 @@
     .ac-capture-btn:disabled{opacity:.5;cursor:not-allowed}
     .ac-tbl-scroll{overflow-x:auto;border-radius:14px;border:1px solid var(--border);margin-bottom:6px}
     .ac-tbl-wrap{background:#fff;border-radius:14px}
+    /* 캡처 중엔 브라우저 창 폭과 상관없이 글자가 안 꺾이는 넓이로(좁은 창에서 업체명·구분이 세로로 꺾여 이미지가 세로로 길어짐) */
+    .ac-capturing .ac-tbl{width:max-content;min-width:1000px}
+    .ac-capturing .ac-tbl th,.ac-capturing .ac-tbl td{white-space:nowrap}
     .ac-tbl{width:100%;border-collapse:collapse;font-size:13px}
     .ac-tbl thead th{background:#f8fafc;padding:11px 13px;text-align:center;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);white-space:nowrap}
     .ac-tbl thead th:nth-child(2){text-align:center}
@@ -857,7 +860,8 @@
       const ths=target.querySelectorAll('thead th');
       ths.forEach(th=>{th.style.position='';th.style.top='';});
 
-      // 테이블 실제 크기 측정
+      // 테이블 실제 크기 측정 — 캡처용 넓이로 바꾼 뒤
+      target.classList.add('ac-capturing');
       const tbl = target.querySelector('table');
       const captureW = tbl ? tbl.offsetWidth  : target.scrollWidth;
       const captureH = tbl ? tbl.offsetHeight : target.scrollHeight;
@@ -870,7 +874,8 @@
       target.style.minWidth = captureW + 'px';
       target.style.display  = 'inline-block';
 
-      const canvas = await html2canvas(target, {
+      let canvas;
+      try { canvas = await html2canvas(target, {
         scale: 2,                    // 레티나 대응 — 2배 해상도
         useCORS: true,
         backgroundColor: '#ffffff',
@@ -879,7 +884,7 @@
         windowWidth: captureW,
         width: captureW,
         height: captureH,
-      });
+      }); } finally { target.classList.remove('ac-capturing'); }
 
       // 스타일 복원
       target.style.width    = prevWidth;
