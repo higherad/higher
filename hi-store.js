@@ -181,8 +181,10 @@ function receiptMessage(icon, slots) {
   const kst = new Date(Date.now() + 9 * 3600e3);
   const md  = `${String(kst.getUTCMonth() + 1).padStart(2, '0')}/${String(kst.getUTCDate()).padStart(2, '0')}`;
   const won = n => `${Math.round(n).toLocaleString()}원`;
+  // 단가가 캠페인마다 다르면 '단가 x 수량 = 충전'이 안 맞아서 '단가 혼합'
+  const price = new Set(slots.map(x => x.unitPrice || 0)).size > 1 ? '단가 혼합' : won(slots[0].unitPrice || 0);
   return `${icon} ${md} 접수 · ${slots[0].agencyId || '-'} · ${slots.length}건
-${won(slots[0].unitPrice || 0)} · ${totalTarget.toLocaleString()}개 · 충전 ${won(amount)} · 입금 ${won(amount * 1.1)}`;
+💲 ${price} ${price === '단가 혼합' ? '·' : 'x'} 📦 ${totalTarget.toLocaleString()}개 = 충전 ${won(amount)} / 입금 ${won(amount * 1.1)}`;
 }
 
 // ── 공유 실시간 캐시 ─────────────────────────────────────────
