@@ -180,7 +180,7 @@
       <span class="lb">상태</span><select id="sh-fs-st"><option value="">전체</option><option value="wait">접수</option><option value="run">진행중</option><option value="refund">환불 요청</option><option value="stop">환불</option><option value="end">종료</option></select>
       <label><input id="sh-fs-noend" type="checkbox" checked>종료 제외</label>
       <span style="margin-left:auto;display:inline-flex;gap:6px;align-items:center"><span class="lb" id="sh-run-n"></span>
-        <button class="act act-del" style="padding:7px 12px" title="진행 전: 바로 취소(전액 환불) / 진행중·환불 요청: 비즈핏 강제종료 후 남은 일수만큼 환불" onclick="shopStop(this)">환불</button>
+        <button class="act act-del" style="padding:7px 12px" title="· 진행 전: 바로 취소, 전액 환불&#10;· 진행중·환불 요청: 남은 일수만큼 환불" onclick="shopStop(this)">환불</button>
         <button class="btn-go" style="padding:7px 18px" onclick="shopRun(this)">진행중 전환</button></span>
     </div>
     <div class="tbl-wrap"><table class="fx slim"><colgroup><col style="width:32px"><col style="width:44px"><col style="width:52px"><col style="width:104px"><col style="width:116px"><col style="width:104px"><col><col><col style="width:44px"><col style="width:52px"><col style="width:52px"><col style="width:58px"><col style="width:68px"><col style="width:68px"><col style="width:68px"><col style="width:84px"><col style="width:64px"></colgroup>
@@ -615,10 +615,10 @@
     // 체크는 접수·진행중(엑셀용) 둘 다 — 전환 대상은 접수만
     const items = SLOTS.filter(x => PICKED.has(slotKey(x)) && slotState(x) === 'wait').map(x => ({ userId: x.userId, no: x.no }));
     if (!items.length) throw new Error('진행중으로 바꿀 접수 캠페인을 선택해 주세요.');
-    if (!confirm(`캠페인 ${items.length}개를 진행중으로 전환합니다. 되돌릴 수 없고, 이후엔 수정 없이 환불만 됩니다.`)) return;
+    if (!confirm(`캠페인 ${items.length}개를 진행중으로 바꿀까요?\n· 되돌릴 수 없음\n· 이후엔 환불만 가능`)) return;
     const r = await HI.shopCall('/shop-run', { items });
     PICKED.clear(); $('sh-cb-all').checked = false; pickedN();
-    if (r.skipped) alert(`${r.changed}개 전환, ${r.skipped}개는 이미 진행중·환불·종료라 건너뛰었습니다.`);
+    if (r.skipped) alert(`${r.changed}개를 바꿨습니다.${r.skipped ? `\n이미 처리된 ${r.skipped}개는 건너뜀` : ''}`);
   });
   // 환불 요청 슬롯 중단 — 영업점(업체명[SR], 광고주는 총판)·MID로 비즈핏 진행 캠페인을 찾아 강제종료, 재접수는 만들지 않음
   // 찾은 캠페인 수가 슬롯 수와 다르면 어느 캠페인인지 정할 수 없어 자동 종료하지 않음(직원이 비즈핏에서 직접 종료 후 슬롯만 중단 가능)
@@ -638,7 +638,7 @@
     if (!pre.length && !list.length) throw new Error('환불할 캠페인을 선택해 주세요.');
     const amt = list.reduce((a, x) => { const is = ISSUES.find(i => i.userId === x.userId && i.no === x.issueNo); return a + Math.round((is?.price || 0) * stopDays(x) / termDays(is || {})); }, 0);
     const preSent = pre.filter(x => x.sentAt).length;
-    if (!confirm([pre.length && `진행 전 ${pre.length}개: 바로 취소, 전액 환불${preSent ? ` (그중 ${preSent}개는 엑셀을 내려받은 건 — 비즈핏에 등록됐으면 직접 강제종료해 주세요)` : ''}`, list.length && `진행중 ${list.length}개: 비즈핏 강제종료 후 남은 일수 ${won(amt)}원(VAT 별도) 환불`]
+    if (!confirm([pre.length && `진행 전 ${pre.length}개: 바로 취소, 전액 환불${preSent ? `\n  · 그중 ${preSent}개는 비즈핏에 등록됐으면 직접 강제종료` : ''}`, list.length && `진행중 ${list.length}개: 비즈핏 강제종료 후 남은 일수 ${won(amt)}원(VAT 별도) 환불`]
       .filter(Boolean).join('\n') + '\n\n되돌릴 수 없습니다.')) return;
     const removed = pre.length || run.length ? (await HI.shopCall('/shop-refund', { items: [...pre, ...run].map(x => ({ userId: x.userId, no: x.no })) })).removed : 0;
     const groups = {}, fails = []; let done = 0;
@@ -721,7 +721,7 @@
     if (!rows.length) return alert('내보낼 접수·진행중 캠페인이 없습니다.');
     // 내려받은 접수 캠페인 = 비즈핏 등록 시작(sentAt) — 서버가 영업점의 수정·진행 전 삭제를 막음(환불은 요청으로)
     const sent = list.filter(x => slotState(x) === 'wait' && !x.sentAt).map(x => ({ userId: x.userId, no: x.no }));
-    if (sent.length) HI.shopCall('/shop-sent', { items: sent }).catch(e => alert(`등록 시작 표시 실패(${e.message}) — 영업점이 수정·삭제할 수 있으니 다시 내려받아 주세요.`));
+    if (sent.length) HI.shopCall('/shop-sent', { items: sent }).catch(e => alert(`등록 시작 표시를 못 했습니다. 다시 내려받아 주세요.`));
     const ws = XLSX.utils.aoa_to_sheet([['영업점', '등급', '상품URL', '원부URL\n(가격비교 상품)', '순위키워드', '당일 진행 여부\n(당일진행 or 익일진행 택1)', '일수\n(1~7)', '일목표\n(최소 10)'], ...rows]);
     ws['!cols'] = [{ wch: 16 }, { wch: 10 }, { wch: 50 }, { wch: 50 }, { wch: 30 }, { wch: 26 }, { wch: 10 }, { wch: 20 }];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '접수');
@@ -742,11 +742,11 @@
     $('sh-slot-rows').innerHTML = pageOf(rows, 'sh-slot', renderSlots).map(x => {
       const st = slotState(x), pick = st === 'wait' || st === 'run' || st === 'refund';
       return `<tr${st === 'stop' ? ' class="void"' : ''}><td>${pick ? `<input type="checkbox" class="sh-cb" data-k="${esc(slotKey(x))}"${PICKED.has(slotKey(x)) ? ' checked' : ''}>` : ''}</td>
-        <td>${(n => `${n}<div style="font-size:10px;color:#94a3b8" title="접수번호(변경 이력·환불 안내에 쓰는 번호)">#${seqNo(x)}</div>`)(pos.get(slotKey(x)))}</td><td>${md(issueAt(x).slice(0, 10))}</td><td><div style="font-size:11px">${gradePill(userOf(x.userId))}</div><a data-imp="${esc(x.userId)}" style="cursor:pointer;color:var(--info);font-weight:600" title="광고주 사이트로 로그인">${esc(userOf(x.userId).company)}</a></td><td>${esc(x.kw) || miss}</td><td>${x.mid ? `<span class="mid">${esc(x.mid)}</span>` : miss}</td>
+        <td>${(n => `${n}<div style="font-size:10px;color:#94a3b8" title="변경 이력·환불 안내용 접수번호">#${seqNo(x)}</div>`)(pos.get(slotKey(x)))}</td><td>${md(issueAt(x).slice(0, 10))}</td><td><div style="font-size:11px">${gradePill(userOf(x.userId))}</div><a data-imp="${esc(x.userId)}" style="cursor:pointer;color:var(--info);font-weight:600" title="광고주 사이트로 로그인">${esc(userOf(x.userId).company)}</a></td><td>${esc(x.kw) || miss}</td><td>${x.mid ? `<span class="mid">${esc(x.mid)}</span>` : miss}</td>
         ${[x.url, x.ourl].map((u, i) => `<td>${safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--text2)">${esc(u)}</a>` : u ? esc(u) : i ? '-' : miss}</td>`).join('')}
         <td>${termDays(x)}</td><td>${md(x.start)}</td><td>${md(x.end)}</td><td>${dailyOf(x).toLocaleString()}</td>
         ${(r => `<td>${rk(r?.prev)}</td><td>${rk(r?.rank)}</td><td>${delta(r?.delta)}</td><td${r ? ` data-rk="${esc(slotKey(x))}" style="cursor:pointer" title="클릭하면 순위 추이 상세"` : ''}>${spark(r?.hist)}</td>`)(RANKS[slotKey(x)])}
-        <td class="void-keep"><span class="pill p-${STATE[st][1]}"${x.runAt ? ` title="${esc(x.runAt)} ${esc(x.runBy)}"` : ''}>${STATE[st][0]}</span>${st === 'wait' && x.sentAt ? `<div style="font-size:10px;color:var(--muted)" title="엑셀 내려받음 = 비즈핏 등록 시작 — 영업점은 수정·삭제 불가">엑셀 ${md(x.sentAt.slice(0, 10))}</div>` : ''}</td></tr>`;
+        <td class="void-keep"><span class="pill p-${STATE[st][1]}"${x.runAt ? ` title="${esc(x.runAt)} ${esc(x.runBy)}"` : ''}>${STATE[st][0]}</span>${st === 'wait' && x.sentAt ? `<div style="font-size:10px;color:var(--muted)" title="· 엑셀 내려받음 = 비즈핏 등록 시작&#10;· 영업점 수정·삭제 불가">엑셀 ${md(x.sentAt.slice(0, 10))}</div>` : ''}</td></tr>`;
     }).join('') || `<tr class="empty-row"><td colspan="17">${loaded ? '조회된 캠페인이 없습니다.' : '불러오는 중…'}</td></tr>`;
   }
 
@@ -998,7 +998,7 @@
         <input class="cg-amt" type="text" inputmode="numeric" value="${groupAmt(g) || ''}" style="${inCss}" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
       </div>
       <div class="cg-st" style="font-size:12px;color:var(--danger);margin-bottom:12px;display:none"></div>
-      <div style="display:flex;gap:8px"><button class="cg-go" style="${btnCss('#4f46e5')}">충전</button><button class="cg-done" title="비즈핏에서 이미 직접 충전한 경우 — API 호출 없이 기록만" style="${btnCss('#64748b')}">완료</button></div>
+      <div style="display:flex;gap:8px"><button class="cg-go" style="${btnCss('#4f46e5')}">충전</button><button class="cg-done" title="· 비즈핏에서 직접 충전한 경우&#10;· 기록만 남김" style="${btnCss('#64748b')}">완료</button></div>
     </div>`;
     document.body.appendChild(m);
     m.querySelector('.cg-amt').focus();
@@ -1023,7 +1023,7 @@
         return;
       }
       await stampCharge({ [sk]: amount }); m.remove();
-      alert(r.confirmOk ? `충전+입금완료 · ${won(amount)}원` : `충전은 완료됐으나 입금완료 자동처리 실패 — 비즈핏에서 수동 확인 필요: ${r.confirmMsg}`);
+      alert(r.confirmOk ? `충전+입금완료 · ${won(amount)}원` : `충전은 됐지만 입금완료 처리가 안 됐습니다.\n비즈핏에서 확인해 주세요.\n${r.confirmMsg}`);
     };
   };
   // 정산 등록 '충전 신청' — 입금할 쪽 블록마다 합계 금액을 충전(이미 충전된 묶음이 섞이면 건너뜀)
@@ -1238,7 +1238,7 @@
       i.classList.toggle('bad', !id && !!pw); p.classList.toggle('bad', !!id && !pw); bad ||= !id !== !pw;
       if (id && pw) accounts.push({ id, pw });
     });
-    if (bad) return alert('빨간 칸을 확인해 주세요. (숫자 칸은 0 이상 정수, 템플릿은 KW-000 형식, 계정은 아이디·비밀번호 둘 다)');
+    if (bad) return alert('빨간 칸을 확인해 주세요.\n· 숫자: 0 이상 정수\n· 템플릿: KW-000 형식\n· 계정: 아이디·비밀번호 모두');
     busy($('sh-mc-save'), async () => { await HI.shopUpdate({ macro_cfg: { ...out, accounts, at: nowStr(), by: staffName() } }); $('shop-mc').classList.remove('show'); });
   };
   // 접수 설정 — shop/order_cfg {cutoff, off(접수 불가 JS 요일 숫자를 이은 문자열, '06' = 일·토 — RTDB가 빈 목록을 버려서 문자열), holidays}, 기본값 = 서버 order_cfg 기본(17시·토일)
@@ -1262,7 +1262,7 @@
     const lines = $('sh-oc-hol').value.split(/[\s,]+/).filter(Boolean).map(v => /^\d{2}-\d{2}-\d{2}$/.test(v) ? '20' + v : v);  // 26-12-25·2026-12-25 둘 다 받음
     const okHol = lines.every(s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s);  // 02-30 같은 없는 날짜도 거름
     $('sh-oc-cut').classList.toggle('bad', !okCut); $('sh-oc-hol').classList.toggle('bad', !okHol);
-    if (!okCut || !okHol) return alert('빨간 칸을 확인해 주세요. (마감 시각 1~24, 휴무일은 26-12-25 형식)');
+    if (!okCut || !okHol) return alert('빨간 칸을 확인해 주세요.\n· 마감 시각: 1~24\n· 휴무일: 26-12-25 형식');
     const off = [...$('sh-oc-days').querySelectorAll('input:checked')].map(el => el.value).join('');
     if (off.length === 7) return alert('모든 요일을 접수 불가로 할 수 없습니다.');
     const holidays = [...new Set(lines)].filter(s => s >= today()).sort();  // 지난 날짜는 저장 안 함
@@ -1285,7 +1285,7 @@
   // 삭제 = 로그인 정보만 지움(서버) — 발급·슬롯·정산 기록은 남음, 아이디 재사용 불가
   $('sh-um-del').onclick = () => {
     const u = USERS.find(x => x.id === editId);
-    if (!u || !confirm(`${u.company}(${u.id}) 계정을 삭제합니다. 로그인할 수 없게 되고, 정산·캠페인 기록은 남습니다.`)) return;
+    if (!u || !confirm(`${u.company}(${u.id}) 계정을 삭제할까요?\n· 로그인 불가\n· 정산·캠페인 기록은 유지`)) return;
     busy($('sh-um-del'), async () => { await HI.shopCall('/shop-user-delete', { id: u.id }); $('shop-um').classList.remove('show'); });
   };
 

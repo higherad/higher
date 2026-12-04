@@ -438,7 +438,7 @@
           · D는 순위 좋은 순으로 조각끼리 나눠 넣음
         </div>
         <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;margin-bottom:12px;cursor:pointer;">
-          <input type="checkbox" id="pb-on" ${enabled ? 'checked' : ''}> Plan-B 사용
+          <span class="ha-switch"><input type="checkbox" id="pb-on" ${enabled ? 'checked' : ''}><span class="ha-switch-track"></span></span> Plan-B 사용
         </label>
         <div style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:12px;">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px;">
@@ -625,7 +625,7 @@
     const add = async () => {
       const input = overlay.querySelector('#al-days');
       const v = input.value.trim();
-      if (!/^\d+$/.test(v) || +v > 60) { alert('0~60 사이 숫자를 넣으세요. (0 = 종료일 당일)'); return; }
+      if (!/^\d+$/.test(v) || +v > 60) { alert('0~60 사이 숫자를 넣어 주세요.\n· 0: 종료일 당일'); return; }
       const days = +v;
       const hour = +overlay.querySelector('#al-hour').value;
       if (mine().some(([, a]) => a.days === days && (a.hour ?? 9) === hour)) { alert('같은 알림이 이미 있습니다.'); return; }
@@ -753,7 +753,7 @@
   }
 
   window.restoreFromTrash = async function(key) {
-    if (!confirm('이 캠페인을 복구하시겠습니까?')) return;
+    if (!confirm('이 캠페인을 복구할까요?')) return;
     const slot = allSlots.find(s => s._key === key);
     await HI.restore(key);
     if (slot) { slot.status = slot.originalStatus || 'pending'; delete slot.deletedAt; delete slot.originalStatus; }
@@ -762,7 +762,7 @@
   };
 
   window.permanentDeleteFromTrash = async function(key) {
-    if (!confirm('영구 삭제하면 복구가 불가능합니다.\n정산 데이터도 함께 삭제됩니다. 계속하시겠습니까?')) return;
+    if (!confirm('영구 삭제할까요?\n· 복구 불가\n· 정산 데이터도 삭제')) return;
     await HI.permanentDelete(key);
     allSlots = allSlots.filter(s => s._key !== key);
     await _renderTrashContent();
@@ -771,7 +771,7 @@
   window.emptyTrash = async function() {
     const trashed = allSlots.filter(s => s.status === 'deleted');
     if (!trashed.length) { alert('휴지통이 이미 비어 있습니다.'); return; }
-    if (!confirm(`휴지통의 항목 ${trashed.length}건을 영구 삭제합니다.\n복구할 수 없으며, 정산 데이터도 함께 삭제됩니다. 계속하시겠습니까?`)) return;
+    if (!confirm(`휴지통 ${trashed.length}건을 영구 삭제할까요?\n· 복구 불가\n· 정산 데이터도 삭제`)) return;
     const trashedKeys = new Set(trashed.map(s => s._key));
     await Promise.all(trashed.map(s => HI.permanentDelete(s._key)));
     allSlots = allSlots.filter(s => !trashedKeys.has(s._key));

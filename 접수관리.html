@@ -1,11 +1,5 @@
 <div id="receipt-page">
 <style>
-  .ha-switch { position:relative; display:inline-block; width:28px; height:16px; flex-shrink:0; }
-  .ha-switch input { opacity:0; width:0; height:0; position:absolute; }
-  .ha-switch .ha-switch-track { position:absolute; inset:0; background:#cbd5e1; border-radius:999px; transition:.15s; cursor:pointer; }
-  .ha-switch .ha-switch-track::before { content:''; position:absolute; width:12px; height:12px; left:2px; top:2px; background:#fff; border-radius:50%; transition:.15s; }
-  .ha-switch input:checked + .ha-switch-track { background:#f59e0b; }
-  .ha-switch input:checked + .ha-switch-track::before { transform:translateX(12px); }
   #receipt-page .filter-bar {
     background:#fff; border:1px solid var(--border); border-radius:10px;
     padding:14px 16px; display:flex; gap:10px; align-items:center; margin-bottom:14px;
@@ -507,14 +501,14 @@ window.toggleProdPanel = function(e) {
     active:   '<span class="status-badge s-active">승인</span>',
     expired:  '<span class="status-badge s-expired">종료</span>',
     split:    '<span class="status-badge s-pending" style="background:#fef3c7;color:#b45309;">분할</span>',
-    requeue:  '<span class="status-badge s-pending" title="강제종료 후 남은 기간 재접수 — 정산 제외">재접수 | 대기</span>',
+    requeue:  '<span class="status-badge s-pending" title="· 강제종료 후 남은 기간 재접수&#10;· 정산 제외">재접수 | 대기</span>',
     force_stopped: '<span class="status-badge s-expired" style="background:#fee2e2;color:#b91c1c;">강제종료</span>',
   };
   // 상태 배지 — 재접수 캠페인은 한 배지에 '재접수 | 상태'(색은 그 상태 색)
   const statusBadge = s => {
     const html = stMap[s.status] || s.status;
     return s.isRequeue && s.status !== 'requeue' && stMap[s.status]
-      ? html.replace('<span ', '<span title="강제종료 후 남은 기간 재접수 — 정산 제외" ').replace(/>([^<]+)<\/span>$/, '>재접수 | $1</span>') : html;
+      ? html.replace('<span ', '<span title="· 강제종료 후 남은 기간 재접수&#10;· 정산 제외" ').replace(/>([^<]+)<\/span>$/, '>재접수 | $1</span>') : html;
   };
 
   const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -797,7 +791,7 @@ window.toggleProdPanel = function(e) {
           <td style="color:var(--text2)">${s.startDate||'-'}</td>
           <td style="color:var(--text2)">${s.endDate||'-'}</td>
           <td><strong>${s.dailyTarget ? s.dailyTarget.toLocaleString() : '-'}</strong>${HI.dailySplitHtml(s)}</td>
-          <td>${statusBadge(s)}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span style="color:#b91c1c;font-size:10px;font-weight:600;" title="시간대 분할 예약 중 ${s.scheduleFailed}건 등록 실패 — 해당 날짜 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:#fef2f2;color:#b91c1c;padding:2px 6px;font-size:10px;" title="비즈핏 캐시 차감이 완료되지 않았습니다. 클릭 시 재시도합니다." onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
+          <td>${statusBadge(s)}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span style="color:#b91c1c;font-size:10px;font-weight:600;" title="· 분할 예약 ${s.scheduleFailed}건 등록 실패&#10;· 그날 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:#fef2f2;color:#b91c1c;padding:2px 6px;font-size:10px;" title="· 비즈핏 캐시 차감 안 됨&#10;· 클릭하면 재시도" onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
           <td>
             <div style="display:flex;gap:5px;justify-content:center;">
               <button class="action-btn" style="background:#f1f5f9;color:var(--text2);" onclick="viewDetail('${s._key}')">상세</button>
@@ -1009,7 +1003,7 @@ window.toggleProdPanel = function(e) {
   window.deleteSlotRow = async function(key) {
     const s = allSlots.find(x => x._key === key);
     if (s?.status === 'split') { alert('시간대 분할 예약 진행 중에는 삭제할 수 없습니다.'); return; }
-    if (!confirm('이 항목을 삭제하시겠습니까?\n(휴지통으로 이동합니다)')) return;
+    if (!confirm('휴지통으로 옮길까요?')) return;
     await HI.trash(key);
     allSlots = allSlots.filter(x => x._key !== key);
     renderReceipts(false);
@@ -1048,7 +1042,7 @@ window.toggleProdPanel = function(e) {
       lock = await acquireDetailLock(key);
     } catch (e) {
       _detailOpen = false;
-      alert('Failed to acquire detail lock. Please try again.');
+      alert('다른 창에서 여는 중입니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
     if (!lock.acquired) {
@@ -1109,7 +1103,7 @@ window.toggleProdPanel = function(e) {
           </label>
           <div style="display:flex;align-items:center;gap:6px;margin-top:5px;"><span style="font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;">A급</span><input type="text" id="detail-keyword-input" value="${escProd(kwAB.a)}" placeholder="A급 키워드" oninput="updateKwCount()" style="flex:1;min-width:0;"><span id="kw-count-a" style="font-size:11px;color:var(--text2);white-space:nowrap;min-width:30px;text-align:right;">${kwSplit(kwAB.a).length}개</span></div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:5px;"><span style="font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;">B급</span><input type="text" id="detail-keyword-b-input" value="${escProd(kwAB.b)}" placeholder="B급 키워드" oninput="updateKwCount()" style="flex:1;min-width:0;"><span id="kw-count-b" style="font-size:11px;color:var(--text2);white-space:nowrap;min-width:30px;text-align:right;">${kwSplit(kwAB.b).length}개</span></div>
-          <div style="display:flex;align-items:center;gap:6px;margin-top:5px;"><span style="font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;" title="풀스택[개별] 전용 — 검색키워드 합계엔 안 들어감">C급</span><input type="text" id="detail-keyword-c-input" value="${escProd(s.searchKeywordC || '')}" placeholder="C급 키워드 (풀스택 전용)" oninput="updateKwCount()" style="flex:1;min-width:0;"><span id="kw-count-c" style="font-size:11px;color:var(--text2);white-space:nowrap;min-width:30px;text-align:right;">${kwSplit(s.searchKeywordC).length}개</span></div>
+          <div style="display:flex;align-items:center;gap:6px;margin-top:5px;"><span style="font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;" title="· 풀스택[개별] 전용&#10;· 검색키워드 합계 제외">C급</span><input type="text" id="detail-keyword-c-input" value="${escProd(s.searchKeywordC || '')}" placeholder="C급 키워드 (풀스택 전용)" oninput="updateKwCount()" style="flex:1;min-width:0;"><span id="kw-count-c" style="font-size:11px;color:var(--text2);white-space:nowrap;min-width:30px;text-align:right;">${kwSplit(s.searchKeywordC).length}개</span></div>
           <div id="mid-history-area" style="display:none;margin-top:8px;"></div>
         </div>
         ${(deltaShown || navyShown) ? `
@@ -1732,7 +1726,7 @@ window.toggleProdPanel = function(e) {
     const wrap = document.getElementById('prodGroupWrap');
     if (!wrap) return;
     const guideBtn = `<div class="prod-grp-btn${guideModeOn?' active-g':''}" onclick="toggleGuidePreset()" style="padding-right:12px;"
-      title="캠페인마다 분류·일 목표 구간으로 구글시트 접수 가이드의 리워드 상품·비율로 배분"><span class="prod-grp-name">가이드_접수</span></div>`;
+      title="분류·일 목표 구간별 가이드 상품·비율로 배분"><span class="prod-grp-name">가이드_접수</span></div>`;
     if (!prodGroups.length) {
       wrap.innerHTML = guideBtn + `<span style="font-size:11px;color:var(--muted);">저장된 그룹 없음</span>`;
       return;
@@ -2025,7 +2019,7 @@ window.toggleProdPanel = function(e) {
       if (!gi.success || !gi.gradeGroups) { alert('조회 실패: ' + (gi.message || '등급 정보를 가져오지 못했습니다.')); return; }
       const g = gi.gradeGroups.find(x => x.gradeName === p.name);
       if (!g) { alert(`"${p.name}" 등급을 조회 계정에서 찾지 못했습니다.`); return; }
-      if (!g.version) { alert('버전 조회 결과가 비어있습니다 — 잠시 후 다시 시도해주세요.'); return; }
+      if (!g.version) { alert('버전을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.'); return; }
       verEl.value = g.version;
     } catch(e) {
       alert('조회 중 오류: ' + e.message);
@@ -2931,7 +2925,7 @@ window.toggleProdPanel = function(e) {
     const todo = list.filter(x => x.on);
     if (!todo.length) return alert('키워드를 찾을 캠페인을 선택해주세요.');
     const nSlots = todo.reduce((n, x) => n + x.slots.length, 0);
-    if (!confirm(`MID ${todo.length}개(대기 캠페인 ${nSlots}건)를 차례로 키워드 찾기 → 접수 전환합니다.\n한 건에 수 분 걸릴 수 있고, 창을 닫으면 멈춥니다. 계속할까요?`)) return;
+    if (!confirm(`대기 ${nSlots}건(MID ${todo.length}개) 키워드를 찾아 접수로 바꿀까요?\n· 한 건에 몇 분 걸림\n· 창을 닫으면 멈춤`)) return;
     kfRun = { ac: new AbortController(), stop: false };
     runBtn.textContent = '■ 멈춤'; todo.forEach(x => x.res = '대기'); paint();
     // 기준 = 저장 설정(없으면 등록툴 설정)
@@ -3025,7 +3019,7 @@ window.toggleProdPanel = function(e) {
     }
 
     const nAccept = matched.filter(r => r.toAccept).length, nCOnly = matched.length - nAccept;
-    if (!confirm(`대기 ${matched.length}건을 최근 키워드로 채웁니다 — 접수 전환 ${nAccept}건${nCOnly ? ` · C급만 채움(전환 안 함) ${nCOnly}건` : ''}. 계속할까요?`)) {
+    if (!confirm(`대기 ${matched.length}건을 최근 키워드로 채울까요?\n· 접수 전환: ${nAccept}건${nCOnly ? `\n· C급만 채움: ${nCOnly}건` : ''}`)) {
       runBtn.disabled = false; runBtn.textContent = '실행';
       closeBtn.disabled = false;
       window.reacceptRunning = false;
@@ -3358,7 +3352,7 @@ window.toggleProdPanel = function(e) {
     const endDate     = overlay.querySelector('#rex-s-end').value;
     const memo        = overlay.querySelector('#rex-s-memo').value;
     if (!storeName || !rankKeyword || !url || !mid || days <= 0 || dailyTarget <= 0 || !startDate) {
-      alert('필수 항목을 모두 입력해주세요. (업체명/순위키워드/URL/일 수/일 목표/시작일)');
+      alert('필수 항목을 모두 입력해 주세요.\n· 업체명·순위키워드·URL·일 수·일 목표·시작일');
       return;
     }
     const btn = overlay.querySelector('#rex-s-submit-btn');
@@ -3422,7 +3416,7 @@ window.toggleProdPanel = function(e) {
         if (targetCol < 0) missing.push('일 목표');
         if (startCol  < 0) missing.push('시작일');
         if (missing.length) {
-          alert(`엑셀 첫 행(헤더)에서 다음 항목을 찾을 수 없습니다: ${missing.join(', ')}\n헤더에 해당 항목명이 포함돼 있는지 확인해주세요.`);
+          alert(`엑셀 첫 행에 없는 항목: ${missing.join(', ')}`);
           return;
         }
 
@@ -3511,7 +3505,7 @@ window.toggleProdPanel = function(e) {
         <td style="color:var(--text2)">${r.startDate||'-'}</td>
         <td style="color:var(--text2)">${r.dailyTarget!=null ? r.dailyTarget.toLocaleString() : '-'}</td>
         <td>${r.yupflRatio ? HI.ratioBadgeHtml(r.yupflRatio, r.note === FS_FIX_NOTE) : '-'}${r.fullstackFix ? `<div style="font-size:10px;color:#0f766e">${escProd(r.fullstackFix.map(p => `${p.name} ${Math.round(p.ratio * r.dailyTarget)}`).join(' / '))}</div>` : ''}${r.fullstackTune ? `<div style="font-size:10px;color:#64748b">세부조정: ${escProd(Object.values(r.fullstackTune).join(' / '))}</div>` : ''}${r.fullstackKwPerDay ? `<div style="font-size:10px;color:#64748b">하루 키워드 ${r.fullstackKwPerDay}개</div>` : ''}</td>
-        <td>${r.valid ? `<span class="rex-row-status rex-row-ok">정상</span>${r.sameCount ? ` <span class="rex-row-status" style="background:#fef3c7;color:#b45309;" title="MID·순위키워드·시작일·일수·일 목표·비고가 모두 같은 행 — 붙여넣기 실수가 아닌지 확인">⚠ 같은 행 ${r.sameCount}개</span>` : ''}` : `<span class="rex-row-status rex-row-err">${escProd(r.error)}</span>`}</td>
+        <td>${r.valid ? `<span class="rex-row-status rex-row-ok">정상</span>${r.sameCount ? ` <span class="rex-row-status" style="background:#fef3c7;color:#b45309;" title="· MID·순위키워드·시작일·일수·일 목표·비고가 같은 행&#10;· 붙여넣기 실수인지 확인">⚠ 같은 행 ${r.sameCount}개</span>` : ''}` : `<span class="rex-row-status rex-row-err">${escProd(r.error)}</span>`}</td>
       </tr>`).join('');
     overlay.querySelector('#rex-zone').style.display = 'none';
     overlay.querySelector('#rex-preview').style.display = 'block';
@@ -3529,7 +3523,7 @@ window.toggleProdPanel = function(e) {
   async function rexSubmitExcel(overlay) {
     if (!rexSelected) { alert('영업점을 먼저 선택해주세요.'); return; }
     if (rexRows.some(r => !r.valid)) { alert('오류가 있는 행이 있습니다. 오류를 수정한 후 다시 업로드해주세요.'); return; }
-    if (rexRows.noNoteCol && !confirm('비고를 찾을 수 없습니다. 접수 하시겠습니까?')) return;
+    if (rexRows.noNoteCol && !confirm('비고가 없습니다. 접수할까요?')) return;
     const sameN = rexRows.filter(r => r.sameCount).length;
     if (sameN && !confirm(`완전히 같은 행이 ${sameN}건 있습니다(⚠ 같은 행 표시).\n각각 따로 접수할까요?`)) return;
     const validRows = rexRows.filter(r => r.valid);
@@ -3582,7 +3576,7 @@ window.toggleProdPanel = function(e) {
     const target = checkedKeys.length
       ? allSlots.filter(s => keySet.has(s._key) && (s.status === 'accepted' || s.status === 'active' || s.status === 'pending'))
       : filteredAll.filter(s => s.status === 'accepted');
-    if (!target.length) { alert('접수 상태인 캠페인이 없습니다.\n(체크박스 선택시 승인/대기 항목도 등록 가능)'); return; }
+    if (!target.length) { alert('접수 상태인 캠페인이 없습니다.\n승인·대기 건은 체크하면 등록됩니다.'); return; }
     openAdlogModal(target);
   };
 
@@ -4705,7 +4699,7 @@ window.toggleProdPanel = function(e) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:2px;">
           <div style="display:flex;align-items:center;gap:14px;">
             <div class="modal-title" style="margin-bottom:0;">접수 확인</div>
-            <button id="adlog-auto-toggle" type="button" title="접수 완료(승인) 시 애드로그 자동등록 — 끄면 이 접수 건들은 수동 애드로그 버튼으로만 등록"
+            <button id="adlog-auto-toggle" type="button" title="· 승인하면 애드로그 자동 등록&#10;· 끄면 애드로그 버튼으로 직접 등록"
               style="display:flex;align-items:center;gap:6px;border:none;background:transparent;cursor:pointer;font-family:inherit;padding:2px;">
               <span id="adlog-auto-toggle-label" style="font-size:12px;color:${adlogAutoOn?'#16a34a':'var(--text2)'};font-weight:600;">애드로그</span>
               <span id="adlog-auto-toggle-icon" style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:${adlogAutoOn?'#16a34a':'#94a3b8'};flex-shrink:0;">
@@ -4796,7 +4790,7 @@ window.toggleProdPanel = function(e) {
               <button id="reset-blog-btn" style="display:none;background:none;border:none;padding:0;font-size:11px;cursor:pointer;font-family:inherit;color:var(--muted);text-decoration:underline;">초기화</button>
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;">
-              <button type="button" id="bsub-bulk-blogurl-btn" title="블로그 URL 미입력 항목에 대해 플레이스 URL에서 자동으로 조회해 채웁니다" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;background:var(--bg);cursor:pointer;white-space:nowrap;">🔗 블로그URL 일괄조회</button>
+              <button type="button" id="bsub-bulk-blogurl-btn" title="빈 블로그 URL을 플레이스에서 찾아 채움" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;background:var(--bg);cursor:pointer;white-space:nowrap;">🔗 블로그URL 일괄조회</button>
               <button class="btn-cancel" id="bsub-close-btn">닫기</button>
               <button id="bsub-apply-btn" style="background:#22c55e;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap;">접수 신청</button>
             </div>
@@ -4875,7 +4869,7 @@ window.toggleProdPanel = function(e) {
       btn.style.display = '';
       btn.disabled = false; btn.textContent = '초기화';
       btn.onclick = async () => {
-        if (!confirm(`${candidates.length}건 취소·초기화합니다.\n※ MID 단위 취소라 같은 MID의 다른 상품도 같이 취소될 수 있습니다.`)) return;
+        if (!confirm(`${candidates.length}건을 취소·초기화할까요?\n· 같은 MID의 다른 상품도 같이 취소될 수 있음`)) return;
         btn.disabled = true; btn.textContent = '초기화 중...';
         window.bizfitSubmitting = true; // 진행 중 팝업 닫기 방지(기존 가드 재사용)
 
@@ -4915,7 +4909,7 @@ window.toggleProdPanel = function(e) {
         // 관리자가 비즈핏에서 직접 이미 지운 경우라 취소 시도 없이 로그만 지운다.
         let logOnlySlots = [];
         const failedSlots = candidates.filter(s => s.mid && !okMids.has(s.mid));
-        if (failedSlots.length && confirm(`${failedSlots.length}건 취소 실패.${errors.length ? `\n${errors.join('\n')}` : ''}\n\n캠페인이 이미 삭제된 경우라면 로그만 지울 수 있습니다(재접수 시 중복등록 주의). 로그만 지울까요?`)) {
+        if (failedSlots.length && confirm(`${failedSlots.length}건 취소 실패.${errors.length ? `\n${errors.join('\n')}` : ''}\n\n캠페인이 이미 지워졌다면 기록만 지울까요?\n· 재접수 시 중복 등록 주의`)) {
           logOnlySlots = failedSlots;
         }
 
@@ -5007,8 +5001,8 @@ window.toggleProdPanel = function(e) {
       btn.disabled = false; btn.textContent = '초기화';
       btn.onclick = async () => {
         const isPrem = tab.vendor === '프리미엄';
-        if (!confirm(isPrem ? `${candidates.length}건의 프리미엄 슬롯을 환불하고 초기화합니다.\n※ MID 단위라 같은 MID의 다른 프리미엄 슬롯도 같이 환불됩니다.`
-          : `${candidates.length}건의 ${tab.vendor} 접수 기록을 지웁니다.\n${tab.vendor} 쪽 취소는 직접 해야 합니다.`)) return;
+        if (!confirm(isPrem ? `프리미엄 ${candidates.length}건을 환불·초기화할까요?\n· 같은 MID의 다른 프리미엄 슬롯도 같이 환불`
+          : `${tab.vendor} 접수 기록 ${candidates.length}건을 지울까요?\n· ${tab.vendor} 쪽 취소는 직접`)) return;
         btn.disabled = true; btn.textContent = '초기화 중...';
         window.bizfitSubmitting = true;
         let okMids = new Set(candidates.map(s => s.mid));
@@ -5600,7 +5594,7 @@ window.toggleProdPanel = function(e) {
     if (violations.length) {
       const lines = violations.slice(0, 5).map(v => `- ${v.name} ${v.time} → ${v.portion}개 (최소 ${v.min})`);
       if (violations.length > 5) lines.push(`외 ${violations.length - 5}건`);
-      alert(`최소 수량 미만으로 쪼개져 적용할 수 없습니다. 시간 개수를 줄이거나 비율을 조정해주세요.\n${lines.join('\n')}`);
+      alert(`최소 수량보다 작게 나뉩니다.\n시간 개수나 비율을 줄여 주세요.\n${lines.join('\n')}`);
       return;
     }
     scheduleConfig = scheduleDraftRows.map(r => ({ time: r.time, pct: Number(r.pct)||0 }));
@@ -6574,7 +6568,7 @@ window.toggleProdPanel = function(e) {
       ready.push({ gid, applicable });
     }
     if (failed.length) {
-      alert(`아래 항목은 선택한 상품 조합에 등급이 매칭되지 않아 일괄 재분류를 실행하지 않았습니다.\n선택을 조정한 뒤 다시 시도해주세요.\n\n${failed.join('\n')}`);
+      alert(`선택한 상품에 맞는 등급이 없어 재분류하지 않았습니다.\n\n${failed.join('\n')}`);
       return;
     }
 
@@ -6597,7 +6591,7 @@ window.toggleProdPanel = function(e) {
     _ssBulk = { open:false, loading:false, gradeGroups:null, sel:{}, kwMode:false, timeMode:false, timeRows:[{time:'10:00',pct:100}] };
     _ssBulkSelected.clear();
     await reloadScheduleEntries();
-    alert(`일괄 재분류 완료 — ${okCount}개 성공${skipped.length ? `, ${skipped.length}개 건너뜀` : ''}`);
+    alert(`재분류 완료: ${okCount}개${skipped.length ? `, 건너뜀 ${skipped.length}개` : ''}`);
   };
 
   // 행 체크박스 — 하나 이상 체크하면 그 항목들만 대상으로, 아무것도 안 체크하면(기본) 전체(잔여 전부) 대상으로
@@ -7468,7 +7462,7 @@ window.toggleProdPanel = function(e) {
     };
     $('#rc-run').onclick = async () => {
       const sel = items.filter(x => x.checked && x.status === 'ready');
-      if (!sel.length || !confirm(`선택한 ${sel.length}건을 처리합니다(접수관리·비즈핏 임시중단B·풀스택 취소). 되돌릴 수 없습니다. 진행할까요?`)) return;
+      if (!sel.length || !confirm(`선택한 ${sel.length}건을 취소할까요?\n· 접수관리·비즈핏 임시중단B·풀스택 취소\n· 되돌릴 수 없음`)) return;
       running = true; sel.forEach(x => { x.status = 'running'; }); render();
       const finish = (x, ok, msg = '') => { x.status = ok ? 'success' : 'fail'; x.result = msg; render(); };
       if (sel.some(x => x.kind === 'sched' && x.expect === 'split')) _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce()); // 조회 뒤 서버가 보낸 조각은 빼고 취소
@@ -7603,7 +7597,7 @@ window.toggleProdPanel = function(e) {
         const col = re => hdr.findIndex(h => re.test(h));
         const ci = { agency: col(/영업점/), mid: col(/mid/i), force: col(/강제종료/) };
         const missing = [['영업점', ci.agency], ['MID', ci.mid]].filter(([, i]) => i < 0).map(([n]) => n);
-        if (missing.length) { alert(`양식이 맞지 않습니다 — ${missing.join('/')} 열을 찾을 수 없습니다.`); return; }
+        if (missing.length) { alert(`양식이 맞지 않습니다.\n없는 열: ${missing.join(', ')}`); return; }
         let added = 0, skipped = 0;
         for (const row of rows.slice(1)) {
           const agency = String(row[ci.agency] || '').trim(), mid = String(row[ci.mid] || '').trim();
