@@ -644,7 +644,7 @@ const HI = {
     return `<span title="리워드:유입플 (${r.auto ? '승인 때 나뉜 일 목표' : '엑셀 비고'})" style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap;${color}">${label}</span>`;
   },
   // 일 목표 상품별 수량 [{name, n, kind}] — kind reward(리워드 상품, 이름 = 캠페인 타입) · yupfl(유입플 업체 상품) · ded(차감)
-  //   풀스택 = 서버가 매일 09시 사이트 진행 주문에서 받은 상품별 일 수량(fullstackDaily) → 없으면 풀스택[개별] 고정 비율(fullstackFix) → 없으면 업체 상품 이름에 업체 수량
+  //   풀스택 = 서버가 09~21시 매시 사이트 진행 주문에서 받은 상품별 일 수량(fullstackDaily) → 없으면 풀스택[개별] 고정 비율(fullstackFix) → 없으면 업체 상품 이름에 업체 수량
   //   fullstackDaily는 풀스택 몫이 있는 캠페인에만 씀 — 같은 MID의 리워드만 캠페인에도 같은 주문이 붙어 와서(배지용) 그대로 쓰면 수량이 두 번 잡힘
   //   같은 동기화(09~21시 매시)의 bizfitDaily(오늘 분할 조각 상품별 일 목표)·busanDaily(부산 진행 슬롯×100)도 리워드·부산 몫 있을 때만 교체, 없으면(false·바로 승인) 승인 때 배분값
   //   승인 전(yupflTarget 없음)은 풀스택[개별]만 고정 비율로 나눠 보여 줌. 순위표 캠페인 타입도 이 이름(진행현황)
@@ -716,7 +716,7 @@ const HI = {
   async endScheduled(key, canceledDates, keptDates, pre = null) {
     const cur = pre || await readCampaign(key);
     if (!cur) return null;
-    // 종료일만 바꿈 — 일수·정산·지출 금액은 최초 접수 그대로(사용자 결정: 취소해도 접수한 일수로 정산)
+    // 종료일만 바꿈 — 일수·정산·지출 금액은 최초 접수 그대로(취소해도 접수한 일수로 정산)
     const { endDate } = remainingAfterCancel(cur.data, canceledDates, keptDates);
     await writeCampaign(key, { endDate, status: 'expired' }, cur);
     return { endDate };
