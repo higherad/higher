@@ -400,6 +400,11 @@
     'dashboard': [[['message-circle', '카톡 알림', 'openKakaoAlerts()']]],
     '회원관리.html': [[['refresh-cw', '단가 불러오기', 'refreshYupflVendorList(this)', { title: '가이드 시트 탭 이름으로 리워드·유입플 업체 항목만 불러옴(설정된 단가는 그대로)' }], ['user-plus', '회원 추가', 'openUserModal(null)']]],
   };
+  // 페이지 제목 옆 ⓘ 설명(data-tip 문구)
+  const PAGE_HEADING_INFO = {
+    '접수관리.html': '· 상단 상태 카드 클릭: 해당 상태만 보기&#10;· 분할 카드 클릭: 예약 분할 현황',
+    '진행현황.html': '· 상단 상태 카드 클릭: 해당 상태만 보기',
+  };
   // 타이틀 바로 오른쪽 버튼 묶음(형식 PAGE_ACTIONS와 같음)
   const PAGE_HEADING_ACTIONS = {
     '접수관리.html': [[['ban', '강제종료', 'openForceStopModal()', { danger: true }]]],
@@ -551,6 +556,7 @@
       navEl.classList.add('active');
     }
     document.getElementById('page-heading').textContent = PAGE_TITLES[page] || page;
+    if (PAGE_HEADING_INFO[page]) document.getElementById('page-heading').insertAdjacentHTML('beforeend', `<span class="ha-info" tabindex="0" aria-label="${PAGE_TITLES[page] || page} 설명" data-tip="${PAGE_HEADING_INFO[page]}" style="margin-left:8px"></span>`);
     renderPageActions(page);
 
     const area = document.getElementById('content-area');

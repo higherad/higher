@@ -1266,7 +1266,7 @@ window.toggleProdPanel = function(e) {
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px;font-size:11px;" class="np-rules">
         <label>순위 범위<span style="display:flex;gap:4px;align-items:center;"><input id="np-rankMin" type="number" min="1" max="10">~<input id="np-rankMax" type="number" min="1" max="10">위</span></label>
         <label>조합 상한<input id="np-rootCap" type="number" min="10" max="500"></label>
-        <label>유효키워드 상한<input id="np-validLimit" type="number" min="0" max="300" title="0 = 무제한"></label>
+        <label><span>유효키워드 상한<span class="ha-info" tabindex="0" aria-label="유효키워드 상한 설명" data-tip="· 0: 무제한"></span></span><input id="np-validLimit" type="number" min="0" max="300"></label>
         <div style="grid-column:1 / -1;border-top:1px solid var(--border);padding-top:8px;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--text2);">
             <label style="flex-direction:row;align-items:center;gap:5px;"><input id="np-excludeName" type="checkbox" style="width:auto;">업체명 제외</label>
@@ -3180,7 +3180,7 @@ window.toggleProdPanel = function(e) {
               <table class="rex-preview-table">
                 <thead><tr>
                   <th style="width:30px">#</th><th>업체명</th><th>URL</th><th style="width:100px">MID</th>
-                  <th>순위키워드</th><th style="width:50px">일수</th><th style="width:86px">시작일</th><th style="width:70px">일목표</th><th style="width:96px">비고</th><th style="width:160px">상태</th>
+                  <th>순위키워드</th><th style="width:50px">일수</th><th style="width:86px">시작일</th><th style="width:70px">일목표</th><th style="width:96px">비고</th><th style="width:160px">상태<span class="ha-info" tabindex="0" aria-label="상태 설명" data-tip="· ⚠ 같은 행: MID·순위키워드·시작일·일수·일 목표·비고가 같은 행&#10;· 붙여넣기 실수인지 확인"></span></th>
                 </tr></thead>
                 <tbody id="rex-preview-body"></tbody>
               </table>
@@ -3505,7 +3505,7 @@ window.toggleProdPanel = function(e) {
         <td style="color:var(--text2)">${r.startDate||'-'}</td>
         <td style="color:var(--text2)">${r.dailyTarget!=null ? r.dailyTarget.toLocaleString() : '-'}</td>
         <td>${r.yupflRatio ? HI.ratioBadgeHtml(r.yupflRatio, r.note === FS_FIX_NOTE) : '-'}${r.fullstackFix ? `<div style="font-size:10px;color:#0f766e">${escProd(r.fullstackFix.map(p => `${p.name} ${Math.round(p.ratio * r.dailyTarget)}`).join(' / '))}</div>` : ''}${r.fullstackTune ? `<div style="font-size:10px;color:#64748b">세부조정: ${escProd(Object.values(r.fullstackTune).join(' / '))}</div>` : ''}${r.fullstackKwPerDay ? `<div style="font-size:10px;color:#64748b">하루 키워드 ${r.fullstackKwPerDay}개</div>` : ''}</td>
-        <td>${r.valid ? `<span class="rex-row-status rex-row-ok">정상</span>${r.sameCount ? ` <span class="rex-row-status" style="background:#fef3c7;color:#b45309;" title="· MID·순위키워드·시작일·일수·일 목표·비고가 같은 행&#10;· 붙여넣기 실수인지 확인">⚠ 같은 행 ${r.sameCount}개</span>` : ''}` : `<span class="rex-row-status rex-row-err">${escProd(r.error)}</span>`}</td>
+        <td>${r.valid ? `<span class="rex-row-status rex-row-ok">정상</span>${r.sameCount ? ` <span class="rex-row-status" style="background:#fef3c7;color:#b45309;" >⚠ 같은 행 ${r.sameCount}개</span>` : ''}` : `<span class="rex-row-status rex-row-err">${escProd(r.error)}</span>`}</td>
       </tr>`).join('');
     overlay.querySelector('#rex-zone').style.display = 'none';
     overlay.querySelector('#rex-preview').style.display = 'block';
