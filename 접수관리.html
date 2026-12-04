@@ -3641,6 +3641,7 @@ window.toggleProdPanel = function(e) {
     };
     const sendSlots = [...followers.values()].map(g => g[0]);
     const rows = buildAdlogRows(sendSlots);
+    const fails = [];
     try {
       if (already.length) await markDone(already);
       for (let i = 0; i < rows.length; i += ADLOG_BATCH_SIZE) {
@@ -3651,9 +3652,11 @@ window.toggleProdPanel = function(e) {
           await markDone(sendSlots.slice(i, i + ADLOG_BATCH_SIZE).flatMap(s => followers.get(sig(s))));
         } else {
           console.error('애드로그 자동등록 실패:', result.message);
+          fails.push(result.message || '알 수 없는 오류');
         }
       }
-    } catch (e) { console.error('애드로그 자동등록 오류:', e); }
+    } catch (e) { console.error('애드로그 자동등록 오류:', e); fails.push(e.message || String(e)); }
+    if (fails.length) alert(`애드로그 등록 실패\n\n${[...new Set(fails)].join('\n')}\n\n'애드로그' 버튼으로 다시 등록하세요.`);
   }
 
   function openAdlogModal(target) {
