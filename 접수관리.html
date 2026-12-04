@@ -602,7 +602,7 @@ window.toggleProdPanel = function(e) {
   const recordVendorProducts = s => s?.vendorProducts ? Object.entries(s.vendorProducts).map(([v, l]) => [v, Array.isArray(l) ? l : Object.values(l)])
     : fullstackLabels(s).length ? [['풀스택', fullstackLabels(s)]]
     : s?.fullstackFix ? [['풀스택', [...asList(s.fullstackFix)].sort((a, b) => fullRank(a.name) - fullRank(b.name)).map(p => shortFull(p.name))]] : [];
-  // 풀스택 표시 = 서버가 매일 09시 사이트 진행 주문으로 맞춘 fullstackShown(false = 진행 주문 없음, 숨김), 없으면 기록 그대로
+  // 풀스택 표시 = 서버가 09~21시 매시 사이트 진행 주문으로 맞춘 fullstackShown(false = 진행 주문 없음, 숨김), 없으면 기록 그대로
   const vendorProductsOf = s => {
     const rec = recordVendorProducts(s);
     if (s?.fullstackShown == null) return rec;
@@ -887,7 +887,7 @@ window.toggleProdPanel = function(e) {
     await userBizfitUidReady; // 유입플 업체 단가(userById) 로드 후 금액 계산
     const extra = calc(() => allocFieldsFor(base));
     // 비율 배지(withAutoRatio, 기록 표시용 auto — 배분엔 안 씀): 전부 리워드 '리워드' · 전부 유입플 업체명 · 섞이면 실제 배분 비율(예 70:30)
-    // 유입플 몫이 있으면 업체명 배지(예 '풀스택') — 풀스택은 매일 09시 사이트 진행 주문 상품으로 바뀜(fullstack-badges)
+    // 유입플 몫이 있으면 업체명 배지(예 '풀스택') — 풀스택은 09~21시 매시 사이트 진행 주문 상품으로 바뀜(fullstack-badges)
     const vendors = Object.entries(extra.yupflByVendor || {}).filter(([, n]) => n > 0).map(([v]) => v);
     if (vendors.length && !extra.vendorProducts) extra.vendorProducts = Object.fromEntries(vendors.map(v => [v, [v]]));  // 가이드면 가이드 업체 상품 그대로
     // 캠페인타입이 비었으면 수량이 배분된 리워드 상품(유입플·차감 제외)으로 — 전부 유입플이면 리워드 배지 없음
@@ -2167,7 +2167,7 @@ window.toggleProdPanel = function(e) {
   // '캐시를 확인' = 대행사 비즈핏 보유 캐시 부족 → 충전 후 재시도
   const deductFailMsg = () => `캐시 차감 재시도 실패\n${lastDeductError}`
     + (/캐시를 확인/.test(lastDeductError) ? '\n\n대행사 비즈핏 보유 캐시가 부족합니다. 충전 후 다시 재시도해 주세요.' : '');
-  // 이 영업점은 비즈핏 캐시 차감(차감·유입플)·충전 메모를 안 함 — 캐시를 직접 관리(사용자 요청). 배분 금액 필드는 그대로 저장
+  // 이 영업점은 비즈핏 캐시 차감(차감·유입플)·충전 메모를 안 함 — 캐시를 직접 관리. 배분 금액 필드는 그대로 저장
   const NO_CASH_DEDUCT_AGENCIES = new Set(['[단독]오렌지']);
   async function settleBizfitCashBatch(bizfitUid, slots, deductAmount, yupflAmount, force = false) {
     const targets = slots.filter(s => s && !s.bizfitDeducted && !NO_CASH_DEDUCT_AGENCIES.has(s.agencyId));
@@ -2187,7 +2187,7 @@ window.toggleProdPanel = function(e) {
       if (res && res.success) {
         await Promise.all(targets.map(s => HI.updateCampaign(s._key, { bizfitDeductAttempted: true, bizfitDeducted: true })));
         targets.forEach(s => updateLocalSlot(s._key, { bizfitDeductAttempted: true, bizfitDeducted: true }));
-        // 최근 입금완료 건에 "[환불] 차감 금액"·"[환불] 유입플 금액" 메모를 항목별로 누적 기록(서버가 합산) — 차감과 별개라 실패해도 콘솔에만 남김
+        // 최근 입금완료 건에 "[환불] 차감 : N원 / 유입플 : M원" 한 줄 메모를 항목별로 누적 기록(서버가 합산) — 차감과 별개라 실패해도 콘솔에만 남김
         const agencyId = targets[0].agencyId;
         if (deductAmount > 0 || yupflAmount > 0) {
           callBizfitProxy('/bizfit-charge-memo', { company: agencyId, deductAmount, yupflAmount })
@@ -6187,7 +6187,7 @@ window.toggleProdPanel = function(e) {
     const filtered = filterScheduleEntries(Object.values(_ssEntries));
     const allGroups = groupScheduleEntries(filtered);
     // 캠페인(그룹) 전체가 완료됐는지 기준으로 대기/완료 뷰를 나눔 — 대기 항목이 하나라도 남아있으면 대기 뷰,
-    // 전부 완료면 완료 목록으로 분리해 기본 화면에서 안 보이게 함(사용자 요청)
+    // 전부 완료면 완료 목록으로 분리해 기본 화면에서 안 보이게 함
     const doneGroups   = allGroups.filter(g => g.items.every(e => isScheduleDone(e.status)));
     const activeGroups = allGroups.filter(g => !g.items.every(e => isScheduleDone(e.status)));
     const groups = _ssShowDone ? doneGroups : activeGroups;
@@ -6547,7 +6547,7 @@ window.toggleProdPanel = function(e) {
     const targets = [..._ssBulkSelected];
 
     // 사전 검증 — 선택한 상품 조합 전부에 등급 매칭이 되는 그룹만 실행 대상으로 확정. 하나라도 등급
-    // 설정이 안 맞으면 조용히 건너뛰지 않고 어떤 MID가 문제인지 알려준 뒤 전체 실행을 막는다(사용자 요청).
+    // 설정이 안 맞으면 조용히 건너뛰지 않고 어떤 MID가 문제인지 알려준 뒤 전체 실행을 막는다.
     const ready = [];
     const failed = [];
     for (const gid of targets) {
