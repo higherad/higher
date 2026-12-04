@@ -624,7 +624,7 @@
   // 찾은 캠페인 수가 슬롯 수와 다르면 어느 캠페인인지 정할 수 없어 자동 종료하지 않음(직원이 비즈핏에서 직접 종료 후 슬롯만 중단 가능)
   const BIZFIT_STOP_SERVER = 'https://higherad-bizfit-stop-938928195180.asia-northeast3.run.app', STOP_CHUNK = 3;
   async function bizPost(path, body) {
-    const res = await fetch(BIZFIT_STOP_SERVER + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const res = await fetch(BIZFIT_STOP_SERVER + path, { method: 'POST', headers: await HI.authHeaders(), body: JSON.stringify(body) });
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.success) throw new Error(j.message || `서버 응답 오류 (${res.status})`);
     return j;

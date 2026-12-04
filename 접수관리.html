@@ -7477,7 +7477,7 @@ window.toggleProdPanel = function(e) {
       if (biz.length) {
         let done = {};
         try {
-          const res = await fetch(`${BIZFIT_STOP_SERVER}/process`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          const res = await fetch(`${BIZFIT_STOP_SERVER}/process`, { method: 'POST', headers: await HI.authHeaders(),
             body: JSON.stringify({ entries: biz.map(x => ({ mid: x.mid, pcode: x.pcode, agency: x.agency, do_pause: true })) }) });
           done = Object.fromEntries(((await res.json()).results || []).map(d => [d.pcode, d]));
         } catch (err) { biz.forEach(x => { done[x.pcode] = { success: false, message: err.message }; }); }
@@ -7620,7 +7620,7 @@ window.toggleProdPanel = function(e) {
         // 영업점·MID가 같은 진행 캠페인을 찾아 전부 종료(같은 MID 진행 캠페인을 모두 멈추는 HI.forceStopMid와 같은 범위)
         const targets = [];
         for (const x of chunk) {
-          const fr = await fetch(`${BIZFIT_STOP_SERVER}/find-campaigns`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mid: x.mid, agency: x.agency }) });
+          const fr = await fetch(`${BIZFIT_STOP_SERVER}/find-campaigns`, { method: 'POST', headers: await HI.authHeaders(), body: JSON.stringify({ mid: x.mid, agency: x.agency }) });
           const fj = await fr.json().catch(() => ({}));
           if (!fr.ok || !fj.success) { x.status = 'fail'; x.result = fj.message || `서버 응답 오류 (${fr.status})`; continue; }
           if (!fj.active.length) { x.status = 'fail'; x.result = '비즈핏에 이 영업점·MID의 진행 캠페인이 없습니다'; continue; }
@@ -7630,7 +7630,7 @@ window.toggleProdPanel = function(e) {
         render();
         if (!targets.length) return;
         const res = await fetch(`${BIZFIT_STOP_SERVER}/process-stream`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          method: 'POST', headers: await HI.authHeaders(),
           body: JSON.stringify({ entries: targets }),
         });
         if (!res.ok) throw new Error(`서버 응답 오류 (${res.status})`);
