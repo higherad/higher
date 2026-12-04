@@ -7337,9 +7337,8 @@ window.toggleProdPanel = function(e) {
 
   // ── ↩️ 취소 탭(강제종료 팝업). 환불파일양식(머리글에 대행사·MID, 시작일·환불 신청일) →
   //  ⓪ 접수관리 MID+시작일 같은 진행 캠페인: 분할은 대기 조각 전부 취소·종료, 승인은 종료일 → 환불 신청일(일수·정산은 최초 그대로)
-  //  ① 대행사에 '오렌지'면 그 MID 비즈핏 오렌지 '진행중' 건 임시중단B  ② 풀스택 MID+시작일 정확히 같은 진행 주문·예약 취소
+  //  ① 그 MID 비즈핏 '진행중' 건 중 영업점이 대행사와 정확히 같은 것 임시중단B  ② 풀스택 MID+시작일 정확히 같은 진행 주문·예약 취소
   // 조회만 먼저 해서 목록을 보여 주고, '취소 실행'을 눌러야 실제로 처리(⓪ 먼저 — 처리 중 다음 조각이 비즈핏에 올라가지 않게)
-  const REFUND_AGENCY_KEY = '오렌지';
   function refundDate(v) {
     if (typeof v === 'number' && v > 20000 && v < 80000) { const d = XLSX.SSF.parse_date_code(v); return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`; }
     const m = String(v ?? '').trim().replace(/[./]/g, '-').match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -7376,12 +7375,12 @@ window.toggleProdPanel = function(e) {
     pane.innerHTML = `
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
         <label class="action-btn" style="background:#0d9488;color:#fff;cursor:pointer;">📂 환불 엑셀 올리기<input type="file" id="rc-file" accept=".xlsx,.xls" style="display:none"></label>
-        <span style="font-size:11px;color:var(--muted);">환불파일양식 — 대행사 / 상호명 / URL / MID / 시작일 / 환불 신청일</span>
+        <button type="button" id="rc-tpl" class="action-btn" style="background:#f1f5f9;color:var(--text2);">양식 받기</button>
       </div>
       <div style="font-size:11px;color:var(--text2);margin-bottom:10px;line-height:1.6;">
-        · 접수관리: 분할은 <b>대기 조각 전부 취소·종료</b>, 승인은 <b>종료일 → 환불 신청일</b> (일수·정산은 최초 그대로)<br>
-        · 비즈핏: 대행사에 '${REFUND_AGENCY_KEY}'면 그 MID ${REFUND_AGENCY_KEY} 진행중 건 <b>임시중단B</b><br>
-        · 풀스택: MID+시작일이 같은 진행 주문·예약 <b>취소</b>(진행 안 한 만큼 환불)
+        · 접수관리: 분할은 <b>대기 조각 전부 취소·종료</b>, 승인은 <b>종료일 → 환불 신청일</b> (일수·정산 그대로)<br>
+        · 비즈핏: 같은 MID 진행중 건 중 영업점이 대행사와 같은 것 <b>임시중단B</b><br>
+        · 풀스택: MID·시작일이 같은 진행 주문·예약 <b>취소</b> (진행 안 한 만큼 환불)
       </div>
       <table style="width:100%;font-size:12px;border-collapse:collapse;">
         <thead><tr style="background:var(--bg);">
@@ -7416,6 +7415,14 @@ window.toggleProdPanel = function(e) {
     const log = msg => { $('#rc-log').textContent = msg; };
     $('#rc-body').addEventListener('change', e => { const i = e.target.dataset.i; if (i != null) { items[i].checked = e.target.checked; render(); } });
     $('#rc-close').onclick = () => { if (!running) overlay.remove(); };
+    $('#rc-tpl').onclick = async () => {
+      await loadXlsx();
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([['대행사', '상호명', 'URL', 'MID', '시작일', '환불 신청일']]);
+      ws['!cols'] = [{wch:18}, {wch:20}, {wch:36}, {wch:14}, {wch:12}, {wch:12}];
+      XLSX.utils.book_append_sheet(wb, ws, '환불');
+      XLSX.writeFile(wb, '환불_양식.xlsx');
+    };
     $('#rc-file').onchange = async e => {
       const file = e.target.files[0]; e.target.value = '';
       if (!file || running) return;
@@ -7439,15 +7446,15 @@ window.toggleProdPanel = function(e) {
           if (n) items.push({ kind: 'sched', key: c._key, expect: 'split', mid: r.mid, name: r.name, text: `분할 · 대기중 ${n}건 취소 · 캠페인 종료` });
         }));
         // ① 비즈핏(오렌지)
-        // 비즈핏 영업점 = 엑셀 대행사와 정확히 같은 것만([단독]오렌지·주식회사 오렌지플래닛이 같은 MID를 돌려도 안 섞임)
-        const orange = [...new Map(rows.filter(r => r.agency.includes(REFUND_AGENCY_KEY)).map(r => [r.agency + '|' + r.mid, r])).values()];
-        for (const agency of new Set(orange.map(r => r.agency))) {
-          const mine = orange.filter(r => r.agency === agency);
+        // 비즈핏 영업점 = 엑셀 대행사와 정확히 같은 것만(같은 MID를 다른 대행사가 돌려도 안 섞임)
+        const bizRows = [...new Map(rows.filter(r => r.agency).map(r => [r.agency + '|' + r.mid, r])).values()];
+        for (const agency of new Set(bizRows.map(r => r.agency))) {
+          const mine = bizRows.filter(r => r.agency === agency);
           const res = await callBizfitProxy('/bizfit-running-by-mid', { mids: mine.map(r => r.mid), agency });
           if (!res.success) throw new Error('비즈핏 조회 실패: ' + (res.message || ''));
           mine.forEach(r => (res.results[r.mid] || []).forEach(b => items.push({ kind: 'biz', pcode: b.pcode, agency: b.agency, mid: r.mid, name: r.name, text: `${b.pcode} · ${b.agency} · ${b.name}` })));
         }
-        const noBiz = orange.filter(r => !items.some(x => x.kind === 'biz' && x.mid === r.mid && x.agency === r.agency));
+        const noBiz = bizRows.filter(r => !items.some(x => x.kind === 'biz' && x.mid === r.mid && x.agency === r.agency));
         if (noBiz.length) notes.push('비즈핏 진행중 없음(영업점 이름이 대행사와 같은 것만 찾음): ' + noBiz.map(r => `${r.agency} ${r.name}(${r.mid})`).join(', '));
         // ② 풀스택 — MID + 시작일 정확히 같은 것만
         const keys = rows.filter(r => r.start).map(r => [r.mid, r.start]);
