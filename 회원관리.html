@@ -24,7 +24,6 @@
   .modal-field label { display:block;font-size:12px;color:var(--text2);font-weight:600;margin-bottom:5px; }
   .modal-field input,.modal-field select { width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:7px;font-size:13px;font-family:inherit;outline:none;color:var(--text); }
   .modal-field input:focus { border-color:var(--accent); }
-  .auto-settle-cb { width:16px;height:16px;accent-color:var(--accent);cursor:pointer;vertical-align:middle; }
   .modal-row { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
   .modal-row-3 { grid-template-columns:1fr 1fr 1fr; }
   .modal-footer { display:flex;justify-content:flex-end;gap:10px;margin-top:20px; }
@@ -162,7 +161,7 @@
           <td><button class="action-btn btn-edit" onclick="openUserPricePopup('${u._key}')">보기</button></td>
           <td style="font-weight:700">${escHtml(chargeIdOf(u)) || '-'}</td>
           <td>${getUserSlotCount(u.username)}</td>
-          <td><input type="checkbox" class="auto-settle-cb" ${u.autoSettle ? 'checked' : ''} aria-label="${escHtml(u.agency||u.agencyId||'')} 정산 자동 처리" onchange="toggleAutoSettle('${u._key}', this)"></td>
+          <td><label class="ha-switch" style="vertical-align:middle"><input type="checkbox" ${u.autoSettle ? 'checked' : ''} aria-label="${escHtml(u.agency||u.agencyId||'')} 정산 자동 처리" onchange="toggleAutoSettle('${u._key}', this)"><span class="ha-switch-track"></span></label></td>
           <td style="color:var(--text2);font-size:11px">${u.memo||'-'}</td>
           <td>
             <div style="display:flex;gap:5px;justify-content:center;">
@@ -197,7 +196,7 @@
   };
 
   window.deleteUser = async function(key) {
-    if (!confirm('회원을 삭제하시겠습니까?')) return;
+    if (!confirm('회원을 삭제할까요?')) return;
     await HI.deleteUser(userByKey(key).username);  // 충전 계정도 같이 삭제
     _chargesLoaded = false;
     renderUsers(false);
@@ -322,7 +321,7 @@
       // 대행사명 변경 시 정산 스냅샷·환불 키·충전 계정도 이전
       if (agencyChanged) {
         try { await HI.renameAgencyKeys(username, oldAgency, agencyVal); }
-        catch(e) { console.error('키 이전 오류:', e); alert('정산 스냅샷 키 이전에 실패했습니다. 새로고침 후 다시 저장해 주세요.\n' + e.message); }
+        catch(e) { console.error('키 이전 오류:', e); alert('정산 기록을 새 업체명으로 옮기지 못했습니다.\n새로고침 후 다시 저장해 주세요.'); }
       }
     } else {
       try { await HI.addUser(data); }
