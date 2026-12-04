@@ -24,6 +24,7 @@
   .modal-field label { display:block;font-size:12px;color:var(--text2);font-weight:600;margin-bottom:5px; }
   .modal-field input,.modal-field select { width:100%;padding:8px 12px;border:1px solid var(--border);border-radius:7px;font-size:13px;font-family:inherit;outline:none;color:var(--text); }
   .modal-field input:focus { border-color:var(--accent); }
+  .auto-settle-cb { width:16px;height:16px;accent-color:var(--accent);cursor:pointer;vertical-align:middle; }
   .modal-row { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
   .modal-row-3 { grid-template-columns:1fr 1fr 1fr; }
   .modal-footer { display:flex;justify-content:flex-end;gap:10px;margin-top:20px; }
@@ -82,7 +83,7 @@
     <thead>
       <tr>
         <th>가입일</th><th>최종 접수일</th><th>대행사</th><th>단가(원)</th>
-        <th>아이디</th><th>캠페인 수</th><th>메모</th><th>액션</th>
+        <th>아이디</th><th>캠페인 수</th><th title="승인 시 정산 충전·입금 자동 기록, 비즈핏 캐시 차감 안 함, 정산 알림 제외">정산 자동 처리</th><th>메모</th><th>액션</th>
       </tr>
     </thead>
     <tbody id="user-body">
@@ -151,7 +152,7 @@
     const body  = document.getElementById('user-body');
 
     if (!list.length) {
-      body.innerHTML = '<tr class="empty-row"><td colspan="8">데이터가 없습니다.</td></tr>';
+      body.innerHTML = '<tr class="empty-row"><td colspan="9">데이터가 없습니다.</td></tr>';
     } else {
       body.innerHTML = list.map((u, i) => {
         return `<tr>
@@ -161,6 +162,7 @@
           <td><button class="action-btn btn-edit" onclick="openUserPricePopup('${u._key}')">보기</button></td>
           <td style="font-weight:700">${escHtml(chargeIdOf(u)) || '-'}</td>
           <td>${getUserSlotCount(u.username)}</td>
+          <td><input type="checkbox" class="auto-settle-cb" ${u.autoSettle ? 'checked' : ''} aria-label="${escHtml(u.agency||u.agencyId||'')} 정산 자동 처리" onchange="toggleAutoSettle('${u._key}', this)"></td>
           <td style="color:var(--text2);font-size:11px">${u.memo||'-'}</td>
           <td>
             <div style="display:flex;gap:5px;justify-content:center;">
@@ -250,7 +252,6 @@
         <div class="modal-field"><label>유입플 업체별 단가 (원)</label>
           <div id="um-yupfl-prices"><span style="color:var(--muted);font-size:12px">불러오는 중...</span></div></div>
         <div class="modal-field"><label>메모</label><input id="um-memo" value="${u.memo||''}"></div>
-        <label class="modal-field" style="flex-direction:row;align-items:center;gap:6px;cursor:pointer"><input id="um-auto-settle" type="checkbox" ${u.autoSettle ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--accent)">정산 자동 처리 (승인 시 충전·입금 자동 기록, 비즈핏 캐시 차감 안 함)</label>
         <div class="modal-footer">
           <button class="btn-cancel" onclick="this.closest('.modal-overlay').remove()">취소</button>
           <button class="btn-save" id="user-save-btn">${isEdit?'저장':'추가'}</button>
@@ -267,6 +268,18 @@
       el.innerHTML = itemRowsHtml(items.vendors, u.yupflPrices || {}, 'yupfl');
       el.dataset.loaded = '1';
     });
+  };
+
+  // 정산 자동 처리(hi/users autoSettle) — 승인 시 정산 충전·입금 자동 기록, 비즈핏 캐시 차감·충전 메모 안 함, 정산 알림 제외
+  window.toggleAutoSettle = async function(key, cb) {
+    const u = userByKey(key);
+    if (!u) return;
+    const on = cb.checked, name = u.agency || u.agencyId || '';
+    if (!confirm(`${name} 정산 자동 처리를 ${on ? '켤' : '끌'}까요?`)) { cb.checked = !on; return; }
+    cb.disabled = true;
+    try { await HI.updateUser(u.username, { autoSettle: on }); u.autoSettle = on; }
+    catch (e) { cb.checked = !on; alert('저장하지 못했습니다. 다시 시도해 주세요.'); console.error(e); }
+    finally { cb.disabled = false; }
   };
 
   window.saveUser = async function(key) {
@@ -292,7 +305,6 @@
       rewardPrices,
       yupflPrices,
       memo:      document.getElementById('um-memo').value.trim(),
-      autoSettle: document.getElementById('um-auto-settle').checked,
     };
     if (key) {
       const { username, agencyId, agency } = userByKey(key);
