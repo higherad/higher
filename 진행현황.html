@@ -388,7 +388,7 @@
             ${days.length ? days.map(x => `<option value="${x}" ${x === day ? 'selected' : ''}>${x}</option>`).join('') : '<option value="">없음</option>'}
           </select>
           <span style="font-size:11px;color:var(--muted);">${camps.length}건 · 최근 14일 보관</span>
-          <button id="pb-xlsx" title="변경 내역 엑셀 다운로드" ${camps.length ? '' : 'disabled'} style="margin-left:auto;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;color:#16a34a;">
+          <button id="pb-xlsx" title="변경 내역 엑셀 받기" aria-label="변경 내역 엑셀 받기" ${camps.length ? '' : 'disabled'} style="margin-left:auto;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;color:#16a34a;">
             <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h2"/><path d="M14 13h2"/><path d="M8 17h2"/><path d="M14 17h2"/></svg>
           </button>
         </div>
@@ -424,7 +424,7 @@
         XLSX.utils.book_append_sheet(wb, ws, '변경 내역');
         XLSX.writeFile(wb, `PlanB_변경내역_${day.replace(/-/g, '')}.xlsx`);
       } catch (e) {
-        alert('엑셀 다운로드 실패: ' + e.message);
+        alert('엑셀 받기 실패: ' + e.message);
       } finally {
         btn.disabled = false;
       }
@@ -505,7 +505,7 @@
     const btn = document.getElementById('rank-table-btn');
     const label = btn?.querySelector('span') || btn;
     const original = label ? label.textContent : '';
-    if (btn) { btn.disabled = true; label.textContent = '다운로드 중...'; }
+    if (btn) { btn.disabled = true; label.textContent = '받는 중...'; }
     const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     try {
       const all = await HI.getAll();
