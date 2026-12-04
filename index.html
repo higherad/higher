@@ -15,6 +15,11 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css"/>
   <style>
+    /* ⓘ 설명 아이콘(전 페이지 공용): <span class="ha-info" data-tip="· 줄1&#10;· 줄2"></span> — 마우스 올리면 바로 말풍선 */
+    .ha-info { display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; margin-left:4px; border:1.5px solid currentColor; border-radius:50%; font:700 9px/1 sans-serif; font-style:normal; vertical-align:middle; opacity:.65; cursor:help; user-select:none; }
+    .ha-info::before { content:'i'; }
+    .ha-info:hover, .ha-info:focus-visible { opacity:1; outline:none; }
+    #ha-tip { position:fixed; z-index:10000; max-width:260px; padding:8px 10px; background:#1e293b; color:#fff; font-size:12px; font-weight:400; line-height:1.6; text-align:left; white-space:pre-line; border-radius:8px; box-shadow:0 6px 20px rgba(0,0,0,.18); pointer-events:none; }
     /* 켜기·끄기 설정 스위치(전 페이지 공용 — 모달에서도 쓰여 전역). 목록 선택용은 기본 체크박스 */
     .ha-switch { position:relative; display:inline-block; width:28px; height:16px; flex-shrink:0; }
     .ha-switch input { opacity:0; width:0; height:0; position:absolute; }
@@ -763,6 +768,28 @@
     .observe(document.body, { childList: true, subtree: true, characterData: true });
 
   init();
+</script>
+<script>
+  // ⓘ 설명 말풍선 — 페이지가 바뀌어도 쓰이게 문서 전체에 위임. 마우스 올리면 바로(휴대폰은 터치가 마우스 올림으로 들어옴), 키보드는 포커스
+  (() => {
+    let tip = null, cur = null;
+    const hide = () => { tip?.remove(); tip = null; cur = null; };
+    const show = el => {
+      hide(); cur = el;
+      tip = Object.assign(document.createElement('div'), { id: 'ha-tip', textContent: el.dataset.tip || '' });
+      tip.setAttribute('role', 'tooltip');
+      document.body.appendChild(tip);
+      const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+      tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px';
+      tip.style.top = (r.bottom + 6 + h > innerHeight ? r.top - h - 6 : r.bottom + 6) + 'px';
+    };
+    const info = e => e.target.closest?.('.ha-info');
+    document.addEventListener('mouseover', e => { const el = info(e); if (el && el !== cur) show(el); });
+    document.addEventListener('mouseout', e => { if (info(e) && !info({ target: e.relatedTarget || document.body })) hide(); });
+    document.addEventListener('focusin', e => { const el = info(e); if (el) show(el); });
+    document.addEventListener('focusout', e => { if (info(e)) hide(); });
+    addEventListener('scroll', hide, true);
+  })();
 </script>
 </body>
 </html>
