@@ -10,7 +10,7 @@
   }
   #receipt-page #filter-status { width:112px; }
   #receipt-page .tbl-wrap {
-    background:#fff; border:1px solid var(--border); border-radius:10px; overflow:hidden;
+    background:#fff; border:1px solid var(--border); border-radius:10px; overflow-x:auto;
   }
   #receipt-page table { width:100%; border-collapse:collapse; font-size:12px; }
   #receipt-page thead th {
@@ -1860,6 +1860,8 @@ window.toggleProdPanel = function(e) {
     const el = document.getElementById('psWrapNormal');
     if(el){ const l=document.getElementById('psNavL'),r=document.getElementById('psNavR'); if(l) l.disabled=el.scrollLeft<=0; if(r) r.disabled=Math.ceil(el.scrollLeft+el.clientWidth)>=el.scrollWidth; }
   }
+  // 패널 펼침(접힌 동안 폭 0)·창 크기 변경·휠 스크롤 때 화살표 상태 다시 계산
+  { const el = document.getElementById('psWrapNormal'); new ResizeObserver(updatePSNavArrows).observe(el); el.addEventListener('scroll', updatePSNavArrows); }
 
   window.toggleProd = function(id) {
     const p = prods.find(x => x.id === id); if (!p) return;
