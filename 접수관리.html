@@ -481,6 +481,7 @@ window.toggleProdPanel = function(e) {
   const userPriceMap = new Map(); // userId -> 단가(원/개), 차감 금액 계산용
   const userById = new Map();     // userId -> 회원 레코드(유입플 업체 단가 yupflPrices — HI.slotBill)
   const userBizfitUidMap = new Map(); // userId -> 비즈핏 파트너 어드민 uid(이메일), 승인 시 캐시 자동차감용
+  const srBizfitUids = new Set();     // 로그인 사이트 bizfit.co.kr(site:'bizfit') 계정 uid — SR 총판 소속이라 차감·메모를 SR 계정으로
   // settleBizfitCash 등이 이 promise를 await해 로드 전 "매핑 없음" 오판을 방지
   // bizfitUid는 별도 필드 대신 bizfit_charge(BizFit 로그인 id)를 그대로 씀
   const userBizfitUidReady = HI.getUsers().then(async users => {
@@ -490,6 +491,7 @@ window.toggleProdPanel = function(e) {
       users.forEach(u => {
         const acct = HI.chargeOf(charge, u);
         if (acct?.id) userBizfitUidMap.set(u.username, acct.id);
+        if (acct?.id && acct.site === 'bizfit') srBizfitUids.add(acct.id);
       });
     } catch (e) { console.error('bizfit_charge 로드 실패:', e); }
     renderReceipts(false); // 매핑 로드 전엔 ⚠️차감재시도 배지를 판단 못 하므로, 로드 완료 시 한 번 다시 그려준다
@@ -2179,15 +2181,16 @@ window.toggleProdPanel = function(e) {
     }
     // bizfitDeductAttempted(레거시 슬롯 오탐 방지 마커)를 호출 전에 미리 쓰면 성공 케이스도 배지가 깜빡이므로
     // 성공 시 attempted+deducted를 한 번에, 실패 시만 attempted 단독으로 남긴다
+    const account = srBizfitUids.has(bizfitUid) ? 'sr' : '';
     try {
-      const res = await callBizfitProxy('/bizfit-refund', { uid: bizfitUid, amount });
+      const res = await callBizfitProxy('/bizfit-refund', { uid: bizfitUid, amount, account });
       if (res && res.success) {
         await Promise.all(targets.map(s => HI.updateCampaign(s._key, { bizfitDeductAttempted: true, bizfitDeducted: true })));
         targets.forEach(s => updateLocalSlot(s._key, { bizfitDeductAttempted: true, bizfitDeducted: true }));
         // 최근 입금완료 건에 "[환불] 차감 : N원 / 유입플 : M원" 한 줄 메모를 항목별로 누적 기록(서버가 합산) — 차감과 별개라 실패해도 콘솔에만 남김
         const agencyId = targets[0].agencyId;
         if (deductAmount > 0 || yupflAmount > 0) {
-          callBizfitProxy('/bizfit-charge-memo', { company: agencyId, deductAmount, yupflAmount })
+          callBizfitProxy('/bizfit-charge-memo', { company: agencyId, deductAmount, yupflAmount, account })
             .then(mres => { if (!mres || !mres.success) console.error('비즈핏 충전 메모 실패:', agencyId, mres && mres.message); })
             .catch(e => console.error('비즈핏 충전 메모 오류:', agencyId, e));
         }
@@ -4898,7 +4901,7 @@ window.toggleProdPanel = function(e) {
               continue;
             }
             try {
-              const res = await callBizfitCleanupCancel({ loginId: account.id, pwd: account.pw, mids: [...midSet] });
+              const res = await callBizfitCleanupCancel({ loginId: account.id, pwd: account.pw, domain: bizfitDomain(account), mids: [...midSet] });
               if (!res.success) { errors.push(`${agencyId}: ${res.message || '실패'}`); continue; }
               res.results.forEach(r => {
                 if (r.success) okMids.add(r.mid);
