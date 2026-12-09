@@ -3581,10 +3581,12 @@ window.toggleProdPanel = function(e) {
   };
 
   // 애드로그 메모 기본값 — 상세보기에서 애드로그 메모칸을 비워둔 채 저장하면 이 값으로 채워짐(시작일 기준 "1test m/d")
+  // [앰버]오렌지만 종료일·일 목표까지: "1test 12/9 ~ 12/15 일 300"
   function defaultAdlogMemo(s) {
     if (!s.startDate) return '';
-    const [, m, d] = s.startDate.split('-').map(Number);
-    return `1test ${m}/${d}`;
+    const md = ymd => { const [, m, d] = ymd.split('-').map(Number); return `${m}/${d}`; };
+    if (s.agencyId === '[앰버]오렌지' && s.endDate) return `1test ${md(s.startDate)} ~ ${md(s.endDate)} 일 ${s.dailyTarget || 0}`;
+    return `1test ${md(s.startDate)}`;
   }
 
   function buildAdlogRows(slots) {
