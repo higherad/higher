@@ -246,6 +246,11 @@
           <div class="modal-field"><label>비밀번호<span class="req">*</span></label><div class="pw-input-wrap"><input id="cs-pw" type="text" class="pw-masked" value="${escHtml(charge?.pw)}" placeholder="BizFit 패스워드" autocomplete="off"><button type="button" class="pw-eye-btn" onclick="toggleInputPw(this)">${window.PW_EYE_ICON}</button></div></div>
           <div class="modal-field"><label>업체명 (대행사)<span class="req">*</span></label><input id="um-agency" value="${currentAgency}" placeholder="업체명을 입력하세요"></div>
         </div>
+        <div class="modal-field"><label>로그인 사이트</label>
+          <select id="cs-site">
+            <option value="">higherad.co.kr (기본)</option>
+            <option value="bizfit"${charge?.site === 'bizfit' ? ' selected' : ''}>bizfit.co.kr</option>
+          </select></div>
         <div class="modal-field"><label>리워드 단가 (원)<span class="req">*</span></label>
           <div id="um-reward-prices">${ypRowHtml('리워드', rewardPricesOf(u)[0].price || '', 'reward', true)}</div></div>
         <div class="modal-field"><label>유입플 업체별 단가 (원)</label>
@@ -327,7 +332,8 @@
       try { await HI.addUser(data); }
       catch(e) { return alert(e.message); }
     }
-    try { await HI.setBizfitCharge(agencyVal, { id: bfId, pw: bfPw }); }
+    const bfSite = document.getElementById('cs-site').value || null;  // null = 기본(higherad.co.kr), update라 필드 삭제
+    try { await HI.setBizfitCharge(agencyVal, { id: bfId, pw: bfPw, site: bfSite }); }
     catch(e) { console.error('충전 계정 저장 오류:', e); alert('충전 계정 저장에 실패했습니다.\n' + e.message); }
     _chargesLoaded = false;
     document.querySelector('.modal-overlay').remove();

@@ -517,6 +517,8 @@ window.toggleProdPanel = function(e) {
   // ── 비즈핏 직접 접수 ─────────────────────────────────────────
   const BIZFIT_PROXY  = 'https://higherad-direct-proxy-938928195180.asia-northeast3.run.app';
   const BIZFIT_DOMAIN = 'http://higherad.co.kr';
+  // 충전 계정(hi/bizfit_charge)에 site:'bizfit'이면 비즈핏 본사(bizfit.co.kr)로 로그인·접수
+  const bizfitDomain = acct => acct?.site === 'bizfit' ? 'https://bizfit.co.kr' : BIZFIT_DOMAIN;
   const BIZFIT_TAB    = '99'; // 전체 — 대행사별 단독/랜덤/통합 구분 정보가 없어 기본값 사용
   // 찰리는 NP 위치저장(adrole=100) 메뉴로 접수 — 등급명이 NP트래픽과 겹쳐 자동탐색 불가하므로 강제 지정
   const CHARLIE_ADROLE = '100';
@@ -5831,7 +5833,7 @@ window.toggleProdPanel = function(e) {
 
       let gi;
       try {
-        gi = await callBizfitProxy('/grade-info', { domain: BIZFIT_DOMAIN, loginId: account.id, pwd: account.pw, tab: BIZFIT_TAB, adrole: adrole || undefined, rawData: validRows.map(({_slotKey, _statusTd, _kwFail, _normalSubmitted, _doneKey, _requiresBlogUrl, _days, _daysMultiplied, ...rest}) => rest) });
+        gi = await callBizfitProxy('/grade-info', { domain: bizfitDomain(account), loginId: account.id, pwd: account.pw, tab: BIZFIT_TAB, adrole: adrole || undefined, rawData: validRows.map(({_slotKey, _statusTd, _kwFail, _normalSubmitted, _doneKey, _requiresBlogUrl, _days, _daysMultiplied, ...rest}) => rest) });
       } catch(e) { gi = { success:false, message: '서버 호출 실패: '+e.message }; }
 
       if (!gi.success || !gi.gradeGroups || !gi.gradeGroups.length) {
@@ -5853,7 +5855,7 @@ window.toggleProdPanel = function(e) {
         let result;
         try {
           result = await callBizfitProxy('/register', {
-            domain: BIZFIT_DOMAIN, loginId: account.id, pwd: account.pw,
+            domain: bizfitDomain(account), loginId: account.id, pwd: account.pw,
             tab: g.actualTab || BIZFIT_TAB, gradeName: g.gradeName, classType: g.classType, gradeType: g.gradeType,
             version: productVer, rowData: payloadRows,
           });
@@ -5964,7 +5966,7 @@ window.toggleProdPanel = function(e) {
 
       let gi;
       try {
-        gi = await callBizfitProxy('/grade-info', { domain: BIZFIT_DOMAIN, loginId: account.id, pwd: account.pw, tab: BIZFIT_TAB, adrole: adrole || undefined, rawData: [] });
+        gi = await callBizfitProxy('/grade-info', { domain: bizfitDomain(account), loginId: account.id, pwd: account.pw, tab: BIZFIT_TAB, adrole: adrole || undefined, rawData: [] });
       } catch(e) { gi = { success:false }; }
       if (!gi.success || !gi.gradeGroups || !gi.gradeGroups.length) { failTotal += validRows.length; mark(validRows, fail('❌ 등급조회 실패', gi.message || '')); return; }
 
@@ -5991,7 +5993,7 @@ window.toggleProdPanel = function(e) {
           dispatchEntries.push({
             slotKey: _slotKey, batchGroupId, sendAt: _sendAt, endpoint: '/register', agency: p.agency || '', adrole: adrole ?? null,
             payload: {
-              domain: BIZFIT_DOMAIN, loginId: account.id, pwd: account.pw,
+              domain: bizfitDomain(account), loginId: account.id, pwd: account.pw,
               tab: g.actualTab || BIZFIT_TAB, gradeName: g.gradeName, classType: g.classType, gradeType: g.gradeType,
               // productVer는 normalKeys에선 undefined인데, RTDB set()은 undefined 값을 허용 안 해 던짐(catch 없어 "처리 중" 무한대기) — null로 치환.
               version: productVer ?? null, rowData: [rowData],
@@ -6323,8 +6325,8 @@ window.toggleProdPanel = function(e) {
   // 재생성 항목도 이 계정(acct)으로 등록해야 함 — 각 등급에 acct를 실어 보냄.
   async function fetchScheduleGradeGroups(sample, prodsList) {
     const charge = sample.agency ? await fetchBizfitAccount(sample.agency) : null;
-    const acct = charge?.id && charge?.pw ? { loginId: charge.id, pwd: charge.pw } : { loginId: sample.payload?.loginId, pwd: sample.payload?.pwd };
-    const base = { domain: sample.payload?.domain || BIZFIT_DOMAIN, ...acct, tab: BIZFIT_TAB, rawData: [] };
+    const acct = charge?.id && charge?.pw ? { loginId: charge.id, pwd: charge.pw, domain: bizfitDomain(charge) } : { loginId: sample.payload?.loginId, pwd: sample.payload?.pwd, domain: sample.payload?.domain || BIZFIT_DOMAIN };
+    const base = { ...acct, tab: BIZFIT_TAB, rawData: [] };
     const [giTraffic, giStorage] = await Promise.all([
       callBizfitProxy('/grade-info', base).catch(() => ({ success:false })),
       callBizfitProxy('/grade-info', { ...base, adrole: '100' }).catch(() => ({ success:false })),
@@ -7123,6 +7125,7 @@ window.toggleProdPanel = function(e) {
           'payload/rowData/0/상품등급명': g.gradeName,
           'payload/loginId': g.acct.loginId,
           'payload/pwd':     g.acct.pwd,
+          'payload/domain':  g.acct.domain,
         });
         Object.assign(e.payload, g.acct);
         e.adrole = g.adrole ?? null;

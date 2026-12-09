@@ -969,7 +969,7 @@ const HI = {
   async getBizfitCharges() { return (await get(ref(db, P.bizfitCharge))).val() || {}; },
   chargeOf(charges, u) { return charges[safeKey(u.agencyId || u.agency)] || null; },  // 회원 → 충전 계정(키 = 대행사명)
   async getBizfitCharge(agencyId) { return (await get(ref(db, `${P.bizfitCharge}/${safeKey(agencyId)}`))).val(); },
-  setBizfitCharge(agencyId, acct) { return set(ref(db, `${P.bizfitCharge}/${safeKey(agencyId)}`), acct); },
+  setBizfitCharge(agencyId, acct) { return update(ref(db, `${P.bizfitCharge}/${safeKey(agencyId)}`), acct); },  // update — 넘긴 필드만 바꿈(site null = 삭제)
   async getVersionCheckAccount() { return (await get(ref(db, P.versionCheck))).val(); },
 
   // ════════════════════════════════════════════════════════
