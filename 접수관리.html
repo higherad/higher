@@ -9,6 +9,7 @@
     font-size:12px; font-family:inherit; color:var(--text); background:#fff; outline:none;
   }
   #receipt-page #filter-status { width:112px; }
+  #receipt-page .ss-items { border:0; border-radius:0; }   /* 분할 팝업 예약 건 표 — 카드용 상자일 뿐 PC 모양은 그대로 */
   #receipt-page .tbl-wrap {
     background:#fff; border:1px solid var(--border); border-radius:10px; overflow-x:auto;
   }
@@ -85,6 +86,33 @@
     .sb-icon { width:30px !important; height:30px !important; font-size:13px !important; }
     /* 필터 줄은 index.html 공통 규칙, 접수일·시작일 버튼만 칸 폭에 맞춤 */
     #receipt-page .filter-bar > div > button[id$="pick-btn"] { flex:1; min-width:0; justify-content:center; gap:3px; padding:6px 4px !important; }
+    /* 예약 분할 현황 팝업: 전체 화면, 제목 줄 고정 */
+    #split-schedule-modal { padding:0 !important; }
+    #split-schedule-modal .ss-box { width:100% !important; min-height:100%; border-radius:0 !important; padding:0 14px 16px !important; }
+    #split-schedule-modal .ss-head { position:sticky; top:0; z-index:2; background:#fff; margin:0 -14px 10px !important; padding:12px 14px; border-bottom:1px solid var(--border); }
+    #split-schedule-modal .ss-filter > select { flex:1 1 25%; }
+    #split-schedule-modal .ss-filter > div { flex:1 1 60% !important; min-width:0 !important; }
+    #split-schedule-modal .ss-filter > button { flex:1 1 40%; }
+    /* 묶음 머리줄 두 줄: ☐ ▼ 업체명 ✕ / 대행사 · PID · 건수 · 재분류 */
+    #split-schedule-modal .ss-ghead { flex-wrap:wrap; gap:4px 8px !important; padding:10px 12px !important; }
+    #split-schedule-modal .ss-ghead > div { display:contents !important; }
+    #split-schedule-modal .ss-ghead::after { content:''; flex-basis:100%; order:5; }
+    #split-schedule-modal .ss-chk { order:1; } #split-schedule-modal .ss-arrow { order:2; }
+    #split-schedule-modal .ss-store { order:3; flex:1 1 0; min-width:0; font-size:14px !important; }
+    #split-schedule-modal .ss-cancel { order:4; }
+    #split-schedule-modal .ss-agency { order:6; } #split-schedule-modal .ss-pid { order:7; }
+    #split-schedule-modal .ss-counts { order:8; flex:1 1 auto; }
+    #split-schedule-modal .ss-resplit { order:9; }
+    #split-schedule-modal .ss-sep, #split-schedule-modal .ss-resplit-ph { display:none; }
+    /* 예약 건 카드: ☐ 전송예정 … 상태 / 등급·일 목표·일 수·예약일 / 검색키워드(폭 전체)+키워드 수, PID·대행사는 머리줄과 같아 숨김 */
+    #split-schedule-modal .ss-items { padding:8px 8px 0; }
+    #split-schedule-modal .ss-items tbody td:is(:nth-child(3), :nth-child(4)) { display:none; }
+    #split-schedule-modal .ss-items tbody td:nth-child(11) { flex:none; order:3; align-self:center; }
+    #split-schedule-modal .ss-items tbody td:nth-child(11)::before { display:none; }
+    #split-schedule-modal .ss-items tbody td:is(:nth-child(5), :nth-child(8), :nth-child(9), :nth-child(10)) { flex:0 0 calc((100% - 30px) / 4); }
+    #split-schedule-modal .ss-items tbody td:nth-child(6) { order:7; flex:1 1 0; }
+    #split-schedule-modal .ss-items tbody td:nth-child(7) { order:8; flex:none; align-self:flex-end; }
+    #split-schedule-modal .ss-items tbody td.card-title { font-size:13px; }
     /* 고정 줄: 시트 분류·애드로그·접수 버튼은 상품 아래 줄로 */
     .ps-row:has(#dl-main-btn) { flex-wrap:wrap; }
     #psWrapFixed { flex:1 1 calc(100% - 100px); }
@@ -6230,31 +6258,31 @@ window.toggleProdPanel = function(e) {
         const selCount = (_ssResplit[g.gid]?.selectedKeys || new Set()).size;
         return `
         <div style="border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;background:#f8fafc;">
+          <div class="ss-ghead" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;background:#f8fafc;">
             <div onclick="toggleScheduleGroupAt(${i})" style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer;flex:1;">
-              ${editablePendCount ? `<input type="checkbox" onclick="event.stopPropagation()" ${_ssBulkSelected.has(g.gid)?'checked':''} onchange="onBulkGroupCheck('${g.gid}',this.checked)">` : ''}
-              <span style="font-size:10px;color:var(--muted);flex-shrink:0;">${collapsed?'▶':'▼'}</span>
-              <span style="font-size:11px;color:#4338ca;font-weight:600;flex-shrink:0;">${escProd(g.agency||'대행사 미지정')}</span>
-              <span style="color:var(--muted);flex-shrink:0;">/</span>
-              <span style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escProd(g.store||'-')}</span>
-              <span style="color:var(--muted);flex-shrink:0;">/</span>
-              <span style="font-size:11px;color:var(--text2);font-family:monospace;flex-shrink:0;">${escProd(g.pid||'-')}</span>
+              ${editablePendCount ? `<input type="checkbox" class="ss-chk" onclick="event.stopPropagation()" ${_ssBulkSelected.has(g.gid)?'checked':''} onchange="onBulkGroupCheck('${g.gid}',this.checked)">` : ''}
+              <span class="ss-arrow" style="font-size:10px;color:var(--muted);flex-shrink:0;">${collapsed?'▶':'▼'}</span>
+              <span class="ss-agency" style="font-size:11px;color:#4338ca;font-weight:600;flex-shrink:0;">${escProd(g.agency||'대행사 미지정')}</span>
+              <span class="ss-sep" style="color:var(--muted);flex-shrink:0;">/</span>
+              <span class="ss-store" style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escProd(g.store||'-')}</span>
+              <span class="ss-sep" style="color:var(--muted);flex-shrink:0;">/</span>
+              <span class="ss-pid" style="font-size:11px;color:var(--text2);font-family:monospace;flex-shrink:0;">${escProd(g.pid||'-')}</span>
               ${editablePendCount
-                ? `<button onclick="event.stopPropagation();cancelAllSchedulePending('${g.gid}')" title="대기중 ${editablePendCount}건 일괄 취소" style="border:none;background:none;cursor:pointer;font-size:12px;color:var(--danger);padding:0;flex-shrink:0;">✕</button>`
+                ? `<button onclick="event.stopPropagation();cancelAllSchedulePending('${g.gid}')" title="대기중 ${editablePendCount}건 일괄 취소" class="ss-cancel" style="border:none;background:none;cursor:pointer;font-size:12px;color:var(--danger);padding:0;flex-shrink:0;">✕</button>`
                 : ''}
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
               ${editablePendCount
-                ? `<button onclick="event.stopPropagation();toggleScheduleResplit('${g.gid}')" style="padding:3px 9px;border:1px solid #c7d2fe;border-radius:100px;background:#eef2ff;color:#4338ca;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">🔀 ${selCount ? `선택 ${selCount}건 재분류` : '재분류'}</button>`
-                : `<button style="padding:3px 9px;border:1px solid transparent;border-radius:100px;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;visibility:hidden;">🔀 재분류</button>`}
-              <div onclick="toggleScheduleGroupAt(${i})" style="font-size:11px;color:var(--text2);white-space:nowrap;cursor:pointer;">
+                ? `<button class="ss-resplit" onclick="event.stopPropagation();toggleScheduleResplit('${g.gid}')" style="padding:3px 9px;border:1px solid #c7d2fe;border-radius:100px;background:#eef2ff;color:#4338ca;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">🔀 ${selCount ? `선택 ${selCount}건 재분류` : '재분류'}</button>`
+                : `<button class="ss-resplit-ph" style="padding:3px 9px;border:1px solid transparent;border-radius:100px;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;visibility:hidden;">🔀 재분류</button>`}
+              <div class="ss-counts" onclick="toggleScheduleGroupAt(${i})" style="font-size:11px;color:var(--text2);white-space:nowrap;cursor:pointer;">
                 전체 ${g.items.length}건 · <span style="color:#3b82f6;">대기중 ${pendCount}</span> · <span style="color:#ef4444;">완료 ${doneCount}</span>
               </div>
             </div>
           </div>
           ${renderScheduleResplitPanel(g)}
           ${collapsed ? '' : `
-          <table class="ag-table" style="table-layout:fixed;">
+          <div class="tbl-wrap ss-items" data-card="전송예정"><table class="ag-table" style="table-layout:fixed;">
             <thead><tr>
               <th style="text-align:center;width:3%"></th>
               <th style="text-align:center;width:11%">전송예정</th>
@@ -6300,7 +6328,7 @@ window.toggleProdPanel = function(e) {
                 </tr>`;
               }).join('')}
             </tbody>
-          </table>`}
+          </table></div>`}
         </div>`;
       }).join('');
     }
@@ -7756,15 +7784,15 @@ window.toggleProdPanel = function(e) {
 
 <!-- ── 예약 분할 현황 모달 ───────────────────────────────────────── -->
 <div id="split-schedule-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9300;align-items:flex-start;justify-content:center;overflow-y:auto;overscroll-behavior:contain;padding:40px 16px;">
-  <div style="background:#fff;border-radius:14px;width:1100px;max-width:100%;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.25);margin:auto;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+  <div class="ss-box" style="background:#fff;border-radius:14px;width:1100px;max-width:100%;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.25);margin:auto;">
+    <div class="ss-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <div style="display:flex;align-items:center;gap:8px;">
         <div style="font-size:15px;font-weight:700;">⏰ 예약 분할 현황</div>
         <span id="ss-count" style="font-size:12px;color:var(--text2);"></span>
       </div>
       <button onclick="closeSplitScheduleModal()" style="border:none;background:#f1f5f9;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
     </div>
-    <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
+    <div class="ss-filter" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
       <select id="ss-status-filter" onchange="runScheduleSearch()"
         style="padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;">
         <option value="all" selected>전체</option>
