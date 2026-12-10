@@ -172,8 +172,8 @@
       main, aside.collapsed ~ main { margin-left:0; padding:16px; }
 
       .top-bar { margin-bottom:16px; }
-      #page-actions { width:100%; }
-      #page-actions button { padding:10px 12px; }
+      #page-actions { width:auto; margin-left:auto; }
+      #page-actions button { padding:9px; }
       #page-actions button span { display:none; }   /* 상단 툴바는 아이콘만, 이름은 aria-label·title */
       .page-heading { font-size:17px; }
 
@@ -210,16 +210,19 @@
       .tbl-wrap[data-card] { background:none !important; border:0 !important; overflow:visible !important; }
       .tbl-wrap[data-card] table, .tbl-wrap[data-card] tbody { display:block; min-width:0 !important; }
       .tbl-wrap[data-card] thead { display:none; }
-      .tbl-wrap[data-card] tbody tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
-      .tbl-wrap[data-card] tbody td { display:block; padding:0 !important; border:0 !important; text-align:left !important; white-space:normal !important; max-width:none !important; }
+      .tbl-wrap[data-card] tbody tr { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
+      .tbl-wrap[data-card] tbody td { display:block; flex:0 0 calc((100% - 20px) / 3); min-width:0; order:6; padding:0 !important; border:0 !important; text-align:left !important; white-space:normal !important; max-width:none !important; }
       .tbl-wrap[data-card] tbody td::before { content:attr(data-l); display:block; font-size:11px; color:var(--text2); font-weight:400; }
-      .tbl-wrap[data-card] tbody td[data-l=""]::before, .tbl-wrap[data-card] td.card-title::before { display:none; }
-      .tbl-wrap[data-card] td.card-title { grid-column:1/-1; order:-1; font-size:15px; font-weight:700; }
-      .tbl-wrap[data-card] td[colspan] { grid-column:1/-1; text-align:center !important; }
-      .tbl-wrap[data-card] tbody tr { position:relative; }
-      .tbl-wrap[data-card] td.card-chk { position:absolute; top:14px; left:14px; }
-      .tbl-wrap[data-card] tr:has(td.card-chk) td.card-title { padding-left:26px !important; }
+      .tbl-wrap[data-card] tbody td[data-l=""]::before, .tbl-wrap[data-card] td.card-top::before, .tbl-wrap[data-card] td.card-title::before { display:none; }
+      /* 첫 줄 = 체크박스 · 제목 · 액션/삭제(오른쪽), ::after가 줄을 끊어 나머지 칸은 다음 줄부터 3칸씩 */
+      .tbl-wrap[data-card] td.card-chk { flex:none; order:1; }
+      .tbl-wrap[data-card] td.card-title { flex:1 1 0; order:2; font-size:15px; font-weight:700; }
+      .tbl-wrap[data-card] td.card-act { flex:none; order:3; }
+      .tbl-wrap[data-card] td.card-del { flex:none; order:4; }
+      .tbl-wrap[data-card] tbody tr::after { content:''; flex-basis:100%; order:5; margin-top:-8px; }
+      .tbl-wrap[data-card] td[colspan] { flex-basis:100%; text-align:center !important; }
       .tbl-wrap[data-card] td > div { justify-content:flex-start !important; flex-wrap:wrap; }
+      .tbl-wrap[data-card] td.card-act > div { justify-content:flex-end !important; }
     }
   </style>
 </head>
@@ -821,8 +824,11 @@
       let i = 0, p = td; while ((p = p.previousElementSibling)) i += p.colSpan;
       const name = ths[i]?.textContent.trim() || '';
       td.dataset.l = td.colSpan > 1 ? '' : name;
+      // 체크박스·제목·액션·삭제는 카드 첫 줄로
       if (name.startsWith(td.closest('.tbl-wrap').dataset.card)) td.classList.add('card-title');
-      else if (!name && td.querySelector('input[type=checkbox]')) td.classList.add('card-chk');   // 체크박스는 제목 왼쪽에
+      else if (!name && td.querySelector('input[type=checkbox]')) td.classList.add('card-chk', 'card-top');
+      else if (name === '액션') td.classList.add('card-act', 'card-top');
+      else if (name === '삭제') td.classList.add('card-del', 'card-top');
     });
   }).observe(document.body, { childList: true, subtree: true });
 </script>
