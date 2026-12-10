@@ -64,7 +64,21 @@
   #shop-page table.fx { table-layout:fixed; min-width:1100px; } /* 열 너비 고정 — 긴 글자는 … (마우스 올리면 전체) */
   #shop-page table.slim th, #shop-page table.slim td { padding-left:6px; padding-right:6px; } /* 접수 현황 = 열 많아서 좌우 여백 줄이고 URL 두 칸이 남는 폭을 나눔(가로 스크롤 없게) */
   #shop-page tbody tr:hover { background:#f8fafc; }
-  @media (max-width:768px) { #sh-slot-rows td[data-l="순위 그래프"] { display:none; } #sh-slot-rows tr:has([data-rk]) { cursor:pointer; } }
+  @media (max-width:768px) {
+    #sh-slot-rows td[data-l="순위 그래프"] { display:none; } #sh-slot-rows tr:has([data-rk]) { cursor:pointer; }
+    /* 요약 카드 2칸씩(정산관리와 같음), 홀수 마지막은 한 줄 */
+    #shop-page .sum-grid { grid-template-columns:1fr 1fr; }
+    #shop-page .sum-card:last-child:nth-child(odd) { grid-column:1/-1; }
+    /* 필터 줄: 선택칸 먼저 폭 나눠 한 줄, 검색어는 다음 줄 전체, 버튼 묶음은 그 아래 오른쪽 — '광고주' 글자는 선택칸에 '전체 광고주'가 있어 숨김 */
+    #shop-page .filter-bar { gap:6px; padding:10px; }
+    #shop-page .filter-bar > .lb:first-child { display:none; }
+    #shop-page .filter-bar > select { flex:1 1 0; min-width:0; padding:6px 4px; }
+    #shop-page #sh-ft-user, #shop-page #sh-ft-st { flex-basis:45%; }
+    #shop-page .filter-bar > input[type=date] { flex:1 1 30%; min-width:0; }
+    #shop-page .filter-bar > input:not([type]) { order:1; flex:1 1 100% !important; min-width:0 !important; width:auto !important; }
+    #shop-page .filter-bar > input:not([type]):has(+ .btn-go) { order:0; flex:1 1 0 !important; }
+    #shop-page .filter-bar > span[style*="margin-left:auto"] { order:2; flex:1 1 100%; justify-content:flex-end; }
+  }
   #shop-page tr.void td { text-decoration:line-through; color:var(--muted); } #shop-page tr.void td.void-keep { text-decoration:none; }
   #shop-page tr.grp { cursor:pointer; } #shop-page tr.child td { background:#f8fafc; font-size:11.5px; }
   #shop-page .tg { color:var(--muted); font-size:11px; font-weight:600; }

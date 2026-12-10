@@ -94,6 +94,21 @@
   #rank-page .rank-b3 { color:#f59e0b; }
   #rank-page .rank-b4 { color:#ef4444; }
   #rank-page .rank-b5 { color:#94a3b8; }
+  /* 휴대폰: 전체 탭은 카드(최근 순위까지만), 누르면 날짜별 순위 팝업 / 검색 탭은 입력·결과 위아래 */
+  @media (max-width:768px) {
+    #rank-page #rk-tbody td.st { position:static; min-width:0; }
+    #rk-tbody td.dc:nth-child(n+7) { display:none; }
+    #rk-tbody tr { cursor:pointer; }
+    #rk-single > div { flex-direction:column; align-items:stretch !important; }
+    #rank-page .rk-input-wrap { width:100%; }
+  }
+  #rank-page .rk-pop { position:fixed; inset:0; background:rgba(15,23,42,.45); display:flex; align-items:flex-end; justify-content:center; z-index:300; }
+  #rank-page .rk-pop-box { background:#fff; width:100%; max-height:80vh; overflow:auto; border-radius:16px 16px 0 0; padding:18px 16px; box-sizing:border-box; }
+  #rank-page .rk-pop-title { font-size:16px; font-weight:700; }
+  #rank-page .rk-pop-sub { font-size:12px; color:var(--text2); margin:4px 0 12px; }
+  #rank-page .rk-pop-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  #rank-page .rk-pop-row { background:#f8fafc; border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:2px; font-size:13px; }
+  #rank-page .rk-pop-lb { font-size:11px; color:var(--text2); }
 
 </style>
 
@@ -106,7 +121,7 @@
 <div id="rk-all">
   <div class="agency-filter" id="rk-period-filter"></div>
   <div class="agency-filter" id="rk-agency-filter"></div>
-  <div class="tbl-wrap">
+  <div class="tbl-wrap" data-card="플레이스명">
     <table id="rk-tbl">
       <thead>
         <tr id="rk-thead">
@@ -153,6 +168,21 @@
 <script>
 (function(){
   const CLOUD_RUN = 'https://higherad-rank-check-938928195180.asia-northeast3.run.app';
+
+  /* 휴대폰 카드 누르면 날짜별 순위 전부를 아래 팝업으로 */
+  document.getElementById('rk-tbody').addEventListener('click', e => {
+    if (!matchMedia('(max-width:768px)').matches) return;
+    const c = [...(e.target.closest('tr')?.cells || [])]; if (c.length < 5) return;
+    const ov = document.createElement('div');
+    ov.className = 'rk-pop';
+    ov.innerHTML = `<div class="rk-pop-box"><div class="rk-pop-title"></div><div class="rk-pop-sub"></div><div class="rk-pop-list">${
+      c.slice(4).map(td => `<div class="rk-pop-row"><span class="rk-pop-lb"></span>${td.innerHTML}</div>`).join('')}</div><button class="rk-btn">닫기</button></div>`;
+    ov.querySelector('.rk-pop-title').textContent = c[1].textContent;
+    ov.querySelector('.rk-pop-sub').textContent = `${c[0].textContent} · ${c[3].textContent} · MID ${c[2].textContent}`;
+    ov.querySelectorAll('.rk-pop-lb').forEach((el, i) => { el.textContent = (c[i + 4].dataset.l || '').replace(/ [▼▲↕]$/, ''); });
+    ov.onclick = ev => { if (ev.target === ov || ev.target.closest('button')) ov.remove(); };
+    document.getElementById('rank-page').appendChild(ov);
+  });
 
   /* 탭 전환 */
   window.rkTab = function(tab, el) {
@@ -395,7 +425,7 @@
     /* 결과 테이블 (로딩 상태) */
     const resultDiv = document.getElementById('rk-result');
     resultDiv.innerHTML = `
-      <div class="rk-result-wrap">
+      <div class="rk-result-wrap tbl-wrap" data-card="업체명">
         <table class="rk-res-tbl">
           <thead>
             <tr>
