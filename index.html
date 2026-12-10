@@ -172,9 +172,11 @@
       main, aside.collapsed ~ main { margin-left:0; padding:16px; }
 
       .top-bar { margin-bottom:16px; }
-      #page-actions { width:auto; margin-left:auto; }
-      #page-actions button { padding:9px; }
-      #page-actions button span { display:none; }   /* 상단 툴바는 아이콘만, 이름은 aria-label·title */
+      /* 상단 툴바(제목 옆·오른쪽)는 아이콘만, 이름은 aria-label·title — 제목과 한 줄에 */
+      .top-bar { gap:8px; }
+      #page-actions { margin-left:auto; }
+      .page-actions button { padding:9px; }
+      .page-actions button span { display:none; }
       .page-heading { font-size:17px; }
 
       .hamburger { display:flex; }
@@ -195,12 +197,16 @@
         -webkit-overflow-scrolling:touch;
       }
 
-      /* 필터바 — 줄바꿈 */
-      .filter-bar, #receipt-page .filter-bar, #slots-page .filter-bar,
-      #settle-page .filter-bar {
-        flex-wrap:wrap;
-        gap:6px;
-      }
+      /* 필터바 — 첫 줄 = 선택칸·날짜(폭 나눠 한 줄), 다음 줄 = 검색 묶음(margin-left:auto div: 검색어 칸이 남은 폭, 버튼은 줄바꿈 없이), 쇼핑관리는 구조가 달라 제외 */
+      .filter-bar:not(#shop-page *), .action-bar { flex-wrap:wrap; gap:6px !important; padding:10px !important; }
+      .filter-bar:not(#shop-page *) > * { flex:1 1 0; min-width:0; }
+      .filter-bar:not(#shop-page *) > :is(svg, i, span) { flex:none; }
+      .filter-bar:not(#shop-page *) > select { padding:6px 4px !important; }
+      .filter-bar:not(#shop-page *) input[type=date] { flex:1; min-width:0; width:auto !important; }
+      .filter-bar:not(#shop-page *) > div:has(input[type=date] ~ input[type=date]) { flex:2 1 0; }   /* 시작~끝 날짜 묶음은 넓게 */
+      .filter-bar:not(#shop-page *) > div[style*="margin-left:auto"] { flex:1 1 100%; margin-left:0 !important; }
+      .filter-bar:not(#shop-page *) > div[style*="margin-left:auto"] > input[type=text], .action-bar > input[type=text] { flex:1; min-width:0; width:auto !important; }
+      .filter-bar:not(#shop-page *) .action-btn, .action-bar .action-btn { flex:none; white-space:nowrap; }
 
       /* 현황 카드 (접수관리, 전체캠페인) */
       .stat-bar { grid-template-columns:1fr 1fr !important; gap:8px; }
@@ -827,7 +833,7 @@
       // 체크박스·제목·액션·삭제는 카드 첫 줄로
       if (name.startsWith(td.closest('.tbl-wrap').dataset.card)) td.classList.add('card-title');
       else if (!name && td.querySelector('input[type=checkbox]')) td.classList.add('card-chk', 'card-top');
-      else if (name === '액션') td.classList.add('card-act', 'card-top');
+      else if (name === '액션' || name === '순위·알림') td.classList.add('card-act', 'card-top');
       else if (name === '삭제') td.classList.add('card-del', 'card-top');
     });
   }).observe(document.body, { childList: true, subtree: true });
