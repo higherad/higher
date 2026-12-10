@@ -203,6 +203,17 @@
       /* 현황 카드 (접수관리, 전체캠페인) */
       .stat-bar { grid-template-columns:1fr 1fr !important; gap:8px; }
       .sb-val { font-size:18px !important; }
+
+      /* 목록 표 → 카드(.tbl-wrap[data-card]) — 칸 이름은 아래 스크립트가 data-l에 넣음, data-card 열이 카드 제목. 페이지별 #id 규칙을 이겨야 해서 !important */
+      .tbl-wrap[data-card] { background:none !important; border:0 !important; overflow:visible !important; }
+      .tbl-wrap[data-card] table, .tbl-wrap[data-card] tbody { display:block; min-width:0 !important; }
+      .tbl-wrap[data-card] thead { display:none; }
+      .tbl-wrap[data-card] tbody tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
+      .tbl-wrap[data-card] tbody td { display:block; padding:0 !important; border:0 !important; text-align:left !important; white-space:normal !important; max-width:none !important; }
+      .tbl-wrap[data-card] tbody td::before { content:attr(data-l); display:block; font-size:11px; color:var(--text2); font-weight:400; }
+      .tbl-wrap[data-card] tbody td[data-l=""]::before, .tbl-wrap[data-card] td.card-title::before { display:none; }
+      .tbl-wrap[data-card] td.card-title { grid-column:1/-1; order:-1; font-size:15px; font-weight:700; }
+      .tbl-wrap[data-card] td[colspan] { grid-column:1/-1; text-align:center !important; }
     }
   </style>
 </head>
@@ -796,6 +807,17 @@
     document.addEventListener('focusout', e => { if (info(e)) hide(); });
     addEventListener('scroll', hide, true);
   })();
+
+  // 모바일 카드 표 — 칸마다 머리글 이름(data-l)을 붙이고 data-card 열을 제목으로. 표는 페이지가 다시 그리므로 변경 감시
+  new MutationObserver(() => {
+    document.querySelectorAll('.tbl-wrap[data-card] tbody td:not([data-l])').forEach(td => {
+      const ths = td.closest('table').tHead?.rows[0]?.cells; if (!ths) return;
+      let i = 0, p = td; while ((p = p.previousElementSibling)) i += p.colSpan;
+      const name = ths[i]?.textContent.trim() || '';
+      td.dataset.l = td.colSpan > 1 ? '' : name;
+      if (name.startsWith(td.closest('.tbl-wrap').dataset.card)) td.classList.add('card-title');
+    });
+  }).observe(document.body, { childList: true, subtree: true });
 </script>
 </body>
 </html>
