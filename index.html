@@ -102,6 +102,14 @@
     .page-actions button.danger:hover { background:#fef2f2; }
     .page-actions button:disabled { opacity:.5; cursor:default; }
     .page-actions button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    /* 모바일 아래 팝업(openSheet) */
+    .m-sheet { position:fixed; inset:0; background:rgba(15,23,42,.45); display:flex; align-items:flex-end; z-index:9000; }
+    .m-sheet-box { background:#fff; width:100%; max-height:80vh; overflow:auto; border-radius:16px 16px 0 0; padding:18px 16px; box-sizing:border-box; display:flex; flex-direction:column; gap:10px; }
+    .m-sheet-title { font-size:16px; font-weight:700; }
+    .m-sheet-sub { font-size:12px; color:var(--text2); margin-top:-6px; }
+    .m-sheet-card { background:#f8fafc; border-radius:10px; padding:10px 12px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; font-size:13px; overflow-wrap:anywhere; }
+    .m-sheet-lb { font-size:11px; color:var(--text2); }
+    .m-sheet-close { padding:11px; border:1px solid var(--border); border-radius:10px; background:#fff; font-size:13px; font-weight:600; font-family:inherit; cursor:pointer; }
 
     .stat-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:24px; }
     .stat-card { background:var(--card); border-radius:14px; padding:20px; border:1px solid var(--border); position:relative; overflow:hidden; text-align:center; }
@@ -221,9 +229,9 @@
       .tbl-wrap[data-card] tbody tr { display:flex; flex-wrap:wrap; align-items:flex-start; gap:8px 10px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
       .tbl-wrap[data-card] tbody td { display:block; flex:0 0 calc((100% - 20px) / 3); min-width:0; order:6; padding:0 !important; border:0 !important; text-align:left !important; white-space:normal !important; max-width:none !important; overflow:visible !important; overflow-wrap:anywhere; }
       .tbl-wrap[data-card] tbody td::before { content:attr(data-l); display:block; font-size:11px; color:var(--text2); font-weight:400; }
-      .tbl-wrap[data-card] tbody td[data-l=""]::before, .tbl-wrap[data-card] td.card-top::before, .tbl-wrap[data-card] td.card-title::before { display:none; }
+      .tbl-wrap[data-card] tbody td[data-l=""]::before, .tbl-wrap[data-card] :is(td.card-chk, td.card-act, td.card-del)::before, .tbl-wrap[data-card] td.card-title::before { display:none; }
       /* 첫 줄 = 체크박스 · 제목 · 액션/삭제(오른쪽), ::after가 줄을 끊어 나머지 칸은 다음 줄부터 3칸씩 */
-      .tbl-wrap[data-card] :is(td.card-top, td.card-title) { align-self:center; }   /* 첫 줄만 세로 가운데, 나머지 칸은 위쪽 맞춤 */
+      .tbl-wrap[data-card] :is(td.card-chk, td.card-act, td.card-del, td.card-title) { align-self:center; }   /* 첫 줄만 세로 가운데, 나머지 칸은 위쪽 맞춤 */
       .tbl-wrap[data-card] td.card-chk { flex:none; order:1; }
       .tbl-wrap[data-card] td.card-title { flex:1 1 0; order:2; font-size:15px; font-weight:700; }
       .tbl-wrap[data-card] td.card-act { flex:none; order:3; }
@@ -827,35 +835,66 @@
     addEventListener('scroll', hide, true);
   })();
 
+  // 모바일(카드·팝업) 판정 — CSS @media (max-width:768px)와 같은 값
+  window.isMobile = () => matchMedia('(max-width:768px)').matches;
+
   // 모바일 카드 표 — 칸마다 머리글 이름(data-l)을 붙이고 data-card 열을 제목으로. 표는 페이지가 다시 그리므로 변경 감시
-  // 열 이름 = 머리글 여러 줄(rowspan·colspan)을 열마다 위→아래로 이음(예 '리워드 금액')
-  const headNames = thead => {
+  // 열 이름 = 머리글 여러 줄(rowspan·colspan)을 열마다 위→아래로 이음(예 '리워드 금액'), 정렬 화살표는 뺌
+  window.headNames = thead => {
     const grid = [];
     [...thead.rows].forEach((tr, r) => {
       let c = 0;
       for (const th of tr.cells) {
         while (grid[r]?.[c] !== undefined) c++;
-        for (let i = 0; i < th.rowSpan; i++) for (let j = 0; j < th.colSpan; j++) (grid[r + i] ??= [])[c + j] = th.textContent.replace(/[▼▲↕]/g, '').trim();   // 정렬 화살표는 이름에서 뺌
+        for (let i = 0; i < th.rowSpan; i++) for (let j = 0; j < th.colSpan; j++) (grid[r + i] ??= [])[c + j] = th.textContent.replace(/[▼▲↕]/g, '').trim();
         c += th.colSpan;
       }
     });
     return Array.from({ length: Math.max(0, ...grid.map(g => g.length)) }, (_, c) => [...new Set(grid.map(g => g[c]).filter(Boolean))].join(' '));
   };
-  new MutationObserver(() => {
-    const names = new Map();
-    document.querySelectorAll('.tbl-wrap[data-card] tbody td:not([data-l])').forEach(td => {
-      const thead = td.closest('table').tHead; if (!thead) return;
-      if (!names.has(thead)) names.set(thead, headNames(thead));
-      let i = 0, p = td; while ((p = p.previousElementSibling)) i += p.colSpan;
-      const name = names.get(thead)[i] || '';
-      td.dataset.l = td.colSpan > 1 ? '' : name;
-      // 체크박스·제목·액션·삭제는 카드 첫 줄로
-      if (name.startsWith(td.closest('.tbl-wrap').dataset.card)) td.classList.add('card-title');
-      else if (!name && td.querySelector('input[type=checkbox]')) td.classList.add('card-chk', 'card-top');
-      else if (name === '액션' || name === '순위·알림') td.classList.add('card-act', 'card-top');
-      else if (name === '삭제') td.classList.add('card-del', 'card-top');
+  const labelRows = wrap => {
+    const thead = wrap.querySelector('thead'); if (!thead) return;
+    let names;
+    wrap.querySelectorAll('tbody tr').forEach(tr => {
+      if (!tr.cells.length || tr.cells[0].dataset.l !== undefined) return;   // 이미 붙인 줄(줄 내용을 통째로 바꾸면 새 칸이라 다시 붙음)
+      names ??= headNames(thead);
+      let i = 0;
+      for (const td of tr.cells) {
+        const name = td.colSpan > 1 ? '' : names[i] || '';
+        i += td.colSpan;
+        td.dataset.l = name;
+        // 체크박스·제목·액션·삭제는 카드 첫 줄로
+        if (name && name.startsWith(wrap.dataset.card)) td.classList.add('card-title');
+        else if (!name && td.querySelector('input[type=checkbox]')) td.classList.add('card-chk');
+        else if (name === '액션' || name === '순위·알림') td.classList.add('card-act');
+        else if (name === '삭제') td.classList.add('card-del');
+      }
     });
+  };
+  // 바뀐 곳이 속한 카드 표만 다시 봄(표 안 변경 = 그 표, 표가 새로 들어옴 = 들어온 것 안의 표)
+  new MutationObserver(ms => {
+    const wraps = new Set();
+    for (const m of ms) {
+      const w = m.target.closest?.('.tbl-wrap[data-card]');
+      if (w) wraps.add(w);
+      else m.addedNodes.forEach(n => n.querySelectorAll?.('.tbl-wrap[data-card]').forEach(x => wraps.add(x)));
+    }
+    wraps.forEach(labelRows);
   }).observe(document.body, { childList: true, subtree: true });
+
+  // 모바일 아래에서 올라오는 팝업 — cards = [[[이름, html], …], …](카드마다 이름·값 칸), 바깥·닫기 누르면 닫힘
+  // root = 페이지 루트(#xxx-page) — 칸 html이 페이지 스타일(배지 색 등)을 그대로 받고, 페이지 이동하면 같이 사라짐
+  window.openSheet = (title, sub, cards, root) => {
+    const ov = document.createElement('div');
+    ov.className = 'm-sheet';
+    ov.innerHTML = `<div class="m-sheet-box"><div class="m-sheet-title"></div><div class="m-sheet-sub"></div>${
+      cards.map(c => `<div class="m-sheet-card">${c.map(([l, h]) => `<div><div class="m-sheet-lb">${HI.esc(l)}</div>${h}</div>`).join('')}</div>`).join('')
+    }<button type="button" class="m-sheet-close">닫기</button></div>`;
+    ov.querySelector('.m-sheet-title').textContent = title;
+    ov.querySelector('.m-sheet-sub').textContent = sub;
+    ov.onclick = e => { if (e.target === ov || e.target.classList.contains('m-sheet-close')) ov.remove(); };
+    root.appendChild(ov);
+  };
 </script>
 </body>
 </html>

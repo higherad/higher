@@ -71,12 +71,6 @@
     #shop-page .sum-card:last-child:nth-child(odd) { grid-column:1/-1; }
     /* 필터 줄: 선택칸 먼저 폭 나눠 한 줄, 검색어는 다음 줄 전체, 버튼 묶음은 그 아래 오른쪽 — '광고주' 글자는 선택칸에 '전체 광고주'가 있어 숨김 */
     #shop-page .filter-bar { gap:6px; padding:10px; }
-    /* 묶음 카드 누르면 개별 건 팝업(아래에서 올라옴) */
-    .sh-pop { position:fixed; inset:0; background:rgba(15,23,42,.45); display:flex; align-items:flex-end; z-index:9000; }
-    .sh-pop-box { background:#fff; width:100%; max-height:80vh; overflow:auto; border-radius:16px 16px 0 0; padding:18px 16px; box-sizing:border-box; display:flex; flex-direction:column; gap:10px; }
-    .sh-pop-sub { font-size:12px; color:var(--text2); margin-top:-6px; }
-    .sh-pop-card { background:#f8fafc; border-radius:10px; padding:10px 12px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; font-size:12px; overflow-wrap:anywhere; }
-    .sh-pop-lb { font-size:11px; color:var(--text2); }
     #shop-page .filter-bar > .lb:first-child { display:none; }
     #shop-page .filter-bar > select { flex:1 1 0; min-width:0; padding:6px 4px; }
     #shop-page #sh-ft-user, #shop-page #sh-ft-st { flex-basis:45%; }
@@ -626,7 +620,7 @@
       return;
     }
     // 휴대폰 카드는 그래프 칸을 숨기고 카드(링크·버튼·체크 말고) 아무 데나 누르면 순위 추이 팝업
-    const td = e.target.closest('[data-rk]') || (matchMedia('(max-width:768px)').matches && !e.target.closest('a,button,input') && e.target.closest('tr')?.querySelector('[data-rk]'));
+    const td = e.target.closest('[data-rk]') || (isMobile() && !e.target.closest('a,button,input') && e.target.closest('tr')?.querySelector('[data-rk]'));
     if (!td) return;
     const x = SLOTS.find(y => slotKey(y) === td.dataset.rk); if (!x) return;
     rankPopup(x.kw, `${userOf(x.userId).company} · MID ${x.mid}`, RANKS[td.dataset.rk]);
@@ -836,25 +830,19 @@
   // 휴대폰 카드에서는 펼친 줄을 카드 아래에 붙이지 않고 팝업으로
   const toggleGroup = (e, render) => {
     const tr = e.target.closest('tr.grp'); if (!tr || e.target.closest('input,button,.price-link')) return; const g = tr.dataset.g;
-    if (matchMedia('(max-width:768px)').matches) return groupPopup(tr.closest('tbody'), g, render);
+    if (isMobile()) return groupPopup(tr.closest('tbody'), g, render);
     OPEN.has(g) ? OPEN.delete(g) : OPEN.add(g); render();
   };
-  // 펼친 줄을 잠깐 그려서 그 칸들을 팝업 카드로 옮기고, 펼침 상태는 원래대로
+  // 펼친 줄을 한 번 그려서 그 칸들을 팝업 카드로 옮기고 표에서는 다시 뺌(펼침 상태는 원래대로)
   const groupPopup = (tbody, g, render) => {
-    const was = OPEN.has(g); OPEN.add(g); render();
-    const heads = [...tbody.closest('table').tHead.rows[0].cells].map(th => th.textContent.trim());
+    const was = OPEN.has(g);
+    if (!was) { OPEN.add(g); render(); }
+    const names = headNames(tbody.closest('table').tHead);
     const grp = [...tbody.rows].find(r => r.dataset.g === g), kids = [];
     for (let r = grp?.nextElementSibling; r?.classList.contains('child'); r = r.nextElementSibling) kids.push(r);
-    const cards = kids.map(r => `<div class="sh-pop-card">${[...r.cells].map((td, i) => td.innerHTML.trim() && heads[i]
-      ? `<div><div class="sh-pop-lb">${esc(heads[i])}</div>${td.innerHTML}</div>` : '').join('')}</div>`).join('');
-    const title = grp?.querySelector('b')?.textContent || '';
-    if (!was) OPEN.delete(g);
-    render();
-    const ov = document.createElement('div');
-    ov.className = 'sh-pop';
-    ov.innerHTML = `<div class="sh-pop-box"><div class="sp-title">${esc(title)}</div><div class="sh-pop-sub">${g.startsWith('u|') ? `광고주 ${kids.length}` : `개별 ${kids.length}건`}</div>${cards}<button class="btn-close-sp" style="width:100%">닫기</button></div>`;
-    ov.addEventListener('click', e => { if (e.target === ov || e.target.classList.contains('btn-close-sp')) ov.remove(); });
-    document.body.appendChild(ov);
+    const cards = kids.map(r => [...r.cells].map((td, i) => [names[i], td.innerHTML]).filter(([n, h]) => n && h.trim()));
+    if (!was) { OPEN.delete(g); kids.forEach(r => r.remove()); grp.querySelector('.tg')?.replaceChildren(grp.querySelector('.tg').textContent.replace('▾', '▸')); }
+    openSheet(grp?.querySelector('b')?.textContent || '', g.startsWith('u|') ? `광고주 ${kids.length}` : `개별 ${kids.length}건`, cards, document.getElementById('shop-page'));
   };
   $('sh-settle-rows').addEventListener('click', e => toggleGroup(e, renderSettle));
   $('sh-user-rows').addEventListener('click', e => toggleGroup(e, renderUsers));

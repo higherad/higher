@@ -40,24 +40,15 @@
   #rank-page .spinner { width:16px; height:16px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:rk-spin .6s linear infinite; }
   @keyframes rk-spin { to { transform:rotate(360deg); } }
 
-  /* 팝업 닫기 버튼 */
-  #rank-page .rk-btn { margin-top:12px; padding:10px 24px; background:var(--accent); color:#fff; border:none; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; font-family:inherit; width:100%; box-sizing:border-box; }
   /* 휴대폰: 카드(전날대비·오늘 순위만), 누르면 날짜별 순위 팝업 */
   @media (max-width:768px) {
     #rank-page #rk-tbody td.st { position:static; min-width:0; }
     /* 카드 첫 줄 오른쪽에 전날대비·오늘 순위만, 나머지 날짜는 카드 누르면 팝업에서 */
-    #rk-tbody td.dc:nth-child(n+7) { display:none; }
-    #rank-page #rk-tbody td.dc:is(:nth-child(5), :nth-child(6)) { flex:none; order:3; align-self:center; text-align:center !important; min-width:0; }
-    #rank-page #rk-tbody td.dc:nth-child(6)::before { content:'오늘 순위'; }
+    #rk-tbody td.dc:not(.dc-m) { display:none; }
+    #rank-page #rk-tbody td.dc-m { flex:none; order:3; align-self:center; text-align:center !important; min-width:0; }
+    #rk-tbody td.dc-now::before { content:'오늘 순위'; }
     #rk-tbody tr { cursor:pointer; }
   }
-  #rank-page .rk-pop { position:fixed; inset:0; background:rgba(15,23,42,.45); display:flex; align-items:flex-end; justify-content:center; z-index:300; }
-  #rank-page .rk-pop-box { background:#fff; width:100%; max-height:80vh; overflow:auto; border-radius:16px 16px 0 0; padding:18px 16px; box-sizing:border-box; }
-  #rank-page .rk-pop-title { font-size:16px; font-weight:700; }
-  #rank-page .rk-pop-sub { font-size:12px; color:var(--text2); margin:4px 0 12px; }
-  #rank-page .rk-pop-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
-  #rank-page .rk-pop-row { background:#f8fafc; border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:2px; font-size:13px; }
-  #rank-page .rk-pop-lb { font-size:11px; color:var(--text2); }
 
 </style>
 
@@ -87,17 +78,10 @@
 (function(){
   /* 휴대폰 카드 누르면 날짜별 순위 전부를 아래 팝업으로 */
   document.getElementById('rk-tbody').addEventListener('click', e => {
-    if (!matchMedia('(max-width:768px)').matches) return;
+    if (!isMobile()) return;
     const c = [...(e.target.closest('tr')?.cells || [])]; if (c.length < 5) return;
-    const ov = document.createElement('div');
-    ov.className = 'rk-pop';
-    ov.innerHTML = `<div class="rk-pop-box"><div class="rk-pop-title"></div><div class="rk-pop-sub"></div><div class="rk-pop-list">${
-      c.slice(4).map(td => `<div class="rk-pop-row"><span class="rk-pop-lb"></span>${td.innerHTML}</div>`).join('')}</div><button class="rk-btn">닫기</button></div>`;
-    ov.querySelector('.rk-pop-title').textContent = c[1].textContent;
-    ov.querySelector('.rk-pop-sub').textContent = `${c[0].textContent} · ${c[3].textContent} · MID ${c[2].textContent}`;
-    ov.querySelectorAll('.rk-pop-lb').forEach((el, i) => { el.textContent = (c[i + 4].dataset.l || '').replace(/ [▼▲↕]$/, ''); });
-    ov.onclick = ev => { if (ev.target === ov || ev.target.closest('button')) ov.remove(); };
-    document.getElementById('rank-page').appendChild(ov);
+    openSheet(c[1].textContent, `${c[0].textContent} · ${c[3].textContent} · MID ${c[2].textContent}`,
+      [c.slice(4).map(td => [td.dataset.l || '', td.innerHTML])], document.getElementById('rank-page'));
   });
 
   /* 순위 배지 (전일 대비 추세는 rank-popup.js의 getRankTrend와 동일 기준) */
@@ -259,16 +243,16 @@
             <td class="st st-2" style="font-size:11px;color:var(--muted)">${s.mid}</td>
             <td class="st st-3">${s.rankKeyword}</td>
             ${startView ? `
-              <td class="dc">${base ? rankDiff(latest ?? '-', base.rank) : rankDiff()}</td>
-              <td class="dc">${rb(latest, base?.rank)}</td>
+              <td class="dc dc-m">${base ? rankDiff(latest ?? '-', base.rank) : rankDiff()}</td>
+              <td class="dc dc-m dc-now">${rb(latest, base?.rank)}</td>
               <td class="dc">${rb(base?.rank)}</td>
               <td class="dc">${base ? shortDate(base.date) : '-'}</td>
             ` : `
-              <td class="dc">${rankDiff(rd[dates[0]]?.rank, rd[dates[1]]?.rank)}</td>
+              <td class="dc dc-m">${rankDiff(rd[dates[0]]?.rank, rd[dates[1]]?.rank)}</td>
               ${shown.map((d, di) => {
                 const prevDate = dates[di + 1];
                 const prevRank = prevDate ? rd[prevDate]?.rank : null;
-                return `<td class="dc">${rb(rd[d]?.rank, prevRank)}</td>`;
+                return `<td class="dc${di ? '' : ' dc-m dc-now'}">${rb(rd[d]?.rank, prevRank)}</td>`;
               }).join('')}
             `}
           `;
