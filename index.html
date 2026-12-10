@@ -214,6 +214,10 @@
       .tbl-wrap[data-card] tbody td[data-l=""]::before, .tbl-wrap[data-card] td.card-title::before { display:none; }
       .tbl-wrap[data-card] td.card-title { grid-column:1/-1; order:-1; font-size:15px; font-weight:700; }
       .tbl-wrap[data-card] td[colspan] { grid-column:1/-1; text-align:center !important; }
+      .tbl-wrap[data-card] tbody tr { position:relative; }
+      .tbl-wrap[data-card] td.card-chk { position:absolute; top:14px; left:14px; }
+      .tbl-wrap[data-card] tr:has(td.card-chk) td.card-title { padding-left:26px !important; }
+      .tbl-wrap[data-card] td > div { justify-content:flex-start !important; flex-wrap:wrap; }
     }
   </style>
 </head>
@@ -816,6 +820,7 @@
       const name = ths[i]?.textContent.trim() || '';
       td.dataset.l = td.colSpan > 1 ? '' : name;
       if (name.startsWith(td.closest('.tbl-wrap').dataset.card)) td.classList.add('card-title');
+      else if (!name && td.querySelector('input[type=checkbox]')) td.classList.add('card-chk');   // 체크박스는 제목 왼쪽에
     });
   }).observe(document.body, { childList: true, subtree: true });
 </script>
