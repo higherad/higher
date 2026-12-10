@@ -214,19 +214,21 @@
 
       /* 목록 표 → 카드(.tbl-wrap[data-card]) — 칸 이름은 아래 스크립트가 data-l에 넣음, data-card 열이 카드 제목. 페이지별 #id 규칙을 이겨야 해서 !important */
       .tbl-wrap[data-card] { background:none !important; border:0 !important; overflow:visible !important; }
-      .tbl-wrap[data-card] table, .tbl-wrap[data-card] tbody { display:block; min-width:0 !important; }
+      .tbl-wrap[data-card] table, .tbl-wrap[data-card] tbody { display:block; min-width:0 !important; table-layout:auto !important; }
       .tbl-wrap[data-card] thead { display:none; }
-      .tbl-wrap[data-card] tbody tr { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
-      .tbl-wrap[data-card] tbody td { display:block; flex:0 0 calc((100% - 20px) / 3); min-width:0; order:6; padding:0 !important; border:0 !important; text-align:left !important; white-space:normal !important; max-width:none !important; }
+      .tbl-wrap[data-card] tbody tr { display:flex; flex-wrap:wrap; align-items:flex-start; gap:8px 10px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
+      .tbl-wrap[data-card] tbody td { display:block; flex:0 0 calc((100% - 20px) / 3); min-width:0; order:6; padding:0 !important; border:0 !important; text-align:left !important; white-space:normal !important; max-width:none !important; overflow:visible !important; overflow-wrap:anywhere; }
       .tbl-wrap[data-card] tbody td::before { content:attr(data-l); display:block; font-size:11px; color:var(--text2); font-weight:400; }
       .tbl-wrap[data-card] tbody td[data-l=""]::before, .tbl-wrap[data-card] td.card-top::before, .tbl-wrap[data-card] td.card-title::before { display:none; }
       /* 첫 줄 = 체크박스 · 제목 · 액션/삭제(오른쪽), ::after가 줄을 끊어 나머지 칸은 다음 줄부터 3칸씩 */
+      .tbl-wrap[data-card] :is(td.card-top, td.card-title) { align-self:center; }   /* 첫 줄만 세로 가운데, 나머지 칸은 위쪽 맞춤 */
       .tbl-wrap[data-card] td.card-chk { flex:none; order:1; }
       .tbl-wrap[data-card] td.card-title { flex:1 1 0; order:2; font-size:15px; font-weight:700; }
       .tbl-wrap[data-card] td.card-act { flex:none; order:3; }
       .tbl-wrap[data-card] td.card-del { flex:none; order:4; }
       .tbl-wrap[data-card] tbody tr::after { content:''; flex-basis:100%; order:5; margin-top:-8px; }
       .tbl-wrap[data-card] td[colspan] { flex-basis:100%; text-align:center !important; }
+      .tbl-wrap[data-card] tbody td:empty { display:none; }   /* 빈 칸(묶음 줄의 접수번호 등)은 카드에서 뺌 */
       .tbl-wrap[data-card] td > div { justify-content:flex-start !important; flex-wrap:wrap; }
       .tbl-wrap[data-card] td.card-act > div { justify-content:flex-end !important; }
     }
@@ -824,11 +826,26 @@
   })();
 
   // 모바일 카드 표 — 칸마다 머리글 이름(data-l)을 붙이고 data-card 열을 제목으로. 표는 페이지가 다시 그리므로 변경 감시
+  // 열 이름 = 머리글 여러 줄(rowspan·colspan)을 열마다 위→아래로 이음(예 '리워드 금액')
+  const headNames = thead => {
+    const grid = [];
+    [...thead.rows].forEach((tr, r) => {
+      let c = 0;
+      for (const th of tr.cells) {
+        while (grid[r]?.[c] !== undefined) c++;
+        for (let i = 0; i < th.rowSpan; i++) for (let j = 0; j < th.colSpan; j++) (grid[r + i] ??= [])[c + j] = th.textContent.trim();
+        c += th.colSpan;
+      }
+    });
+    return Array.from({ length: Math.max(0, ...grid.map(g => g.length)) }, (_, c) => [...new Set(grid.map(g => g[c]).filter(Boolean))].join(' '));
+  };
   new MutationObserver(() => {
+    const names = new Map();
     document.querySelectorAll('.tbl-wrap[data-card] tbody td:not([data-l])').forEach(td => {
-      const ths = td.closest('table').tHead?.rows[0]?.cells; if (!ths) return;
+      const thead = td.closest('table').tHead; if (!thead) return;
+      if (!names.has(thead)) names.set(thead, headNames(thead));
       let i = 0, p = td; while ((p = p.previousElementSibling)) i += p.colSpan;
-      const name = ths[i]?.textContent.trim() || '';
+      const name = names.get(thead)[i] || '';
       td.dataset.l = td.colSpan > 1 ? '' : name;
       // 체크박스·제목·액션·삭제는 카드 첫 줄로
       if (name.startsWith(td.closest('.tbl-wrap').dataset.card)) td.classList.add('card-title');

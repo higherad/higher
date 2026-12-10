@@ -64,6 +64,7 @@
   #shop-page table.fx { table-layout:fixed; min-width:1100px; } /* 열 너비 고정 — 긴 글자는 … (마우스 올리면 전체) */
   #shop-page table.slim th, #shop-page table.slim td { padding-left:6px; padding-right:6px; } /* 접수 현황 = 열 많아서 좌우 여백 줄이고 URL 두 칸이 남는 폭을 나눔(가로 스크롤 없게) */
   #shop-page tbody tr:hover { background:#f8fafc; }
+  @media (max-width:768px) { #sh-slot-rows td[data-l="순위 그래프"] { display:none; } #sh-slot-rows tr:has([data-rk]) { cursor:pointer; } }
   #shop-page tr.void td { text-decoration:line-through; color:var(--muted); } #shop-page tr.void td.void-keep { text-decoration:none; }
   #shop-page tr.grp { cursor:pointer; } #shop-page tr.child td { background:#f8fafc; font-size:11.5px; }
   #shop-page .tg { color:var(--muted); font-size:11px; font-weight:600; }
@@ -183,7 +184,7 @@
         <button class="act act-del" style="padding:7px 12px" onclick="shopStop(this)">환불</button>
         <button class="btn-go" style="padding:7px 18px" onclick="shopRun(this)">진행중 전환</button></span>
     </div>
-    <div class="tbl-wrap"><table class="fx slim"><colgroup><col style="width:32px"><col style="width:44px"><col style="width:52px"><col style="width:104px"><col style="width:116px"><col style="width:104px"><col><col><col style="width:44px"><col style="width:52px"><col style="width:52px"><col style="width:58px"><col style="width:68px"><col style="width:68px"><col style="width:68px"><col style="width:84px"><col style="width:64px"></colgroup>
+    <div class="tbl-wrap" data-card="순위 키워드"><table class="fx slim"><colgroup><col style="width:32px"><col style="width:44px"><col style="width:52px"><col style="width:104px"><col style="width:116px"><col style="width:104px"><col><col><col style="width:44px"><col style="width:52px"><col style="width:52px"><col style="width:58px"><col style="width:68px"><col style="width:68px"><col style="width:68px"><col style="width:84px"><col style="width:64px"></colgroup>
       <thead><tr><th><input type="checkbox" id="sh-cb-all"></th><th>번호</th><th>접수일</th><th>광고주<span class="ha-info" tabindex="0" aria-label="광고주 설명" data-tip="· 클릭: 광고주 페이지로 이동"></span></th><th>순위 키워드</th><th>MID</th><th>상품 URL</th><th>원부 URL</th><th>일 수</th><th>시작일</th><th>종료일</th><th>일 목표</th><th>전일 순위</th><th>현재 순위</th><th>순위 변동</th><th>순위 그래프</th><th>상태</th></tr></thead>
       <tbody id="sh-slot-rows"></tbody>
     </table></div>
@@ -198,7 +199,7 @@
       <select id="sh-ft-st"><option value="">정산 전체</option><option value="paid">정산완료</option><option value="unpaid">미정산</option><option value="uncharged">미충전</option></select>
       <span class="lb">접수일</span><input id="sh-ft-from" type="date"> ~ <input id="sh-ft-to" type="date">
     </div>
-    <div class="tbl-wrap"><table class="fx"><colgroup><col style="width:44px"><col style="width:90px"><col style="width:72px"><col style="width:170px"><col style="width:70px"><col style="width:80px"><col style="width:110px"><col style="width:130px"><col style="width:130px"><col style="width:90px"><col style="width:90px"><col style="width:110px"><col style="width:110px"><col style="width:240px"></colgroup>
+    <div class="tbl-wrap" data-card="광고주"><table class="fx"><colgroup><col style="width:44px"><col style="width:90px"><col style="width:72px"><col style="width:170px"><col style="width:70px"><col style="width:80px"><col style="width:110px"><col style="width:130px"><col style="width:130px"><col style="width:90px"><col style="width:90px"><col style="width:110px"><col style="width:110px"><col style="width:240px"></colgroup>
       <thead><tr><th><input type="checkbox" id="sh-sc-all"></th><th>접수일시</th><th>접수번호</th><th>광고주</th><th>단가(원)</th><th>캠페인 수</th><th>전체 목표 합산</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th><th>환불 금액</th><th>정산상태</th><th>충전 담당자</th><th>입금 담당자</th><th>액션</th></tr></thead>
       <tbody id="sh-settle-rows"></tbody>
     </table></div>
@@ -209,7 +210,7 @@
   <section class="pane" id="sh-t-users">
     <div class="filter-bar"><input id="sh-fu-q" style="width:240px" placeholder="광고주, 아이디 검색">
       <button class="btn-go" style="margin-left:auto;padding:7px 16px" onclick="openShopUser()">+ 광고주 추가</button></div>
-    <div class="tbl-wrap"><table class="fx"><colgroup><col style="width:140px"><col style="width:100px"><col style="width:150px"><col style="width:160px"><col style="width:100px"><col style="width:100px"><col style="width:80px"><col><col style="width:70px"><col style="width:80px"></colgroup>
+    <div class="tbl-wrap" data-card="광고주"><table class="fx"><colgroup><col style="width:140px"><col style="width:100px"><col style="width:150px"><col style="width:160px"><col style="width:100px"><col style="width:100px"><col style="width:80px"><col><col style="width:70px"><col style="width:80px"></colgroup>
       <thead><tr><th>가입일</th><th>최종 접수일</th><th>구분</th><th>광고주<span class="ha-info" tabindex="0" aria-label="광고주 설명" data-tip="· 클릭: 광고주 정산 금액 확인"></span></th><th>단가(원)</th><th>아이디</th><th>캠페인 수</th><th>상태</th><th>액션</th></tr></thead>
       <tbody id="sh-user-rows"></tbody>
     </table></div>
@@ -222,7 +223,7 @@
       <span class="lb">광고주</span><select id="sh-fh-user"></select>
       <span class="lb">구분</span><select id="sh-fh-type"><option value="">전체</option><option>접수</option><option>정보 수정</option><option>환불 요청</option><option>환불</option><option>취소</option><option>입금 확인</option></select>
     </div>
-    <div class="tbl-wrap"><table class="fx"><colgroup><col style="width:120px"><col style="width:100px"><col style="width:180px"><col style="width:130px"><col></colgroup>
+    <div class="tbl-wrap" data-card="광고주"><table class="fx"><colgroup><col style="width:120px"><col style="width:100px"><col style="width:180px"><col style="width:130px"><col></colgroup>
       <thead><tr><th>일시</th><th>구분</th><th>광고주</th><th>접수번호</th><th>내용</th></tr></thead>
       <tbody id="sh-hist-rows"></tbody>
     </table></div>
@@ -604,7 +605,9 @@
         .catch(err => { w?.close(); alert(err.message); });
       return;
     }
-    const td = e.target.closest('[data-rk]'); if (!td) return;
+    // 휴대폰 카드는 그래프 칸을 숨기고 카드(링크·버튼·체크 말고) 아무 데나 누르면 순위 추이 팝업
+    const td = e.target.closest('[data-rk]') || (matchMedia('(max-width:768px)').matches && !e.target.closest('a,button,input') && e.target.closest('tr')?.querySelector('[data-rk]'));
+    if (!td) return;
     const x = SLOTS.find(y => slotKey(y) === td.dataset.rk); if (!x) return;
     rankPopup(x.kw, `${userOf(x.userId).company} · MID ${x.mid}`, RANKS[td.dataset.rk]);
   });
