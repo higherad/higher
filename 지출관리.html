@@ -237,13 +237,13 @@
     ov.innerHTML = `<div class="total-popup-box" style="width:min(96vw,900px)">
       <div class="sp-title">접수내역</div>
       <div class="sp-sub">${esc(r.t)} · ${esc(r.agency)} · ${(r.list || []).length}건</div>
-      <table class="sp-tbl">
+      <div class="tbl-wrap" data-card="업체명"><table class="sp-tbl">
         <thead><tr><th>업체명</th><th>MID</th><th>키워드</th><th>기간</th><th>일수</th><th>일 목표</th><th>전체 목표</th></tr></thead>
         <tbody>${(r.list || []).map(s => `<tr><td style="font-weight:600;color:var(--text)">${esc(s.storeName || '-')}</td><td>${esc(s.mid || '-')}</td><td>${esc(s.rankKeyword || '-')}</td>
           <td>${esc(s.startDate || '')} ~ ${esc(s.endDate || '')}</td><td>${s.days || 0}일</td>
           <td><strong>${(s.dailyTarget || 0).toLocaleString()}</strong>${HI.dailySplitHtml(s)}</td><td>${((s.dailyTarget || 0) * (s.days || 0)).toLocaleString()}</td></tr>`).join('')
           || '<tr><td colspan="7" style="color:var(--muted);padding:16px">캠페인 정보 없음</td></tr>'}</tbody>
-      </table>
+      </table></div>
       <div class="sp-footer"><button class="btn-close-sp" onclick="this.closest('.sp-overlay').remove()">닫기</button></div>
     </div>`;
     document.body.appendChild(ov);
@@ -266,10 +266,10 @@
         <div class="sp-card c-green"><div class="sp-card-label">차감(수입)</div><div class="sp-card-value" style="color:#059669">+${won(sum.deduct)}</div></div>
       </div>
       <div class="sp-section">${keyLabel}별 합산</div>
-      <table class="sp-tbl">
+      <div class="tbl-wrap" data-card="${keyLabel}"><table class="sp-tbl">
         <thead><tr><th>${keyLabel}</th><th>캠페인 수</th><th>전체 목표 합산</th><th style="color:#7dd3fc">리워드</th><th style="color:#c4b5fd">유입플</th><th>지출 합계(VAT 별도)</th><th>지출 합계(VAT 포함)</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th><th style="color:#6ee7b7">차감</th></tr></thead>
         <tbody class="pp-body"></tbody>
-      </table>
+      </table></div>
       <div class="cost-pagination pp-pg" style="margin-top:12px;"></div>
       <div class="sp-footer"><button class="btn-close-sp" onclick="this.closest('.sp-overlay').remove()">닫기</button></div>
     </div>`;

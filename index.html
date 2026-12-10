@@ -212,7 +212,7 @@
       .filter-bar:not(#shop-page *) > * { flex:1 1 0; min-width:0; }
       .filter-bar:not(#shop-page *) > :is(svg, i, span) { flex:none; }
       .filter-bar:not(#shop-page *) > select { padding:6px 4px !important; }
-      .filter-bar:not(#shop-page *) input[type=date] { flex:1; min-width:0; width:auto !important; }
+      .filter-bar:not(#shop-page *) input[type=date]:not([style*="opacity:0"]) { flex:1; min-width:0; width:auto !important; }   /* 버튼 뒤 숨긴 날짜칸(접수관리)은 폭 0 그대로 */
       .filter-bar:not(#shop-page *) > div:has(input[type=date] ~ input[type=date]) { flex:2 1 0; }   /* 시작~끝 날짜 묶음은 넓게 */
       .filter-bar:not(#shop-page *) > div[style*="margin-left:auto"] { flex:1 1 100%; margin-left:0 !important; }
       .filter-bar:not(#shop-page *) > div[style*="margin-left:auto"] > input[type=text], .action-bar > input[type=text] { flex:1; min-width:0; width:auto !important; }
@@ -241,6 +241,15 @@
       .tbl-wrap[data-card] tbody td:empty { display:none; }   /* 빈 칸(묶음 줄의 접수번호 등)은 카드에서 뺌 */
       .tbl-wrap[data-card] td > div { justify-content:flex-start !important; flex-wrap:wrap; }
       .tbl-wrap[data-card] td.card-act > div { justify-content:flex-end !important; }
+
+      /* 팝업(.m-pop — 아래 스크립트가 붙임) = 아래에서 올라오는 시트(openSheet와 같은 모양): 폭 전체, 위 모서리만 둥글게, 길면 시트 안에서 스크롤. 페이지별 #id·인라인 크기를 이겨야 해서 !important */
+      .m-pop { padding:0 !important; align-items:flex-end !important; justify-content:center !important; overflow:hidden !important; }
+      .m-pop > * { width:100% !important; max-width:none !important; min-width:0 !important; max-height:92vh !important; margin:0 !important; overflow-y:auto !important; overflow-x:hidden !important; overscroll-behavior:contain; box-sizing:border-box; border-radius:16px 16px 0 0 !important; padding:18px 16px calc(16px + env(safe-area-inset-bottom)) !important; }
+      .m-pop :is(.sp-cards) { grid-template-columns:1fr 1fr !important; }
+      .m-pop .sp-card { padding:12px 8px !important; }
+      .m-pop .sp-card-value { font-size:17px !important; }
+      .m-pop .tbl-wrap[data-card] tbody tr { background:#f8fafc !important; border:0 !important; }
+      .m-pop .tbl-wrap[data-card] { margin:0 !important; }
     }
   </style>
 </head>
@@ -858,13 +867,13 @@
     wrap.querySelectorAll('tbody tr').forEach(tr => {
       if (!tr.cells.length || tr.cells[0].dataset.l !== undefined) return;   // 이미 붙인 줄(줄 내용을 통째로 바꾸면 새 칸이라 다시 붙음)
       names ??= headNames(thead);
-      let i = 0;
+      let i = 0, titled = false;
       for (const td of tr.cells) {
         const name = td.colSpan > 1 ? '' : names[i] || '';
         i += td.colSpan;
         td.dataset.l = name;
         // 체크박스·제목·액션·삭제는 카드 첫 줄로
-        if (name && name.startsWith(wrap.dataset.card)) td.classList.add('card-title');
+        if (!titled && name.startsWith(wrap.dataset.card)) { td.classList.add('card-title'); titled = true; }   // 첫 칸만('월' 제목 뒤 '월별 목표 합산' 제외)
         else if (!name && td.querySelector('input[type=checkbox]')) td.classList.add('card-chk');
         else if (name === '액션' || name === '순위·알림') td.classList.add('card-act');
         else if (name === '삭제') td.classList.add('card-del');
@@ -880,7 +889,21 @@
       else m.addedNodes.forEach(n => n.querySelectorAll?.('.tbl-wrap[data-card]').forEach(x => wraps.add(x)));
     }
     wraps.forEach(labelRows);
+    if (isMobile()) for (const m of ms) m.addedNodes.forEach(markPop);
   }).observe(document.body, { childList: true, subtree: true });
+
+  // 모바일 팝업 — 화면 전체를 덮는 고정 바탕(inset 0)에 m-pop을 붙이면 CSS가 아래에서 올라오는 시트로 바꿈(새 팝업도 자동)
+  // 페이지 HTML에 미리 들어 있는 팝업(display:none)은 페이지가 들어올 때 안쪽 div까지 봄
+  const isPopBg = el => {
+    if (el.id === 'split-schedule-modal' || el.classList.contains('m-sheet')) return false;   // 전체 화면·아래 시트로 따로 만든 것
+    const s = getComputedStyle(el);
+    return s.position === 'fixed' && s.top === '0px' && s.bottom === '0px' && s.left === '0px' && s.right === '0px';
+  };
+  const markPop = n => {
+    if (n.nodeType !== 1) return;
+    const els = n.parentNode?.id === 'content-area' ? [n, ...n.querySelectorAll('div')] : [n];
+    els.forEach(el => { if (el.firstElementChild && isPopBg(el)) el.classList.add('m-pop'); });
+  };
 
   // 모바일 아래에서 올라오는 팝업 — cards = [[[이름, html], …], …](카드마다 이름·값 칸), 바깥·닫기 누르면 닫힘
   // root = 페이지 루트(#xxx-page) — 칸 html이 페이지 스타일(배지 색 등)을 그대로 받고, 페이지 이동하면 같이 사라짐

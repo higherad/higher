@@ -78,6 +78,13 @@
     #shop-page .filter-bar > input:not([type]) { order:1; flex:1 1 100% !important; min-width:0 !important; width:auto !important; }
     #shop-page .filter-bar > input:not([type]):has(+ .btn-go) { order:0; flex:1 1 0 !important; }
     #shop-page .filter-bar > span[style*="margin-left:auto"] { order:2; flex:1 1 100%; justify-content:flex-end; }
+    /* 접수 팝업 표 = 카드: 순위 키워드 … ✕, URL 칸은 폭 전체, 번호 칸 숨김 */
+    #shop-or td[data-l="#"] { display:none !important; }
+    #shop-or td[data-l$="URL"] { flex-basis:100% !important; }
+    #sh-or-rows td:has(.or-del) { flex:none !important; order:3 !important; align-self:center; }
+    #sh-or-rows td:has(.or-del)::before { display:none !important; }
+    #shop-or .tbl-wrap[data-card] { max-height:none !important; }
+    #sh-or-wrap { width:auto; }
   }
   #shop-page tr.void td { text-decoration:line-through; color:var(--muted); } #shop-page tr.void td.void-keep { text-decoration:none; }
   #shop-page tr.grp { cursor:pointer; } #shop-page tr.child td { background:#f8fafc; font-size:11.5px; }
@@ -320,7 +327,7 @@
     <div id="sh-or-wrap"><input id="sh-or-user" placeholder="광고주명 또는 아이디 검색" autocomplete="off"><i data-lucide="chevron-down" id="sh-or-chev"></i></div><div id="sh-or-list"></div>
     <div class="tabs"><button data-t="one">개별 접수</button><button data-t="xlsx" class="on">엑셀 접수</button></div>
     <div id="sh-or-one">
-      <div class="tbl-wrap"><table>
+      <div class="tbl-wrap" data-card="순위 키워드"><table>
         <thead><tr><th style="width:34px">#</th><th style="width:170px">순위 키워드</th><th>상품 URL</th><th>원부 URL</th><th style="width:130px">시작일</th><th style="width:76px">일수</th><th style="width:90px">일 목표</th><th style="width:110px">캠페인 금액</th><th style="width:40px"></th></tr></thead>
         <tbody id="sh-or-rows"></tbody>
       </table></div>
@@ -330,7 +337,7 @@
       <div class="filter-bar" style="justify-content:flex-end"><span class="lb" id="sh-or-xinfo"></span><button class="act act-edit" style="padding:7px 12px" id="sh-or-tmpl">양식 받기</button>
         <input type="file" id="sh-or-file" accept=".xlsx,.xls" style="display:none"></div>
       <div id="sh-or-zone"><i data-lucide="file-spreadsheet"></i>엑셀 파일을 끌어다 놓거나 클릭해서 올리기</div>
-      <div class="tbl-wrap" style="max-height:45vh"><table>
+      <div class="tbl-wrap" data-card="순위 키워드" style="max-height:45vh"><table>
         <thead><tr><th>#</th><th>순위 키워드</th><th>상품 URL</th><th>원부 URL</th><th>시작일</th><th>일수</th><th>일 목표</th><th>캠페인 금액</th><th>상태</th></tr></thead>
         <tbody id="sh-or-xrows"></tbody>
       </table></div>
@@ -903,7 +910,7 @@
       <div class="sp-title">${title}</div><div class="sp-sub">${sub}</div>
       <div class="sp-cards">${cards.map(([c, l, v, col]) => `<div class="sp-card ${c}"><div class="sp-card-label">${l}</div><div class="sp-card-value" style="color:${col}">${won(v)}원</div></div>`).join('')}</div>
       <div class="sp-section">${section}</div>
-      <table class="sp-tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody class="pp-body"></tbody></table>
+      <div class="tbl-wrap" data-card="${head[0]}"><table class="sp-tbl"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody class="pp-body"></tbody></table></div>
       <div class="pagination pp-pg" style="margin-top:12px;"></div>
       <div class="sp-footer"><button class="btn-close-sp">닫기</button></div>
     </div>`;
@@ -1132,10 +1139,10 @@
       m.querySelectorAll('.pr-tab').forEach(t => { const on = t.dataset.t === tab; t.style.cssText = `border:none;background:none;padding:6px 2px;margin-bottom:-1px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;border-bottom:2px solid ${on ? 'var(--danger)' : 'transparent'};color:${on ? 'var(--danger)' : 'var(--text2)'}`; });
       const done = tab === 'done', rows = Object.entries(PENDING).filter(([, p]) => done ? !(p.remaining > 0) : p.remaining > 0).sort((a, b) => b[1].createdAt.localeCompare(a[1].createdAt));
       const head = done ? ['광고주', '등록 금액', '등록일', '완료일'] : ['광고주', '등록 금액', '남은 금액', '등록일', ''];
-      m.querySelector('.pr-list').innerHTML = `<table class="sp-tbl" style="width:100%"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([id, p]) => `<tr><td>${esc(userOf(p.payer).company)}</td><td>${won(p.amount)}원</td>${done
+      m.querySelector('.pr-list').innerHTML = `<div class="tbl-wrap" data-card="${head[0]}"><table class="sp-tbl" style="width:100%"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(([id, p]) => `<tr><td>${esc(userOf(p.payer).company)}</td><td>${won(p.amount)}원</td>${done
         ? `<td style="font-size:11px">${esc(p.createdAt.slice(0, 10))}</td><td style="font-size:11px">${esc((p.completedAt || '').slice(0, 10))}</td>`
         : `<td style="color:var(--danger);font-weight:700">${won(p.remaining)}원</td><td style="font-size:11px">${esc(p.createdAt.slice(0, 10))}</td><td><button class="act act-del" data-del="${esc(id)}">삭제</button></td>`}</tr>`).join('')
-        || `<tr><td colspan="${head.length}" style="text-align:center;color:var(--muted);padding:16px">${done ? '완료된 환불이 없습니다.' : '등록된 환불 예정이 없습니다.'}</td></tr>`}</tbody></table>`;
+        || `<tr><td colspan="${head.length}" style="text-align:center;color:var(--muted);padding:16px">${done ? '완료된 환불이 없습니다.' : '등록된 환불 예정이 없습니다.'}</td></tr>`}</tbody></table></div>`;
     };
     PENDING_DRAW = draw; draw();
     const close = () => { PENDING_DRAW = null; m.remove(); };
@@ -1201,9 +1208,9 @@
         ${card('', '미입금(VAT 별도)', unpaid, '원', unpaid ? 'var(--danger)' : 'var(--text)')}
       </div>
       <div class="sp-section">월별 정산 현황</div>
-      <table class="sp-tbl"><thead><tr><th>월</th><th>캠페인 수</th><th>월별 목표 합산</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th></tr></thead>
+      <div class="tbl-wrap" data-card="월" style="border:0;border-radius:0"><table class="sp-tbl"><thead><tr><th>월</th><th>캠페인 수</th><th>월별 목표 합산</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th></tr></thead>
         <tbody>${Object.keys(byMonth).sort().reverse().map(m => `<tr><td style="font-weight:600">${m}</td><td>${byMonth[m].count}</td><td>${byMonth[m].target.toLocaleString()}</td><td style="font-weight:700;color:var(--accent)">${won(byMonth[m].amt)}원</td><td style="font-weight:700;color:var(--info)">${won(Math.round(byMonth[m].amt * VAT))}원</td></tr>`).join('')
-          || '<tr><td colspan="5" style="color:var(--muted);padding:16px;text-align:center">데이터 없음</td></tr>'}</tbody></table>
+          || '<tr><td colspan="5" style="color:var(--muted);padding:16px;text-align:center">데이터 없음</td></tr>'}</tbody></table></div>
       <div class="sp-footer"><button class="btn-close-sp">닫기</button></div></div>`;
     ov.addEventListener('click', e => { if (e.target === ov || e.target.classList.contains('btn-close-sp')) ov.remove(); });
     $('shop-page').appendChild(ov);
