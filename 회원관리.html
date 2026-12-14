@@ -80,11 +80,11 @@
     <thead>
       <tr>
         <th>가입일</th><th>최종 접수일</th><th>대행사<span class="ha-info" tabindex="0" aria-label="대행사 설명" data-tip="· 클릭: 대행사 정산 금액 확인"></span></th><th>단가(원)</th>
-        <th>아이디</th><th>캠페인 수</th><th>정산 자동 처리<span class="ha-info" tabindex="0" aria-label="정산 자동 처리 설명" data-tip="· 승인하면 충전·입금 완료&#10;· 비즈핏 캐시 차감 없음&#10;· 정산 알림 안 보냄"></span></th><th>메모</th><th>액션</th>
+        <th>아이디</th><th>캠페인 수</th><th>정산 자동 처리<span class="ha-info" tabindex="0" aria-label="정산 자동 처리 설명" data-tip="· 승인하면 충전·입금 완료&#10;· 비즈핏 캐시 차감 없음&#10;· 정산 알림 안 보냄"></span></th><th>애드로그 종료일·타수<span class="ha-info" tabindex="0" aria-label="애드로그 종료일·타수 설명" data-tip="· 켜면 애드로그 메모에 종료일·일 목표 추가&#10;· 예: 1test 12/9 ~ 12/15 일 300&#10;· 끄면 1test 12/9"></span></th><th>메모</th><th>액션</th>
       </tr>
     </thead>
     <tbody id="user-body">
-      <tr><td colspan="8"><div class="loading-wrap"><div class="spinner"></div> 불러오는 중...</div></td></tr>
+      <tr><td colspan="10"><div class="loading-wrap"><div class="spinner"></div> 불러오는 중...</div></td></tr>
     </tbody>
   </table>
 </div>
@@ -127,7 +127,7 @@
   window.renderUsers = async function(resetPage = true, forceReload = false) {
     if (resetPage) page = 1;
     document.getElementById('user-body').innerHTML =
-      '<tr><td colspan="8"><div class="loading-wrap"><div class="spinner"></div> 불러오는 중...</div></td></tr>';
+      '<tr><td colspan="10"><div class="loading-wrap"><div class="spinner"></div> 불러오는 중...</div></td></tr>';
     // 회원 목록은 저장·삭제 직후 정확한 값이 필요해 매번 새로 받음(4.5KB라 저렴) — 슬롯·충전 계정만 캐시
     const usersPromise = HI.getUsers();
     const chargesPromise = _chargesLoaded && !forceReload ? charges
@@ -149,7 +149,7 @@
     const body  = document.getElementById('user-body');
 
     if (!list.length) {
-      body.innerHTML = '<tr class="empty-row"><td colspan="9">데이터가 없습니다.</td></tr>';
+      body.innerHTML = '<tr class="empty-row"><td colspan="10">데이터가 없습니다.</td></tr>';
     } else {
       body.innerHTML = list.map((u, i) => {
         return `<tr>
@@ -160,6 +160,7 @@
           <td style="font-weight:700">${escHtml(chargeIdOf(u)) || '-'}</td>
           <td>${getUserSlotCount(u.username)}</td>
           <td><label class="ha-switch" style="vertical-align:middle"><input type="checkbox" ${u.autoSettle ? 'checked' : ''} aria-label="${escHtml(u.agency||u.agencyId||'')} 정산 자동 처리" onchange="toggleAutoSettle('${u._key}', this)"><span class="ha-switch-track"></span></label></td>
+          <td><label class="ha-switch" style="vertical-align:middle"><input type="checkbox" ${u.adlogDetail ? 'checked' : ''} aria-label="${escHtml(u.agency||u.agencyId||'')} 애드로그 종료일·타수" onchange="toggleAdlogDetail('${u._key}', this)"><span class="ha-switch-track"></span></label></td>
           <td style="color:var(--text2);font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis" title="${HI.esc(u.memo||'')}">${HI.esc(u.memo||'-')}</td>
           <td>
             <div style="display:flex;gap:5px;justify-content:center;">
@@ -280,6 +281,17 @@
     if (!confirm(`${name} 정산 자동 처리를 ${on ? '켤' : '끌'}까요?`)) { cb.checked = !on; return; }
     cb.disabled = true;
     try { await HI.updateUser(u.username, { autoSettle: on }); u.autoSettle = on; }
+    catch (e) { cb.checked = !on; alert('저장하지 못했습니다. 다시 시도해 주세요.'); console.error(e); }
+    finally { cb.disabled = false; }
+  };
+
+  // 애드로그 종료일·타수(hi/users adlogDetail) — 접수관리 애드로그 메모 기본값에 종료일·일 목표 추가
+  window.toggleAdlogDetail = async function(key, cb) {
+    const u = userByKey(key);
+    if (!u) return;
+    const on = cb.checked;
+    cb.disabled = true;
+    try { await HI.updateUser(u.username, { adlogDetail: on }); u.adlogDetail = on; }
     catch (e) { cb.checked = !on; alert('저장하지 못했습니다. 다시 시도해 주세요.'); console.error(e); }
     finally { cb.disabled = false; }
   };
