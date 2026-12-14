@@ -105,7 +105,7 @@
     #split-schedule-modal .ss-cancel { order:4; }
     #split-schedule-modal .ss-agency { order:6; } #split-schedule-modal .ss-pid { order:7; }
     #split-schedule-modal .ss-counts { order:8; flex:1 1 auto; }
-    #split-schedule-modal .ss-resplit { order:9; }
+    #split-schedule-modal .ss-retry, #split-schedule-modal .ss-resplit { order:9; }
     #split-schedule-modal .ss-sep, #split-schedule-modal .ss-resplit-ph { display:none; }
     /* 예약 건 카드: ☐ 전송예정 … 상태 / 등급·일 목표·일 수·예약일 / 검색키워드(폭 전체)+키워드 수, PID·대행사는 머리줄과 같아 숨김 */
     #split-schedule-modal .ss-items { padding:8px 8px 0; }
@@ -6282,7 +6282,7 @@ window.toggleProdPanel = function(e) {
                 : ''}
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-              ${failCount ? `<button onclick="event.stopPropagation();openScheduleRetry('${g.gid}')" style="padding:3px 9px;border:1px solid #fcd34d;border-radius:100px;background:#fffbeb;color:#b45309;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">↻ 재접수</button>` : ''}
+              ${failCount ? `<button class="ss-retry" onclick="event.stopPropagation();openScheduleRetry('${g.gid}')" style="padding:3px 9px;border:1px solid #fcd34d;border-radius:100px;background:#fffbeb;color:#b45309;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">↻ 재접수</button>` : ''}
               ${editablePendCount
                 ? `<button class="ss-resplit" onclick="event.stopPropagation();toggleScheduleResplit('${g.gid}')" style="padding:3px 9px;border:1px solid #c7d2fe;border-radius:100px;background:#eef2ff;color:#4338ca;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">🔀 ${selCount ? `선택 ${selCount}건 재분류` : '재분류'}</button>`
                 : `<button class="ss-resplit-ph" style="padding:3px 9px;border:1px solid transparent;border-radius:100px;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;visibility:hidden;">🔀 재분류</button>`}
@@ -6335,7 +6335,7 @@ window.toggleProdPanel = function(e) {
                   <td class="ss-q" style="text-align:center">${escProd(row.예약일||'-')}</td>
                   <td class="ss-st" style="text-align:center">
                     ${e.status === 'failed'
-                      ? `<span title="${escProd(e.resultMessage||'')}">${scheduleStatusLabel(e.status)}</span> <button onclick="openScheduleRetry('${g.gid}','${e._key}')" title="날짜·시각 정해 다시 대기중으로" style="border:none;background:none;cursor:pointer;font-size:12px;padding:0;">↻</button>`
+                      ? `<span title="${escProd(e.resultMessage||'')}">${scheduleStatusLabel(e.status)}</span> <button onclick="openScheduleRetry('${g.gid}','${e._key}')" title="재접수" aria-label="재접수" style="border:none;background:none;cursor:pointer;font-size:12px;padding:0;">↻</button>`
                       : scheduleStatusLabel(e.status)}
                   </td>
                 </tr>`;
@@ -6600,13 +6600,13 @@ window.toggleProdPanel = function(e) {
           style="padding:6px 14px;border:none;border-radius:7px;background:${selCount?'var(--danger)':'var(--muted)'};color:#fff;cursor:${selCount?'pointer':'not-allowed'};font-size:12px;font-weight:700;font-family:inherit;">✕ 일괄 삭제</button>
       </div>
       ${_ssBulk.open ? `
-      <div class="modal-overlay" style="z-index:9500;" onclick="if(event.target===this)toggleBulkResplitPanel()">
+      <div class="modal-overlay m-pop" style="z-index:9500;" onclick="if(event.target===this)toggleBulkResplitPanel()">
         <div class="modal-box" style="width:min(96vw,560px);max-height:88vh;padding:20px 22px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
             <div style="font-size:15px;font-weight:700;">🔀 일괄 재분류 — ${selCount}개 그룹</div>
             <button onclick="toggleBulkResplitPanel()" aria-label="닫기" style="border:none;background:#f1f5f9;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
           </div>
-          <div style="font-size:11px;color:var(--text2);">· 각 그룹의 대기 조각 전부가 대상</div>
+          <div style="font-size:11px;color:var(--text2);">· 대상: 선택 그룹의 대기 전부</div>
           ${panel}
         </div>
       </div>` : ''}
@@ -6970,13 +6970,14 @@ window.toggleProdPanel = function(e) {
         <div id="ss-resplit-warn-${slotKey}" style="margin-top:6px;font-size:11px;color:var(--danger);font-weight:600;${v.messages.length?'':'display:none;'}">${v.messages.length?'⚠ '+escProd(v.messages.join(' · ')):''}</div>`;
     }
     const selN = st.selectedKeys?.size || 0;
-    return `<div class="modal-overlay" style="z-index:9500;" onclick="if(event.target===this)toggleScheduleResplit('${slotKey}')">
+    // 목록 안에 그려져 index.html 자동 m-pop(바로 붙은 노드만 봄)이 안 걸림 — 클래스 직접(모바일 CSS에서만 시트)
+    return `<div class="modal-overlay m-pop" style="z-index:9500;" onclick="if(event.target===this)toggleScheduleResplit('${slotKey}')">
       <div class="modal-box" style="width:min(96vw,560px);max-height:88vh;padding:20px 22px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;">
           <div style="font-size:15px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔀 재분류 — ${escProd(g.store||'-')}</div>
           <button onclick="toggleScheduleResplit('${slotKey}')" aria-label="닫기" style="flex-shrink:0;border:none;background:#f1f5f9;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
         </div>
-        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">· ${selN ? `체크한 ${selN}건이 대상` : '체크한 항목이 없어 대기 조각 전부가 대상'}</div>
+        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">· 대상: ${selN ? `체크한 ${selN}건` : '대기 전부'}</div>
         ${body}
       </div>
     </div>`;
@@ -7118,7 +7119,7 @@ window.toggleProdPanel = function(e) {
     ov.innerHTML = `
       <div class="modal-box" style="width:min(92vw,400px);">
         <div style="font-weight:700;font-size:15px;margin-bottom:10px;">↻ 실패 ${items.length}건 재접수</div>
-        <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">${reasons.map(r => `· ${escProd(r)}`).join('<br>')}</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">${reasons.map(r => `· 실패 사유: ${escProd(r)}`).join('<br>')}<br>· 보낼 날짜·시각</div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
           <input type="date" id="ssr-date" value="${scheduleLocalDate()}" style="${sel}">
           <select id="ssr-hh" style="${sel}">${scheduleTimeSelectOptions(24, hh)}</select> :
@@ -7126,7 +7127,7 @@ window.toggleProdPanel = function(e) {
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button id="ssr-cancel" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-family:inherit;">닫기</button>
-          <button id="ssr-ok" style="padding:7px 14px;border:none;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">대기중으로 걸기</button>
+          <button id="ssr-ok" style="padding:7px 14px;border:none;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">재접수</button>
         </div>
       </div>`;
     document.body.appendChild(ov);
@@ -7134,12 +7135,12 @@ window.toggleProdPanel = function(e) {
     ov.querySelector('#ssr-ok').onclick = async (ev) => {
       const date = ov.querySelector('#ssr-date').value;
       const sendAt = scheduleTimeToIso(`${ov.querySelector('#ssr-hh').value}:${ov.querySelector('#ssr-mm').value}`, date);
-      if (!date || new Date(sendAt) < new Date()) { alert('이미 지난 시각입니다. 다시 골라주세요.'); return; }
+      if (!date || new Date(sendAt) < new Date()) { alert('지난 시각입니다.'); return; }
       if (items.some(e => !SCHEDULE_RETRY_SAFE.test(e.resultMessage || ''))
-          && !confirm('결제 요청 뒤 실패가 섞여 있어 비즈핏에 실제로 등록됐을 수 있습니다.\n비즈핏에서 미등록을 확인했나요?')) return;
+          && !await ssConfirm('비즈핏 등록 여부를 확인했나요?', '· 이미 등록됐을 수 있는 실패 포함\n· 등록됐다면 중복 접수', '재접수')) return;
       ev.target.disabled = true;
       try {
-        await retryScheduleFailed(slotKey, items.map(e => e._key), sendAt, date);
+        if (!await retryScheduleFailed(slotKey, items.map(e => e._key), sendAt, date)) { ev.target.disabled = false; return; }
         ov.remove();
         renderSplitScheduleList();
         renderReceipts(false);
@@ -7155,12 +7156,12 @@ window.toggleProdPanel = function(e) {
     _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce());
     if (keys.some(k => _ssEntries[k]?.status !== 'failed')) {
       renderSplitScheduleList();
-      throw new Error('그사이 바뀐 항목이 있어 중단했습니다. 목록을 새로 불러왔으니 다시 확인해주세요.');
+      throw new Error('그사이 바뀐 항목이 있습니다. 목록을 다시 확인하세요.');
     }
     const camp = await HI.getCampaign(slotKey);
-    if (!camp || ['expired', 'force_stopped', 'deleted'].includes(camp.status)) throw new Error('종료·삭제된 캠페인이라 재접수할 수 없습니다.');
+    if (!camp || ['expired', 'force_stopped', 'deleted'].includes(camp.status)) throw new Error('종료된 캠페인입니다.');
     if (camp.endDate && date > camp.endDate
-        && !confirm(`고른 날짜(${date})가 캠페인 종료일(${camp.endDate}) 이후입니다. 그대로 걸까요?`)) throw new Error('취소했습니다.');
+        && !await ssConfirm('종료일 이후 날짜입니다. 재접수할까요?', `· 종료일: ${camp.endDate}\n· 고른 날짜: ${date}`, '재접수')) return false;
     const batch = (await HI.getScheduleBatch(slotKey)) || {};
     const fk = { ...(batch.failedKeys || {}) };
     let legacyFailed = Number(batch.failed || 0);
@@ -7183,6 +7184,7 @@ window.toggleProdPanel = function(e) {
     const s = allSlots.find(x => x._key === slotKey);
     if (s) Object.assign(s, campPatch);
     keys.forEach(k => Object.assign(_ssEntries[k], { status: 'pending', sendAt, executedAt: null, resultMessage: null }));
+    return true;
   }
 
   // 예약 분할 현황 위에 뜨는 확인 팝업(브라우저 confirm 대신) — 확인이면 true
@@ -7208,7 +7210,7 @@ window.toggleProdPanel = function(e) {
     const gids = [..._ssBulkSelected].filter(gid => _ssLastGroups.some(g => g.gid === gid));
     const n = gids.reduce((a, gid) => a + Object.values(_ssEntries).filter(e => e.slotKey === gid && !isScheduleDone(e.status)).length, 0);
     if (!n) return;
-    if (!await ssConfirm(`✕ 일괄 삭제 — ${gids.length}개 캠페인`, `· 대기중 ${n}건 취소\n· 캠페인 종료(종료일 = 실제로 나간 마지막 날)\n· 일수·정산 금액은 그대로`, '삭제')) return;
+    if (!await ssConfirm(`${gids.length}개 캠페인을 삭제할까요?`, `· 대기중 ${n}건 취소\n· 캠페인 종료`, '삭제')) return;
     _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce()); // 그사이 전송된 조각은 취소 대상에서 빠지게 최신으로
     const fails = [];
     for (const gid of gids) {
