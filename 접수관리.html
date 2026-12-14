@@ -6080,7 +6080,7 @@ window.toggleProdPanel = function(e) {
   let _ssEntries = {};   // key -> entry, 등급 변경 시 저장된 계정정보(loginId/pwd) 조회용
   let _ssCollapsed = new Set(); // 접힌 그룹의 gid(slotKey 기준) 집합
   let _ssLastGroups = []; // 직전 렌더에 실제로 표시된 그룹 배열(카드 클릭이 index로 이 배열을 참조) — 대기/완료 뷰 중 현재 보이는 쪽만 담김
-  let _ssShowDone = false; // false=대기 항목 있는 캠페인만, true=전부 완료된 캠페인만(완료 목록)
+  let _ssView = 'active'; // active=대기 항목 있는 캠페인, done=전부 완료된 캠페인(완료 목록), failed=실패 조각만(실패 목록)
   let _ssResplit = {}; // slotKey -> { open, loading, gradeGroups, sel:{gradeName:pct} } — 잔여 재분류 패널 상태
   // 일괄 잔여 재분류 — 여러 그룹에 같은 등급/비율 설정 하나를 한 번에 적용. 키워드는
   // 항상 각 그룹 자신의 상세 키워드를 이 등급 비율 그대로 재분할(그룹별 개별 % 없음, 사용자 확정).
@@ -6133,7 +6133,7 @@ window.toggleProdPanel = function(e) {
     document.getElementById('ss-count').textContent = '';
     _ssCollapsed = new Set();
     _ssResplit = {};
-    _ssShowDone = false;
+    _ssView = 'active';
 
     await reloadScheduleEntries(); // _ssLastGroups 채우기
     _ssCollapsed = new Set(_ssLastGroups.map(g => g.gid)); // 처음엔 전체 접힌 상태로
@@ -6165,7 +6165,6 @@ window.toggleProdPanel = function(e) {
       const done = isScheduleDone(e.status);
       if (statusFilter === 'pending' && done) return false;
       if (statusFilter === 'done' && (!done || e.status === 'failed')) return false;
-      if (statusFilter === 'failed' && e.status !== 'failed') return false;
       if (!qTerms.length) return true;
       const row = (e.payload?.rowData || [])[0] || {};
       const fields = [row.업체명, row.PID번호, row.검색키워드, row.순위키워드].map(v => String(v||'').toLowerCase());
@@ -6206,10 +6205,10 @@ window.toggleProdPanel = function(e) {
     renderSplitScheduleList();
   };
 
-  window.toggleScheduleDoneView = function() {
-    _ssShowDone = !_ssShowDone;
+  window.toggleScheduleView = function(view) {
+    _ssView = _ssView === view ? 'active' : view;
     renderSplitScheduleList(); // _ssLastGroups를 전환된 뷰 기준으로 채움
-    _ssCollapsed = new Set(_ssLastGroups.map(g => g.gid)); // 뷰 전환 시 항상 접힌 상태로 시작
+    _ssCollapsed = new Set(_ssView === 'failed' ? [] : _ssLastGroups.map(g => g.gid)); // 실패 목록은 펼쳐서, 나머지는 접힌 상태로 시작
     renderSplitScheduleList();
   };
 
@@ -6244,17 +6243,21 @@ window.toggleProdPanel = function(e) {
     // 전부 완료면 완료 목록으로 분리해 기본 화면에서 안 보이게 함
     const doneGroups   = allGroups.filter(g => g.items.every(e => isScheduleDone(e.status)));
     const activeGroups = allGroups.filter(g => !g.items.every(e => isScheduleDone(e.status)));
-    const groups = _ssShowDone ? doneGroups : activeGroups;
+    // 실패 목록 = 실패 조각만 캠페인별로(완료·대기 섞인 캠페인도 실패분만)
+    const failGroups = groupScheduleEntries(filtered.filter(e => e.status === 'failed'));
+    const groups = _ssView === 'done' ? doneGroups : _ssView === 'failed' ? failGroups : activeGroups;
     _ssLastGroups = groups;
 
     const doneBtn = document.getElementById('ss-done-toggle-btn');
-    if (doneBtn) doneBtn.textContent = _ssShowDone ? `◀ 대기 목록으로` : `완료 목록 (${doneGroups.length})`;
+    if (doneBtn) doneBtn.textContent = _ssView === 'done' ? `◀ 대기 목록으로` : `완료 목록 (${doneGroups.length})`;
+    const failBtn = document.getElementById('ss-fail-toggle-btn');
+    if (failBtn) failBtn.textContent = _ssView === 'failed' ? `◀ 대기 목록으로` : `실패 목록 (${failGroups.reduce((n, g) => n + g.items.length, 0)})`;
 
     const bulkBarEl = document.getElementById('ss-bulk-bar');
     if (bulkBarEl) bulkBarEl.innerHTML = renderScheduleBulkBar(groups);
 
     if (!groups.length) {
-      listEl.innerHTML = `<div style="text-align:center;padding:30px;color:var(--muted);font-size:13px;">${_ssShowDone ? '완료된 캠페인이 없습니다.' : '조건에 맞는 항목이 없습니다.'}</div>`;
+      listEl.innerHTML = `<div style="text-align:center;padding:30px;color:var(--muted);font-size:13px;">${_ssView === 'done' ? '완료된 캠페인이 없습니다.' : _ssView === 'failed' ? '실패한 항목이 없습니다.' : '조건에 맞는 항목이 없습니다.'}</div>`;
     } else {
       listEl.innerHTML = groups.map((g, i) => {
         const collapsed = _ssCollapsed.has(g.gid);
@@ -6279,6 +6282,7 @@ window.toggleProdPanel = function(e) {
                 : ''}
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+              ${failCount ? `<button onclick="event.stopPropagation();openScheduleRetry('${g.gid}')" style="padding:3px 9px;border:1px solid #fcd34d;border-radius:100px;background:#fffbeb;color:#b45309;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">↻ 재접수</button>` : ''}
               ${editablePendCount
                 ? `<button class="ss-resplit" onclick="event.stopPropagation();toggleScheduleResplit('${g.gid}')" style="padding:3px 9px;border:1px solid #c7d2fe;border-radius:100px;background:#eef2ff;color:#4338ca;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">🔀 ${selCount ? `선택 ${selCount}건 재분류` : '재분류'}</button>`
                 : `<button class="ss-resplit-ph" style="padding:3px 9px;border:1px solid transparent;border-radius:100px;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;visibility:hidden;">🔀 재분류</button>`}
@@ -6330,7 +6334,9 @@ window.toggleProdPanel = function(e) {
                   <td id="ss-days-${e._key}" class="ss-q" style="text-align:center">${row.일수||0}</td>
                   <td class="ss-q" style="text-align:center">${escProd(row.예약일||'-')}</td>
                   <td class="ss-st" style="text-align:center">
-                    ${scheduleStatusLabel(e.status)}
+                    ${e.status === 'failed'
+                      ? `<span title="${escProd(e.resultMessage||'')}">${scheduleStatusLabel(e.status)}</span> <button onclick="openScheduleRetry('${g.gid}','${e._key}')" title="날짜·시각 정해 다시 대기중으로" style="border:none;background:none;cursor:pointer;font-size:12px;padding:0;">↻</button>`
+                      : scheduleStatusLabel(e.status)}
                   </td>
                 </tr>`;
               }).join('')}
@@ -6590,6 +6596,8 @@ window.toggleProdPanel = function(e) {
         <span style="font-size:12px;color:var(--text2);">${selCount}개 그룹 선택됨</span>
         <button onclick="toggleBulkResplitPanel()" ${selCount?'':'disabled'}
           style="margin-left:auto;padding:6px 14px;border:none;border-radius:7px;background:${selCount?'#4338ca':'var(--muted)'};color:#fff;cursor:${selCount?'pointer':'not-allowed'};font-size:12px;font-weight:700;font-family:inherit;">🔀 일괄 재분류</button>
+        <button onclick="bulkCancelSchedulePending()" ${selCount?'':'disabled'}
+          style="padding:6px 14px;border:none;border-radius:7px;background:${selCount?'var(--danger)':'var(--muted)'};color:#fff;cursor:${selCount?'pointer':'not-allowed'};font-size:12px;font-weight:700;font-family:inherit;">✕ 일괄 삭제</button>
       </div>
       ${panel}
     </div>`;
@@ -7073,6 +7081,106 @@ window.toggleProdPanel = function(e) {
     if (s && fields) Object.assign(s, fields, { status: 'expired' });
     return { count: targets.length, ...fields };
   }
+
+  // 실패 조각 재접수 — 고른 날짜·시각으로 sendAt·예약일을 바꿔 다시 대기중으로. 캐시는 예약 때 이미 차감돼 다시 차감 안 함.
+  // 결제 요청 전 실패(캐시 부족·로그인·업로드 등)는 미등록이 확실 — 그 밖은 비즈핏에 실제 등록됐을 수 있어 확인 후에만
+  const SCHEDULE_RETRY_SAFE = /캐시 부족|로그인|업로드 실패|엑셀 생성|계정 잠금|pay_data_price_not_found|form1_not_found/;
+  window.openScheduleRetry = function(slotKey, entryKey) {
+    const items = Object.values(_ssEntries).filter(e => e.slotKey === slotKey && e.status === 'failed' && (!entryKey || e._key === entryKey));
+    if (!items.length) return;
+    const now = new Date(Date.now() + 5 * 60000);
+    const hh = String(now.getHours()).padStart(2, '0'), mm = String(now.getMinutes()).padStart(2, '0');
+    const reasons = [...new Set(items.map(e => e.resultMessage || '(사유 없음)'))];
+    const sel = 'padding:5px 6px;border:1px solid var(--border);border-radius:6px;font-size:16px;font-family:inherit;';
+    const ov = document.createElement('div');
+    ov.className = 'modal-overlay';
+    ov.style.zIndex = 10000;
+    ov.innerHTML = `
+      <div class="modal-box" style="width:min(92vw,400px);">
+        <div style="font-weight:700;font-size:15px;margin-bottom:10px;">↻ 실패 ${items.length}건 재접수</div>
+        <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">${reasons.map(r => `· ${escProd(r)}`).join('<br>')}</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+          <input type="date" id="ssr-date" value="${scheduleLocalDate()}" style="${sel}">
+          <select id="ssr-hh" style="${sel}">${scheduleTimeSelectOptions(24, hh)}</select> :
+          <select id="ssr-mm" style="${sel}">${scheduleTimeSelectOptions(60, mm)}</select>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button id="ssr-cancel" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-family:inherit;">닫기</button>
+          <button id="ssr-ok" style="padding:7px 14px;border:none;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">대기중으로 걸기</button>
+        </div>
+      </div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#ssr-cancel').onclick = () => ov.remove();
+    ov.querySelector('#ssr-ok').onclick = async (ev) => {
+      const date = ov.querySelector('#ssr-date').value;
+      const sendAt = scheduleTimeToIso(`${ov.querySelector('#ssr-hh').value}:${ov.querySelector('#ssr-mm').value}`, date);
+      if (!date || new Date(sendAt) < new Date()) { alert('이미 지난 시각입니다. 다시 골라주세요.'); return; }
+      if (items.some(e => !SCHEDULE_RETRY_SAFE.test(e.resultMessage || ''))
+          && !confirm('결제 요청 뒤 실패가 섞여 있어 비즈핏에 실제로 등록됐을 수 있습니다.\n비즈핏에서 미등록을 확인했나요?')) return;
+      ev.target.disabled = true;
+      try {
+        await retryScheduleFailed(slotKey, items.map(e => e._key), sendAt, date);
+        ov.remove();
+        renderSplitScheduleList();
+        renderReceipts(false);
+      } catch (err) {
+        ev.target.disabled = false;
+        alert('재접수 실패: ' + (err.message || err));
+      }
+    };
+  };
+
+  async function retryScheduleFailed(slotKey, keys, sendAt, date) {
+    // 팝업을 연 사이 상태가 바뀐 조각이 있으면 중단
+    _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce());
+    if (keys.some(k => _ssEntries[k]?.status !== 'failed')) {
+      renderSplitScheduleList();
+      throw new Error('그사이 바뀐 항목이 있어 중단했습니다. 목록을 새로 불러왔으니 다시 확인해주세요.');
+    }
+    const camp = await HI.getCampaign(slotKey);
+    if (!camp || ['expired', 'force_stopped', 'deleted'].includes(camp.status)) throw new Error('종료·삭제된 캠페인이라 재접수할 수 없습니다.');
+    if (camp.endDate && date > camp.endDate
+        && !confirm(`고른 날짜(${date})가 캠페인 종료일(${camp.endDate}) 이후입니다. 그대로 걸까요?`)) throw new Error('취소했습니다.');
+    const batch = (await HI.getScheduleBatch(slotKey)) || {};
+    const fk = { ...(batch.failedKeys || {}) };
+    let legacyFailed = Number(batch.failed || 0);
+    const patch = {};
+    keys.forEach(k => {
+      const rows = _ssEntries[k].payload?.rowData || [];
+      Object.assign(patch, { [`dispatch/${k}/status`]: 'pending', [`dispatch/${k}/sendAt`]: sendAt,
+        [`dispatch/${k}/executedAt`]: null, [`dispatch/${k}/resultMessage`]: null });
+      rows.forEach((_, i) => { patch[`dispatch/${k}/payload/rowData/${i}/예약일`] = date; });
+      if (fk[k]) { patch[`batches/${slotKey}/failedKeys/${k}`] = null; delete fk[k]; }
+      else if (legacyFailed > 0) legacyFailed--; // 옛 예약분은 숫자 집계
+    });
+    if (Number(batch.failed || 0) !== legacyFailed) patch[`batches/${slotKey}/failed`] = legacyFailed;
+    await HI.updateSchedule(patch);
+    // 이미 판정이 끝나 split을 벗어났으면 다시 split로 — 서버가 남은 조각 끝날 때 다시 판정
+    const remainFailed = Object.keys(fk).length + legacyFailed;
+    const campPatch = { scheduleFailed: remainFailed || null, scheduleResult: null };
+    if (camp.status !== 'split' && !camp.scheduleHold) Object.assign(campPatch, { status: 'split', preScheduleStatus: camp.status });
+    await HI.updateCampaign(slotKey, campPatch);
+    const s = allSlots.find(x => x._key === slotKey);
+    if (s) Object.assign(s, campPatch);
+    keys.forEach(k => Object.assign(_ssEntries[k], { status: 'pending', sendAt, executedAt: null, resultMessage: null }));
+  }
+
+  // 일괄 삭제 — 체크한 캠페인마다 ✕(대기중 전체 취소 + 캠페인 종료)와 같은 처리, 캠페인별 오류는 따로 모아 보여줌
+  window.bulkCancelSchedulePending = async function() {
+    const gids = [..._ssBulkSelected].filter(gid => _ssLastGroups.some(g => g.gid === gid));
+    const n = gids.reduce((a, gid) => a + Object.values(_ssEntries).filter(e => e.slotKey === gid && !isScheduleDone(e.status)).length, 0);
+    if (!n) return;
+    if (!confirm(`${gids.length}개 캠페인의 대기중 ${n}건을 취소하고 캠페인을 종료합니다. 계속할까요?`)) return;
+    _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce()); // 그사이 전송된 조각은 취소 대상에서 빠지게 최신으로
+    const fails = [];
+    for (const gid of gids) {
+      try { await endSplitPending(gid); _ssBulkSelected.delete(gid); }
+      catch (err) { fails.push(`${allSlots.find(x => x._key === gid)?.storeName || gid}: ${err.message || err}`); }
+    }
+    renderSplitScheduleList();
+    renderReceipts(false);
+    if (fails.length) alert(`일부 실패 — ${fails.length}개\n${fails.join('\n')}`);
+  };
 
   window.cancelAllSchedulePending = async function(slotKey) {
     const targets = Object.values(_ssEntries).filter(e => e.slotKey === slotKey && !isScheduleDone(e.status));
@@ -7805,7 +7913,6 @@ window.toggleProdPanel = function(e) {
         <option value="all" selected>전체</option>
         <option value="done">완료</option>
         <option value="pending">대기중</option>
-        <option value="failed">실패</option>
       </select>
       <div style="position:relative;flex:1;min-width:200px;">
         <input type="text" id="ss-search" placeholder="🔍 업체명 / PID / 키워드 검색 (콤마로 여러 개 검색 가능)" onkeydown="if(event.key==='Enter')runScheduleSearch()"
@@ -7813,7 +7920,8 @@ window.toggleProdPanel = function(e) {
         <button onclick="clearScheduleSearch()" title="검색어 지우기" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:13px;color:var(--muted);padding:2px 4px;line-height:1;">✕</button>
       </div>
       <button onclick="runScheduleSearch()" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">검색</button>
-      <button id="ss-done-toggle-btn" onclick="toggleScheduleDoneView()" style="padding:7px 12px;border:1px solid #c7d2fe;border-radius:8px;background:#fff;color:#4338ca;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">완료 목록</button>
+      <button id="ss-done-toggle-btn" onclick="toggleScheduleView('done')" style="padding:7px 12px;border:1px solid #c7d2fe;border-radius:8px;background:#fff;color:#4338ca;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">완료 목록</button>
+      <button id="ss-fail-toggle-btn" onclick="toggleScheduleView('failed')" style="padding:7px 12px;border:1px solid #fcd34d;border-radius:8px;background:#fffbeb;color:#b45309;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">실패 목록</button>
     </div>
     <div id="ss-bulk-bar" style="margin-bottom:10px;"></div>
     <div id="ss-list"></div>
