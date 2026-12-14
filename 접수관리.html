@@ -6151,6 +6151,7 @@ window.toggleProdPanel = function(e) {
   }
   function scheduleStatusLabel(status) {
     if (status === 'cancelled') return `<span style="color:var(--muted);font-weight:600;">취소됨</span>`;
+    if (status === 'failed') return `<span style="color:#f59e0b;font-weight:700;">⚠️ 실패</span>`;
     const done = isScheduleDone(status);
     return `<span style="color:${done?'#ef4444':'#3b82f6'};font-weight:600;">${done?'완료':'대기중'}</span>`;
   }
@@ -6163,7 +6164,8 @@ window.toggleProdPanel = function(e) {
     return entries.filter(e => {
       const done = isScheduleDone(e.status);
       if (statusFilter === 'pending' && done) return false;
-      if (statusFilter === 'done' && !done) return false;
+      if (statusFilter === 'done' && (!done || e.status === 'failed')) return false;
+      if (statusFilter === 'failed' && e.status !== 'failed') return false;
       if (!qTerms.length) return true;
       const row = (e.payload?.rowData || [])[0] || {};
       const fields = [row.업체명, row.PID번호, row.검색키워드, row.순위키워드].map(v => String(v||'').toLowerCase());
@@ -6256,8 +6258,9 @@ window.toggleProdPanel = function(e) {
     } else {
       listEl.innerHTML = groups.map((g, i) => {
         const collapsed = _ssCollapsed.has(g.gid);
-        const doneCount = g.items.filter(e => isScheduleDone(e.status)).length;
-        const pendCount = g.items.length - doneCount;
+        const failCount = g.items.filter(e => e.status === 'failed').length;
+        const doneCount = g.items.filter(e => isScheduleDone(e.status)).length - failCount;
+        const pendCount = g.items.length - doneCount - failCount;
         const editablePendCount = g.items.filter(e => !isScheduleDone(e.status)).length;
         const selCount = (_ssResplit[g.gid]?.selectedKeys || new Set()).size;
         return `
@@ -6280,7 +6283,7 @@ window.toggleProdPanel = function(e) {
                 ? `<button class="ss-resplit" onclick="event.stopPropagation();toggleScheduleResplit('${g.gid}')" style="padding:3px 9px;border:1px solid #c7d2fe;border-radius:100px;background:#eef2ff;color:#4338ca;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">🔀 ${selCount ? `선택 ${selCount}건 재분류` : '재분류'}</button>`
                 : `<button class="ss-resplit-ph" style="padding:3px 9px;border:1px solid transparent;border-radius:100px;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;visibility:hidden;">🔀 재분류</button>`}
               <div class="ss-counts" onclick="toggleScheduleGroupAt(${i})" style="font-size:11px;color:var(--text2);white-space:nowrap;cursor:pointer;">
-                전체 ${g.items.length}건 · <span style="color:#3b82f6;">대기중 ${pendCount}</span> · <span style="color:#ef4444;">완료 ${doneCount}</span>
+                전체 ${g.items.length}건 · <span style="color:#3b82f6;">대기중 ${pendCount}</span> · <span style="color:#ef4444;">완료 ${doneCount}</span>${failCount ? ` · <span style="color:#f59e0b;font-weight:700;">⚠️ 실패 ${failCount}</span>` : ''}
               </div>
             </div>
           </div>
@@ -7802,6 +7805,7 @@ window.toggleProdPanel = function(e) {
         <option value="all" selected>전체</option>
         <option value="done">완료</option>
         <option value="pending">대기중</option>
+        <option value="failed">실패</option>
       </select>
       <div style="position:relative;flex:1;min-width:200px;">
         <input type="text" id="ss-search" placeholder="🔍 업체명 / PID / 키워드 검색 (콤마로 여러 개 검색 가능)" onkeydown="if(event.key==='Enter')runScheduleSearch()"
