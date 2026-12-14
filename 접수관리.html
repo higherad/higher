@@ -6599,7 +6599,17 @@ window.toggleProdPanel = function(e) {
         <button onclick="bulkCancelSchedulePending()" ${selCount?'':'disabled'}
           style="padding:6px 14px;border:none;border-radius:7px;background:${selCount?'var(--danger)':'var(--muted)'};color:#fff;cursor:${selCount?'pointer':'not-allowed'};font-size:12px;font-weight:700;font-family:inherit;">✕ 일괄 삭제</button>
       </div>
-      ${panel}
+      ${_ssBulk.open ? `
+      <div class="modal-overlay" style="z-index:9500;" onclick="if(event.target===this)toggleBulkResplitPanel()">
+        <div class="modal-box" style="width:min(96vw,560px);max-height:88vh;padding:20px 22px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <div style="font-size:15px;font-weight:700;">🔀 일괄 재분류 — ${selCount}개 그룹</div>
+            <button onclick="toggleBulkResplitPanel()" aria-label="닫기" style="border:none;background:#f1f5f9;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
+          </div>
+          <div style="font-size:11px;color:var(--text2);">· 각 그룹의 대기 조각 전부가 대상</div>
+          ${panel}
+        </div>
+      </div>` : ''}
     </div>`;
   }
   // 그룹마다 자기 계정으로 등급 재조회 → 이름 일치(같은 ckey) 등급만 채택, 하나라도 없으면 그
@@ -6959,7 +6969,17 @@ window.toggleProdPanel = function(e) {
         </div>
         <div id="ss-resplit-warn-${slotKey}" style="margin-top:6px;font-size:11px;color:var(--danger);font-weight:600;${v.messages.length?'':'display:none;'}">${v.messages.length?'⚠ '+escProd(v.messages.join(' · ')):''}</div>`;
     }
-    return `<div style="padding:12px 14px;background:#eef2ff;border-top:1px solid #c7d2fe;border-bottom:1px solid #c7d2fe;">${body}</div>`;
+    const selN = st.selectedKeys?.size || 0;
+    return `<div class="modal-overlay" style="z-index:9500;" onclick="if(event.target===this)toggleScheduleResplit('${slotKey}')">
+      <div class="modal-box" style="width:min(96vw,560px);max-height:88vh;padding:20px 22px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;">
+          <div style="font-size:15px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔀 재분류 — ${escProd(g.store||'-')}</div>
+          <button onclick="toggleScheduleResplit('${slotKey}')" aria-label="닫기" style="flex-shrink:0;border:none;background:#f1f5f9;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
+        </div>
+        <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">· ${selN ? `체크한 ${selN}건이 대상` : '체크한 항목이 없어 대기 조각 전부가 대상'}</div>
+        ${body}
+      </div>
+    </div>`;
   }
 
   window.applyScheduleResplitClick = async function(slotKey) {
@@ -7165,12 +7185,30 @@ window.toggleProdPanel = function(e) {
     keys.forEach(k => Object.assign(_ssEntries[k], { status: 'pending', sendAt, executedAt: null, resultMessage: null }));
   }
 
+  // 예약 분할 현황 위에 뜨는 확인 팝업(브라우저 confirm 대신) — 확인이면 true
+  function ssConfirm(title, body, okLabel) {
+    return new Promise(resolve => {
+      const ov = document.createElement('div');
+      ov.className = 'modal-overlay';
+      ov.style.zIndex = 10000;
+      ov.innerHTML = `<div class="modal-box" style="width:min(92vw,400px);padding:20px 22px;">
+        <div style="font-weight:700;font-size:15px;margin-bottom:10px;">${escProd(title)}</div>
+        <div style="font-size:12px;color:var(--text2);white-space:pre-line;margin-bottom:16px;">${escProd(body)}</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button data-v="0" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-family:inherit;">닫기</button>
+          <button data-v="1" style="padding:7px 14px;border:none;border-radius:8px;background:var(--danger);color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">${escProd(okLabel || '확인')}</button>
+        </div></div>`;
+      ov.onclick = ev => { const v = ev.target.dataset?.v; if (v == null && ev.target !== ov) return; ov.remove(); resolve(v === '1'); };
+      document.body.appendChild(ov);
+    });
+  }
+
   // 일괄 삭제 — 체크한 캠페인마다 ✕(대기중 전체 취소 + 캠페인 종료)와 같은 처리, 캠페인별 오류는 따로 모아 보여줌
   window.bulkCancelSchedulePending = async function() {
     const gids = [..._ssBulkSelected].filter(gid => _ssLastGroups.some(g => g.gid === gid));
     const n = gids.reduce((a, gid) => a + Object.values(_ssEntries).filter(e => e.slotKey === gid && !isScheduleDone(e.status)).length, 0);
     if (!n) return;
-    if (!confirm(`${gids.length}개 캠페인의 대기중 ${n}건을 취소하고 캠페인을 종료합니다. 계속할까요?`)) return;
+    if (!await ssConfirm(`✕ 일괄 삭제 — ${gids.length}개 캠페인`, `· 대기중 ${n}건 취소\n· 캠페인 종료(종료일 = 실제로 나간 마지막 날)\n· 일수·정산 금액은 그대로`, '삭제')) return;
     _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce()); // 그사이 전송된 조각은 취소 대상에서 빠지게 최신으로
     const fails = [];
     for (const gid of gids) {
