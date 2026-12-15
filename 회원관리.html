@@ -7,6 +7,8 @@
   #user-page thead th { background:#1e293b; color:#fff; padding:12px 10px; font-weight:500; border-right:1px solid #2d3f55; text-align:center; white-space:nowrap; }
   #user-page tbody td { padding:12px 10px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; white-space:nowrap; }
   #user-page tbody tr:last-child td { border-bottom:none; }
+  #user-page table.fx { table-layout:fixed; min-width:1150px; } /* 열 너비 고정 — 메모 길이에 따라 열이 흔들리지 않게, 남는 폭은 메모 열, 긴 글자는 … */
+  #user-page table.fx tbody td { overflow:hidden; text-overflow:ellipsis; }
   @media (hover:hover) { #user-page tbody tr:hover { background:#f8fafc; } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
   .req { color:var(--danger); font-size:10px; margin-left:2px; vertical-align:top; }
   .pw-input-wrap { position:relative; }
@@ -76,7 +78,7 @@
 </div>
 
 <div class="tbl-wrap" data-card="대행사">
-  <table>
+  <table class="fx"><colgroup><col style="width:100px"><col style="width:100px"><col style="width:160px"><col style="width:80px"><col style="width:130px"><col style="width:80px"><col style="width:130px"><col style="width:140px"><col><col style="width:130px"></colgroup>
     <thead>
       <tr>
         <th>가입일</th><th>최종 접수일</th><th>대행사<span class="ha-info" tabindex="0" aria-label="대행사 설명" data-tip="· 클릭: 대행사 정산 금액 확인"></span></th><th>단가(원)</th>
@@ -161,7 +163,7 @@
           <td>${getUserSlotCount(u.username)}</td>
           <td><label class="ha-switch" style="vertical-align:middle"><input type="checkbox" ${u.autoSettle ? 'checked' : ''} aria-label="${escHtml(u.agency||u.agencyId||'')} 정산 자동 처리" onchange="toggleAutoSettle('${u._key}', this)"><span class="ha-switch-track"></span></label></td>
           <td><label class="ha-switch" style="vertical-align:middle"><input type="checkbox" ${u.adlogDetail ? 'checked' : ''} aria-label="${escHtml(u.agency||u.agencyId||'')} 애드로그 메모+" onchange="toggleAdlogDetail('${u._key}', this)"><span class="ha-switch-track"></span></label></td>
-          <td style="color:var(--text2);font-size:11px;max-width:200px;overflow:hidden;text-overflow:ellipsis" title="${HI.esc(u.memo||'')}">${HI.esc(u.memo||'-')}</td>
+          <td style="color:var(--text2);font-size:11px" title="${HI.esc(u.memo||'')}">${HI.esc(u.memo||'-')}</td>
           <td>
             <div style="display:flex;gap:5px;justify-content:center;">
               <button class="action-btn btn-edit" onclick="openUserModal('${u._key}')">수정</button>
