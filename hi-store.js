@@ -1114,9 +1114,10 @@ const HI = {
   async stampChargeAndPaid(slots) {
     const cu = HI.getCurrentUser() || {};
     const by = cu.username || '-', byName = cu.name || cu.username || '알 수 없음', at = nowIso();
-    const [live, users, refunds] = await Promise.all([HI.getLive(), HI.getUsers(), HI.getRefunds()]);
+    const [live, recent, users, refunds] = await Promise.all([HI.getLive(), HI.getRecentClosed(), HI.getUsers(), HI.getRefunds()]);
     const price = s => Number(s.unitPrice) > 0 ? Number(s.unitPrice) : (users.find(u => u.username === s.userId)?.unitPrice || 0);
-    const byKey = new Map(live.map(s => [s._key, s]));
+    // 묶음 중 이미 종료(closed)된 건도 입금 표시해야 정산관리가 '정산완료'로 봄 — 진행 중만 보면 그 건이 미정산으로 남음
+    const byKey = new Map([...recent, ...live].map(s => [s._key, s]));
     slots.filter(Boolean).forEach(s => byKey.set(s._key, { ...byKey.get(s._key), ...s })); // 방금 승인한 값 우선(캐시 지연)
     const updates = {};
     for (const gk of new Set(slots.filter(Boolean).map(HI.settleGroupKey))) {
