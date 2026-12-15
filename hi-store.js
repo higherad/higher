@@ -585,8 +585,8 @@ const HI = {
       memo: data.memo || '',
       ...(data.yupflRatio ? { yupflRatio: data.yupflRatio } : {}),  // 엑셀 비고 리워드:유입플 비율(접수관리 parseRatioNote)
       ...(data.fullstackFix ? { fullstackFix: data.fullstackFix } : {}),  // 엑셀 '상품' 열 고정 풀스택 상품(접수관리 parseFixNote)
-      ...(data.fullstackTune ? { fullstackTune: data.fullstackTune } : {}),
-      ...(data.fullstackKwPerDay ? { fullstackKwPerDay: data.fullstackKwPerDay } : {}),  // 엑셀 '하루 키워드 수'(풀스택[개별] 필수) — 사이트 키워드 나눠 돌리기  // 엑셀 세부조정 열(풀스택[개별] 행) — 없으면 가이드 행 세부조정
+      ...(data.fullstackTune ? { fullstackTune: data.fullstackTune } : {}),  // 엑셀 세부조정 열(풀스택[개별] 행) — 없으면 가이드 행 세부조정
+      ...(data.fullstackKwPerDay ? { fullstackKwPerDay: data.fullstackKwPerDay } : {}),  // 엑셀 '하루 키워드 수'(풀스택[개별] 필수) — 사이트 키워드 나눠 돌리기
       ...(category ? { category } : {}),  // 순위키워드 분류 — 대기부터 표시(이후 설정이 바뀌어도 유지)
       days: Number(data.days) || 0, dailyTarget: Number(data.dailyTarget) || 0,
       unitPrice,
@@ -629,7 +629,6 @@ const HI = {
       [`${P.keywords}/${key}`]: null, [`${P.paid}/${key}`]: null,
     });
   },
-  // 종료일 지난 진행 캠페인 일괄 종료(expired) — 한 번의 update로 live→closed 이동
   // 일 목표 칸 아래 리워드/유입플(/차감) 분할 표시(유입플 0이면 리워드만) — 승인·예약 때 캠페인에 고정한 값(yupflTarget, 리워드만이면 0)이 있을 때만(접수관리·진행현황 공용)
   // 엑셀 비고 비율 배지(yupflRatio) — 업체명·'리워드'·'리워드%:유입플%', 고정 상품(fix = fullstackFix)이면 '풀스택[개별]'(접수관리·진행현황 공용)
   // 색: 업체는 캠페인 타입 배지(접수관리 VENDOR_BADGE)와 같게 풀스택 청록·그 밖(부산 등·여러 업체) 보라 · 리워드 파랑 · 비율 노랑 · 풀스택[개별] 하늘
@@ -697,6 +696,7 @@ const HI = {
     if (s.status === 'force_stopped') return !!s.forceStoppedAt && s.forceStoppedAt < today;
     return s.status === 'active' && !!s.endDate && s.endDate < today;
   },
+  // 종료일 지난 진행 캠페인 일괄 종료(expired) — 한 번의 update로 live→closed 이동
   async expire(keys) {
     if (!keys.length) return;
     const curs = await Promise.all(keys.map(k => readCampaign(k)));
@@ -906,7 +906,7 @@ const HI = {
   async getPlanBLog(date, part) { return (await get(ref(db, `${ROOT}/planb_log/${date}/${part}`))).val() || {}; },
   // 예약 조각 현재 상태만(조각 전체 payload는 크니까 status 칸만 하나씩) — 완료 2일 뒤 정리된 조각은 null
   async getScheduleStatuses(keys) {
-    const vals = await Promise.all(keys.map(k => get(ref(db, `${ROOT}/schedule/dispatch/${k}/status`)).then(s => s.val())));
+    const vals = await Promise.all(keys.map(k => get(ref(db, `${P.dispatch}/${k}/status`)).then(s => s.val())));
     return Object.fromEntries(keys.map((k, i) => [k, vals[i]]));
   },
   async getAdClassify() { return (await get(ref(db, P.adClassify))).val() || { groups: null, result: null }; },

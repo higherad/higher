@@ -652,28 +652,19 @@
   };
 
   // ── 사이드바 배지 (실시간) ────────────────────────────────
-  HI.subscribeLive(slots => {
-    const n = slots.filter(s => s.status === 'pending').length;
-    const el = document.getElementById('pending-badge');
-    if (el) { el.textContent = n; el.style.display = n > 0 ? '' : 'none'; }
-  });
+  const setBadge = (id, n) => { const el = document.getElementById(id); if (el) { el.textContent = n; el.style.display = n > 0 ? '' : 'none'; } };
+  HI.subscribeLive(slots => setBadge('pending-badge', slots.filter(s => s.status === 'pending').length));
 
   // ── 쇼핑 관리 배지 — 접수(진행중 전환 전) 파랑(쇼핑관리 접수 배지 색) · 환불 요청 빨강. 상태 판정 = 쇼핑관리 slotState와 같음
   // hi-store.js는 브라우저가 10분 캐시 — 새 index + 옛 hi-store 조합이면 함수가 없어 페이지 전체가 멈추므로 ?. 로 호출
   HI.onShopSlotsChange?.(v => {
     const t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const live = Object.values(v).flatMap(o => Object.values(o || {})).filter(x => !x.stoppedAt && x.end >= t && x.mid);
-    [['shop-wait-badge', live.filter(x => !x.refundAt && !x.runAt).length], ['shop-refund-badge', live.filter(x => x.refundAt).length]].forEach(([id, n]) => {
-      const el = document.getElementById(id);
-      if (el) { el.textContent = n; el.style.display = n > 0 ? '' : 'none'; }
-    });
+    [['shop-wait-badge', live.filter(x => !x.refundAt && !x.runAt).length], ['shop-refund-badge', live.filter(x => x.refundAt).length]].forEach(([id, n]) => setBadge(id, n));
   });
 
   // ── 정산관리 배지 (미정산 건) ──────────────────────────────
-  HI.onUnpaidGroupsChange(n => {
-    const el = document.getElementById('settle-badge');
-    if (el) { el.textContent = n; el.style.display = n > 0 ? '' : 'none'; }
-  });
+  HI.onUnpaidGroupsChange(n => setBadge('settle-badge', n));
 
   // ── 앱 시작 ───────────────────────────────────────────────
   async function init() {
@@ -686,10 +677,8 @@
     if (cur) {
       const nameEl   = document.getElementById('sidebar-name');
       const roleEl   = document.getElementById('sidebar-role');
-      const avatarEl = document.getElementById('sidebar-avatar');
       if (nameEl)   nameEl.textContent   = cur.name || cur.username;
       if (roleEl)   roleEl.textContent   = cur.role === 'admin' ? 'Super Admin' : '담당자';
-      if (avatarEl) avatarEl.textContent = (cur.name || cur.username).charAt(0).toUpperCase();
       if (HI.canSeeCost(cur)) document.getElementById('nav-cost').style.display = '';
     }
     // 테스트 데이터(hi_test 등)에 붙어 있으면 눈에 띄게 표시 — 외부 서버 호출은 hi-store가 막음
@@ -763,7 +752,7 @@
       if (outdated) { const seen = await seenNotes; latestNotes = await fetchNotes(); changes = latestNotes.filter(n => seen ? !seen.has(noteKey(n)) : n.changed > loadedAt).map(n => n.text); }
     } catch {}
   }
-  const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+  const esc = HI.esc;
   // 노트 한 줄 = 첫 줄 제목 + 나머지 줄(\n)은 하위 글머리
   const noteLi = m => { const [head, ...sub] = m.split('\n'); return `<li>${esc(head)}${sub.length ? `<ul style="margin:2px 0 4px;padding-left:16px;color:var(--text2,#6b7280);font-size:.95em">${sub.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</li>`; };
   function showNotesPopup(texts) {

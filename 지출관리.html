@@ -150,7 +150,7 @@
     Object.entries(snaps).forEach(([k, sn]) => { if (sn.count > 0 && (!live.has(k) || live.get(k).paid)) m.set(k, { ...sn, key: k, missing: [], frozen: true }); });
     // 정산 금액(비교용) — 정산관리와 같은 값: 지난 날짜는 정산 고정 금액, 그 외는 HI.slotBill 합 − 환불
     const bySlots = new Map();
-    slots.filter(HI.isBillable).forEach(sl => { const k = HI.settleGroupKey(sl); bySlots.set(k, [...(bySlots.get(k) || []), sl]); });
+    slots.filter(HI.isBillable).forEach(sl => { const k = HI.settleGroupKey(sl); (bySlots.get(k) || bySlots.set(k, []).get(k)).push(sl); });
     const userOf = sl => users.find(u => u.username === sl.userId);
     m.forEach((r, k) => {
       const list = bySlots.get(k) || [];

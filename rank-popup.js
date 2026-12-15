@@ -60,15 +60,9 @@ async function renderRankTable(mid, area) {
       return;
     }
 
-    const seen = new Set();
     const rows = Object.entries(data)
       .map(([date, v]) => ({ date, keyword: v.keyword || '-', rank: v.rank }))
-      .sort((a, b) => b.date.localeCompare(a.date))
-      .filter(r => {
-        const k = `${r.date}_${r.keyword}`;
-        if (seen.has(k)) return false;
-        seen.add(k); return true;
-      });
+      .sort((a, b) => b.date.localeCompare(a.date));
 
     area.innerHTML = `
       <table class="rank-tbl">
