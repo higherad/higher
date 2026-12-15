@@ -628,8 +628,8 @@ window.toggleProdPanel = function(e) {
     const a = lrm(vs.map(v => ({ id: v.name, ratio: v.ratio })), target);
     return Object.fromEntries(Object.entries(a).filter(([, n]) => n > 0));
   }
-  // 유입플 상품 배지 — 업체별 색(풀스택 청록·제이엔 주황·그 밖 보라). vendorProducts {업체: [상품]} 없는 옛 캠페인은 fullstackType(풀스택)
-  const VENDOR_BADGE = { 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4', 제이엔: 'background:#ffedd5;color:#c2410c;border:1px solid #fed7aa' };
+  // 유입플 상품 배지 — 업체별 색(풀스택 청록·그 밖 보라). vendorProducts {업체: [상품]} 없는 옛 캠페인은 fullstackType(풀스택)
+  const VENDOR_BADGE = { 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' };
   const OTHER_VENDOR_BADGE = 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe';
   // 승인 전 '풀스택[개별]' 캠페인은 접수 때 고정한 상품(fullstackFix)을 바로 배지로 — 승인하면 같은 상품이 vendorProducts로 저장됨
   const recordVendorProducts = s => s?.vendorProducts ? Object.entries(s.vendorProducts).map(([v, l]) => [v, Array.isArray(l) ? l : Object.values(l)])
@@ -1994,7 +1994,7 @@ window.toggleProdPanel = function(e) {
     }, 0)) * 10) / 10;
   }
   // 일 목표 배분 = 일반 상품 + (켜져 있으면) 유입플 업체별 줄 + 차감 줄, 합계 100 — 실제 배분 순서(allocate: 차감 먼저 → 남은 수량에서 유입플 → 나머지 일반)를 일 목표 기준 %로 환산
-  // 예: 크림슨·유입플(풀스택 50·제이엔 50, 유입플 50%) → 크림슨 50 / 풀스택 25 / 제이엔 25. 차감 10%까지 켜면 크림슨 45 / 풀스택 23 / 제이엔 22 / 차감 10(정수 표시)
+  // 예: 크림슨·유입플(풀스택 50·부산 50, 유입플 50%) → 크림슨 50 / 풀스택 25 / 부산 25. 차감 10%까지 켜면 크림슨 45 / 풀스택 23 / 부산 22 / 차감 10(정수 표시)
   function ratioGridWithVendors(actives) {
     const y = ap().find(q => q.classifyOnly), d = ap().find(q => q.deductOnly);
     const D = d ? Math.max(0, Math.min(100, d.fixedPct ?? 10)) : 0;
@@ -2183,7 +2183,7 @@ window.toggleProdPanel = function(e) {
 
   // 승인·예약 때 캠페인에 고정하는 배분 값 전부(차감·유입플)
   const allocFieldsFor = s => withAutoRatio(s, { ...deductFieldsFor(s), ...yupflFieldsFor(s) });
-  // 엑셀 비고 배지가 없는 캠페인은 나뉜 일 목표로 배지를 붙임 — 일반만 '리워드', 유입플만 업체명(여럿이면 '풀스택·제이엔'), 섞이면 일반%:유입플%.
+  // 엑셀 비고 배지가 없는 캠페인은 나뉜 일 목표로 배지를 붙임 — 일반만 '리워드', 유입플만 업체명(여럿이면 '풀스택·부산'), 섞이면 일반%:유입플%.
   // auto = 표시용(배분은 noteRatio로 비고 배지만), 승인·예약 때마다 그때 배분으로 다시 계산, 승인 취소 때 지움
   function withAutoRatio(s, f) {
     if (!s || noteRatio(s) || f.yupflTarget == null) return f;
@@ -4310,7 +4310,7 @@ window.toggleProdPanel = function(e) {
   // 레그별 "접수 신청" 버튼 셀렉터 — openSubmitModal 안 여러 곳(lockDoneButtons, 자동승인 레이스 가드)에서 공용.
   // 델타/네이비는 "블로그" 탭 하나(#bsub-apply-btn)를 공유 — 등급 체계가 달라도 UI 버튼은 하나.
   const LEG_BTN_SEL = { normalKeys: '#submit-apply-btn', charlieKeys: '#csub-apply-btn', deltaKeys: '#bsub-apply-btn', navyKeys: '#bsub-apply-btn', fullstackKeys: '#fsub-apply-btn',
-    premiumKeys: '#psub-apply-btn', jnKeys: '#jsub-apply-btn', busanKeys: '#nsub-apply-btn' };
+    premiumKeys: '#psub-apply-btn', busanKeys: '#nsub-apply-btn' };
 
   // 진짜 신규 오픈("접수" 버튼)만 이 진입점을 타서 애드로그는 켬으로 초기화
   async function openSubmitModal(target) {
@@ -4513,20 +4513,19 @@ window.toggleProdPanel = function(e) {
     return { anyFail };
   }
 
-  // 유입플 업체 탭 — 풀스택처럼 업체 몫(yupflByVendor)이 있는 캠페인만. 프리미엄 = 사이트 업로드(/youpfl-upload), 제이엔·부산 = 엑셀만 받고 완료.
+  // 유입플 업체 탭 — 풀스택처럼 업체 몫(yupflByVendor)이 있는 캠페인만. 프리미엄 = 사이트 업로드(/youpfl-upload), 부산 = 사이트 자동 발급(/busan-order).
   // 완료 기록 = 캠페인 vendorOrders {업체: {at, …}} — 승인 게이트·초기화가 이걸로 판단
   // 배열 순서 = 접수 팝업 탭 순서(일반 · 풀스택 다음)
   const VENDOR_TABS = [
     { key: 'busan',   vendor: '부산',     pfx: 'nsub', leg: 'busanKeys',   color: '#e11d48', btn: '접수 신청' },
     { key: 'premium', vendor: '프리미엄', pfx: 'psub', leg: 'premiumKeys', color: '#7c3aed', btn: '접수 신청' },
-    { key: 'jn',      vendor: '제이엔',   pfx: 'jsub', leg: 'jnKeys',      color: '#c2410c', btn: '엑셀 받기' },
   ];
   const SUBMIT_TAB_KEYS = ['normal', 'charlie', 'blog', 'fullstack', ...VENDOR_TABS.map(t => t.key)];
   const BUSAN_SLOT = 100, BUSAN_DAYS = 7; // 부산 슬롯 1개 = 하루 100타, 발급 7일 고정(엑셀 접수 비고 검사와 같은 값)
   // 부산 발급 종료일 = 시작일 + 6일(서버 /busan-order expiryDate와 같은 계산)
   const busanEnd = start => { const d = new Date(start + 'T00:00:00'); d.setDate(d.getDate() + BUSAN_DAYS - 1); return ymd(d); };
-  // 부산·제이엔은 하루 100타·7일이 기본 접수 단위 — 엑셀 일괄접수 비고 검사·접수 팝업 탭 검사 공용
-  const UNIT_VENDORS = ['부산', '제이엔'];
+  // 부산은 하루 100타·7일이 기본 접수 단위 — 엑셀 일괄접수 비고 검사·접수 팝업 탭 검사 공용
+  const UNIT_VENDORS = ['부산'];
   const unitVendorErr = (vendor, daily, days) => daily % BUSAN_SLOT || days !== BUSAN_DAYS ? `${vendor}은 일 목표 ${BUSAN_SLOT} 단위·${BUSAN_DAYS}일만` : '';
   function buildVendorRows(slots, vendor) {
     return slots.flatMap(s => {
@@ -4553,23 +4552,13 @@ window.toggleProdPanel = function(e) {
   }
   const premiumIkil = start => { const t = new Date(); t.setHours(0, 0, 0, 0); const d = start ? new Date(start) : t; d.setHours(0, 0, 0, 0); return Math.max(0, Math.round((d - t) / 86400000)); };
   const placeLink = r => r.url || (r.mid ? `https://m.place.naver.com/place/${r.mid}` : '');
-  // 제이엔 = 리더스 오가닉 '밸런스양식'(2행 머리글) 엑셀만 받음(사이트 접수 없음)
-  async function downloadVendorXlsx(vendor, rows) {
-    await loadXlsx();
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ['플레이스 링크 (https://m.place.naver.com/restaurnat/3737373737)', '순위 키워드', '상호명 (띄어쓰기 같이 일치)', '트래픽 타수 (100 단위)', '시작일 (2026-10-07)', '구동일 (최소 7일)'],
-      [null, '메인 키워드', null, '트래픽 복합', null, null],
-      ...rows.map(r => [placeLink(r), r.rankKeyword, r.storeName, r.daily, r.start, r.days])]), '밸런스양식');
-    XLSX.writeFile(wb, `${ymd(new Date()).slice(2).replace(/-/g, '')}_${vendor}.xlsx`);  // 예 261029_제이엔.xlsx
-  }
   function wireVendorTab(tab, { rows, bodyEl, subEl, applyBtn, closeBtn, overlay, gate, onDone }) {
     const { vendor } = tab, isPrem = vendor === '프리미엄';
     if (!rows.length) { bodyEl.innerHTML = `<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">${vendor} 몫이 있는 캠페인이 없습니다.</div>`; applyBtn.disabled = true; return; }
     const ell = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:0';
     const agencies = [...new Set(rows.map(r => r.agencyId || '(대행사 미지정)'))];
     // 오류 표시는 일반 탭과 같은 방식 — 상태 칸이 아니라 대행사 머리 배지(오류 N건)·상단 요약 줄(rowErrSummaryHtml)
-    // 프리미엄 = 일반 기준(검색키워드 0개·일 목표 10 미만), 부산·제이엔 = 100 단위·7일·지난 시작일(부산은 서버도 같은 검사 — 마감 22시 뒤 오늘 시작분은 서버가 막음)
+    // 프리미엄 = 일반 기준(검색키워드 0개·일 목표 10 미만), 부산 = 100 단위·7일·지난 시작일(부산은 서버도 같은 검사 — 마감 22시 뒤 오늘 시작분은 서버가 막음)
     rows.forEach((r, i) => {
       r._i = i;
       r.errs = r._done ? [] : (isPrem ? [!r.workKw && '검색키워드 0개', r.daily < 10 && '일 목표 10 미만']
@@ -4643,7 +4632,7 @@ window.toggleProdPanel = function(e) {
       // 한 캠페인의 행(미션별)은 같이 가야 함 — 단가 확인에서 한 행이라도 빠진 캠페인은 전부 뺌
       const slotOk = k => claimed.filter(r => r._slotKey === k).length === pending.filter(r => r._slotKey === k).length;
       const go = claimed.filter(r => slotOk(r._slotKey));
-      // 성공한 행 — 프리미엄(한 번에 업로드)·제이엔(엑셀)은 전부 아니면 전무, 부산은 행마다(서버가 행마다 발급·정보 입력)
+      // 성공한 행 — 프리미엄(한 번에 업로드)은 전부 아니면 전무, 부산은 행마다(서버가 행마다 발급·정보 입력)
       let okRows = [];
       const failRow = (r, label, memo, warn) => { r._statusTd.innerHTML = `<span style="color:${warn ? '#b45309' : 'var(--danger)'};cursor:help" title="${escProd(memo || '')}">${warn ? '⚠️' : '❌'} ${escProd(label)}</span>`; };
       if (go.length && vendor === '부산') {
@@ -4660,14 +4649,10 @@ window.toggleProdPanel = function(e) {
         }
       } else if (go.length) {
         let ok = false, msg = '';
-        if (isPrem) {
-          try {
-            const res = await callBizfitProxy('/youpfl-upload', { rows: go.map(r => ({ rankKw: r.rankKeyword, workKw: r.workKw, placeId: r.mid, target: r.daily, days: r.days, mission: r.mission, ikil: premiumIkil(r.start) })) });
-            ok = !!res.success; msg = res.message || '';
-          } catch (e) { msg = '서버 호출 실패: ' + e.message; }
-        } else {
-          try { await downloadVendorXlsx(vendor, go); ok = true; } catch (e) { msg = e.message; }
-        }
+        try {
+          const res = await callBizfitProxy('/youpfl-upload', { rows: go.map(r => ({ rankKw: r.rankKeyword, workKw: r.workKw, placeId: r.mid, target: r.daily, days: r.days, mission: r.mission, ikil: premiumIkil(r.start) })) });
+          ok = !!res.success; msg = res.message || '';
+        } catch (e) { msg = '서버 호출 실패: ' + e.message; }
         if (ok) okRows = go;
         else { go.forEach(r => failRow(r, '실패', msg)); if (msg) alert(`${vendor} 접수 실패: ${msg}`); }
       }
@@ -4725,7 +4710,7 @@ window.toggleProdPanel = function(e) {
     const fullstackRows = buildFullstackRows(target);
     const hasFullstack = fullstackRows.length > 0;
     const vendorRows = Object.fromEntries(VENDOR_TABS.map(t => [t.key, buildVendorRows(target, t.vendor)]));
-    // 처음 보이는 탭 = 탭 순서(일반·풀스택·부산·프리미엄·제이엔·찰리·블로그)에서 행이 있는 첫 탭
+    // 처음 보이는 탭 = 탭 순서(일반·풀스택·부산·프리미엄·찰리·블로그)에서 행이 있는 첫 탭
     const defaultTab = hasNormal ? 'normal' : hasFullstack ? 'fullstack'
       : VENDOR_TABS.find(t => vendorRows[t.key].length)?.key || (hasCharlie ? 'charlie' : (hasDelta||hasNavy) ? 'blog' : 'normal');
     return { normalPlan, charliePlan, deltaPlan, navyPlan, fullstackRows, vendorRows, hasNormal, hasCharlie, hasDelta, hasNavy, hasFullstack, defaultTab };
@@ -5044,7 +5029,7 @@ window.toggleProdPanel = function(e) {
       };
     }
 
-    // 유입플 업체 탭 "초기화" — 프리미엄은 사이트 슬롯을 MID로 찾아 환불한 뒤, 제이엔·부산은 엑셀만 받은 거라 기록만 지움(업체 쪽 취소는 직접)
+    // 유입플 업체 탭 "초기화" — 프리미엄은 사이트 슬롯을 MID로 찾아 환불한 뒤, 부산은 기록만 지움(업체 쪽 취소는 직접)
     function wireVendorReset(tab, btn, doneRows) {
       const candidates = [...new Set(doneRows.map(r => r._slot))];
       if (!candidates.length) { btn.style.display = 'none'; return; }
@@ -5754,7 +5739,7 @@ window.toggleProdPanel = function(e) {
 
   // legKey: 게이트 기록 필드('normalKeys'|'charlieKeys'|'deltaKeys'|'navyKeys') — 일반/찰리/블로그(델타+네이비) 탭이 이 로직을 공유
   // adrole: 지정 시 grade-info/register를 해당 adrole로만 조회 — 등급명이 겹쳐도 원하는 메뉴로만 정확히 접수
-  const ALL_SUBMIT_PREFIXES = ['submit', 'csub', 'bsub', 'fsub', 'psub', 'jsub', 'nsub'];
+  const ALL_SUBMIT_PREFIXES = ['submit', 'csub', 'bsub', 'fsub', 'psub', 'nsub'];
   const SUBMIT_TAB_PREFIX = { normalKeys: 'submit', charlieKeys: 'csub' };
 
   // 찰리/델타/네이비는 동적 버전조회가 빈 값을 반환해 "버전체크 실패"로 거부됨(실측) — 상품 설정 ver로

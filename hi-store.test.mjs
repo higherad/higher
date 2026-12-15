@@ -191,26 +191,26 @@ assert.equal(tree.hi.campaigns.live[k1._key].category, '맛집', '이미 있으�
 // 정산 금액 = 전체 × 리워드 단가(유입플 몫 포함), 리워드·유입플 열은 각 단가(금액에 안 더함)
 const u1 = { unitPrice: 30, yupflPrices: { 풀스택: 20 } };
 assert.deepEqual(HI.slotBill({ dailyTarget: 100, days: 2, yupflAmount: 5 }, u1), { amount: 6000, reward: 5995, yupfl: 5, missing: [], byVendor: { 프리미엄: 5 } });
-assert.deepEqual(HI.slotBill({ dailyTarget: 100, days: 2, yupflByVendor: { 풀스택: 28, 제이엔: 12 } }, u1),
-  { amount: 100 * 2 * 30, reward: 60 * 2 * 30, yupfl: 28 * 2 * 20, missing: ['제이엔'], byVendor: { 풀스택: 28 * 2 * 20, 제이엔: 0 } });
+assert.deepEqual(HI.slotBill({ dailyTarget: 100, days: 2, yupflByVendor: { 풀스택: 28, 부산: 12 } }, u1),
+  { amount: 100 * 2 * 30, reward: 60 * 2 * 30, yupfl: 28 * 2 * 20, missing: ['부산'], byVendor: { 풀스택: 28 * 2 * 20, 부산: 0 } });
 assert.equal(HI.slotBill({ dailyTarget: 10, days: 1, unitPrice: 50, yupflByVendor: { 풀스택: 4 } }, u1).amount, 10 * 50, '캠페인 고정 단가 우선');
 assert.deepEqual(HI.slotBill({ dailyTarget: 10, days: 1, unitPrice: 50, yupflPrices: { 풀스택: 13 }, yupflByVendor: { 풀스택: 4, 부산: 2 } }, { unitPrice: 30, yupflPrices: { 풀스택: 99, 부산: 21 } }).byVendor,
   { 풀스택: 4 * 13, 부산: 2 * 21 }, '업체 단가도 접수 때 고정값 우선, 그때 없던 업체만 지금 회원 단가');
 
 // 지출: 리워드 = 전체 − 유입플 − 차감 수량 × 리워드 원가, 유입플 업체별 × 업체 원가(없으면 0 + missing), 차감 = 정산 차감 금액
 const costs = { reward: 10, yupfl: { 풀스택: 8 } };
-assert.deepEqual(HI.slotCost({ dailyTarget: 100, days: 2, deductTarget: 20, deductAmount: 600, yupflByVendor: { 풀스택: 28, 제이엔: 12 }, createdAt: '2026-10-01T00:00:00.000Z' }, costs),
-  { rewardQty: 200 - 80 - 20, yupflDay: { 풀스택: 28, 제이엔: 12 }, reward: 1000, yupfl: { 풀스택: 448, 제이엔: 0 }, total: 1448, deduct: 600, missing: ['제이엔'] });
+assert.deepEqual(HI.slotCost({ dailyTarget: 100, days: 2, deductTarget: 20, deductAmount: 600, yupflByVendor: { 풀스택: 28, 부산: 12 }, createdAt: '2026-10-01T00:00:00.000Z' }, costs),
+  { rewardQty: 200 - 80 - 20, yupflDay: { 풀스택: 28, 부산: 12 }, reward: 1000, yupfl: { 풀스택: 448, 부산: 0 }, total: 1448, deduct: 600, missing: ['부산'] });
 assert.deepEqual(HI.slotCost({ dailyTarget: 100, days: 1, yupflTarget: 40, createdAt: '2026-10-01T00:00:00.000Z' }, costs).yupfl, { 풀스택: 320 }, '업체 분류 전 유입플은 풀스택');
 assert.deepEqual(HI.slotCost({ dailyTarget: 100, days: 1, yupflTarget: 40 }, costs).missing, ['프리미엄'], '9/23 이전 예전 분할은 프리미엄 원가');
 assert.deepEqual(HI.slotCost({ dailyTarget: 10, days: 1 }, {}).missing, ['리워드']);
 assert.equal(HI.slotCost({ dailyTarget: 10, days: 1 }, { reward: [{ name: '리워드', price: 7 }, { name: '블랙', price: 99 }] }).reward, 70, '리워드 원가는 첫 줄');
 assert.deepEqual(HI.yupflDaily([
-  { status: 'active', startDate: '2026-10-15', endDate: '2026-10-21', yupflByVendor: { 풀스택: 100, 제이엔: 20 } },
+  { status: 'active', startDate: '2026-10-15', endDate: '2026-10-21', yupflByVendor: { 풀스택: 100, 부산: 20 } },
   { status: 'split', startDate: '2026-10-10', endDate: '2026-10-15', yupflTarget: 30 },
   { status: 'active', startDate: '2026-10-16', endDate: '2026-10-22', yupflByVendor: { 풀스택: 999 } },
   { status: 'force_stopped', startDate: '2026-10-10', endDate: '2026-10-20', yupflByVendor: { 풀스택: 999 } },
-], '2026-10-15'), { 풀스택: 130, 제이엔: 20 }, '그날 진행 중인 캠페인만 업체별 합산');
+], '2026-10-15'), { 풀스택: 130, 부산: 20 }, '그날 진행 중인 캠페인만 업체별 합산');
 
 // 지출 고정은 없는 키만 — 이미 고정된 묶음은 덮지 않음
 assert.equal(await HI.freezeCostSnapshots({ g1: { total: 100 } }), 1);
@@ -246,7 +246,7 @@ assert.equal(HI.esc('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;
   const txt = s => HI.dailySplitHtml({ ...base, ...s }).replace(/<[^>]+>/g, '');
   assert.equal(txt({ yupflTarget: 100, yupflByVendor: { 풀스택: 100 }, fullstackFix: [{ name: '기본(로그인O)', ratio: 0.55 }, { name: '카톡(길찾기)', ratio: 0.45 }] }), '기본 55 · 카톡(길찾기) 45');
   assert.equal(txt({ yupflTarget: 100, yupflByVendor: { 부산: 100 }, vendorProducts: { 부산: ['부산'] } }), '부산 100');
-  assert.equal(txt({ yupflTarget: 90, yupflByVendor: { 제이엔: 90 }, vendorProducts: { 제이엔: ['저장'] }, deductTarget: 70 }), '저장 90 · 차감 10');
+  assert.equal(txt({ yupflTarget: 90, yupflByVendor: { 부산: 90 }, vendorProducts: { 부산: ['저장'] }, deductTarget: 70 }), '저장 90 · 차감 10');
   assert.equal(txt({ yupflTarget: 50, yupflByVendor: { 풀스택: 50 } }), '일반 50 · 유입플 50');
 }
 console.log('hi-store 자가검사 통과');

@@ -425,7 +425,7 @@ export function downloadFullstackTemplate() {
   // 비고는 다른 업체명도 쓸 수 있게 경고만, 상품은 목록 밖이면 막음
   const dv = (sqref, list, strict) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1"${strict ? '' : ' errorStyle="warning"'} sqref="${sqref}"><formula1>"${list.join(',')}"</formula1></dataValidation>`;
   const whole = (sqref, msg = '1 이상 정수(일 수량)') => `<dataValidation type="whole" operator="greaterThan" allowBlank="1" showErrorMessage="1" error="${msg}" sqref="${sqref}"><formula1>0</formula1></dataValidation>`;
-  const rules = [dv(rng(7), ['리워드', '풀스택', FS_FIX_NOTE, '부산', '제이엔', '프리미엄', ...ratios], false), whole(rng(8), '1 이상 정수(하루에 쓸 키워드 수)'),
+  const rules = [dv(rng(7), ['리워드', '풀스택', FS_FIX_NOTE, '부산', '프리미엄', ...ratios], false), whole(rng(8), '1 이상 정수(하루에 쓸 키워드 수)'),
     ...Array(FS_FORM_PAIRS).fill(0).flatMap((_, i) => [dv(rng(9 + i * 2), names, true), whole(rng(10 + i * 2))]),
     ...FS_FORM_TUNE.map(([, list], i) => dv(rng(tune0 + i), list, true))];
   // SheetJS(무료판)는 데이터 유효성을 못 써서 만든 xlsx(zip)의 시트 XML에 직접 넣음
@@ -632,14 +632,13 @@ const HI = {
   // 종료일 지난 진행 캠페인 일괄 종료(expired) — 한 번의 update로 live→closed 이동
   // 일 목표 칸 아래 리워드/유입플(/차감) 분할 표시(유입플 0이면 리워드만) — 승인·예약 때 캠페인에 고정한 값(yupflTarget, 리워드만이면 0)이 있을 때만(접수관리·진행현황 공용)
   // 엑셀 비고 비율 배지(yupflRatio) — 업체명·'리워드'·'리워드%:유입플%', 고정 상품(fix = fullstackFix)이면 '풀스택[개별]'(접수관리·진행현황 공용)
-  // 색: 업체는 캠페인 타입 배지(접수관리 VENDOR_BADGE)와 같게 풀스택 청록·제이엔 주황·그 밖(부산 등·여러 업체) 보라 · 리워드 파랑 · 비율 노랑 · 풀스택[개별] 하늘
+  // 색: 업체는 캠페인 타입 배지(접수관리 VENDOR_BADGE)와 같게 풀스택 청록·그 밖(부산 등·여러 업체) 보라 · 리워드 파랑 · 비율 노랑 · 풀스택[개별] 하늘
   ratioBadgeHtml(r, fix) {
     if (!r) return '<span style="color:#cbd5e1">-</span>';
     const label = fix ? '풀스택[개별]' : r.vendor || (!r.yupfl ? '리워드' : `${r.reward}:${r.yupfl}`);
     // 풀스택[개별]도 풀스택과 같은 청록 — 일 목표 칸 상품 글자색(dailySplitHtml)과 같은 색 체계
     const color = fix ? 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4'
-      : { 리워드: 'background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe', 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4',
-          제이엔: 'background:#ffedd5;color:#c2410c;border:1px solid #fed7aa' }[label]
+      : { 리워드: 'background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe', 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' }[label]
       || (r.vendor ? 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe' : 'background:#fef3c7;color:#b45309;border:1px solid #fde68a');
     return `<span title="리워드:유입플 (${r.auto ? '승인 때 나뉜 일 목표' : '엑셀 비고'})" style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap;${color}">${label}</span>`;
   },
@@ -688,9 +687,9 @@ const HI = {
   dailySplitHtml(s) {
     const parts = HI.dailySplitParts(s);
     if (!parts.length) return '';
-    // 글자색 = 비율 배지(ratioBadgeHtml)와 같은 색: 리워드 파랑 · 풀스택 청록 · 제이엔 주황 · 그 밖 업체 보라 · 차감 흐리게
+    // 글자색 = 비율 배지(ratioBadgeHtml)와 같은 색: 리워드 파랑 · 풀스택 청록 · 그 밖 업체 보라 · 차감 흐리게
     const color = p => p.kind === 'reward' ? 'color:#1d4ed8;' : p.kind === 'ded' ? 'color:var(--muted);'
-      : `color:${{ 풀스택: '#0f766e', 제이엔: '#c2410c' }[p.vendor] || '#6d28d9'};`;
+      : `color:${{ 풀스택: '#0f766e' }[p.vendor] || '#6d28d9'};`;
     return `<div style="font-size:11px;font-weight:600;">${parts.map(p => `<span style="${color(p)}white-space:nowrap;">${HI.esc(p.name)} ${p.n.toLocaleString()}</span>`).join('<span style="color:var(--muted);"> · </span>')}</div>`;
   },
   // 자동 종료 대상 — 종료일 지난 승인 건, 강제종료일 다음 날부터의 강제종료 건(higherad-auto _expire_live와 같은 규칙)
