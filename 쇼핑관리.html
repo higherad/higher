@@ -324,7 +324,7 @@
   <!-- 접수(개별·엑셀) — 광고주 사이트 접수와 같음 -->
   <div id="shop-or"><div class="box">
     <div class="ttl">접수</div>
-    <div class="sub">시작일 당일·익일 · 일수 1~7일 · 일 목표 10개 이상</div>
+    <div class="sub">시작일 당일·익일 · 일수 1일 이상 · 일 목표 10개 이상</div>
     <div id="sh-or-wrap"><input id="sh-or-user" placeholder="광고주명 또는 아이디 검색" autocomplete="off"><i data-lucide="chevron-down" id="sh-or-chev"></i></div><div id="sh-or-list"></div>
     <div class="tabs"><button data-t="one">개별 접수</button><button data-t="xlsx" class="on">엑셀 접수</button></div>
     <div id="sh-or-one">
@@ -483,7 +483,6 @@
   // 원부 URL = 네이버 가격비교 주소만(확장이 catalog 뒤 숫자를 원부 MID로 읽고, 다른 값이면 등록을 거절)
   const parseOmid = v => ((v || '').trim().match(/^https:\/\/search\.shopping\.naver\.com\/catalog\/(\d{6,})/i) || [])[1] || '';
   const parseMid = v => { v = (v || '').trim(); if (/^\d{6,}$/.test(v)) return v; if (!safeUrl(v)) return ''; const m = v.match(/(?:products|catalog)\/(\d{6,})/) || v.match(/[?&](?:nvMid|nv_mid)=(\d{6,})/); return m ? m[1] : ''; };
-  const termOpts = (v = TERM_DAYS) => Array.from({ length: TERM_DAYS }, (_, i) => `<option value="${i + 1}"${i + 1 === v ? ' selected' : ''}>${i + 1}</option>`).join('');
   // 영업점 = 검색 드롭다운에서 고른 계정(업체명·아이디로 거름) — 접수관리 엑셀 접수와 같은 방식
   let orSel = '';
   const cho = s => [...s].map(c => { const k = c.charCodeAt(0) - 0xAC00; return k >= 0 && k < 11172 ? 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'[Math.floor(k / 588)] : c; }).join('');
@@ -523,19 +522,20 @@
     if (!parseMid(r.url)) return r.url ? '네이버 상품 URL 아님' : 'URL 누락';
     if (r.ourl && !parseOmid(r.ourl)) return '원부 URL은 가격비교 주소만';
     if (r.start !== today() && r.start !== addDays(today(), 1)) return '시작일은 당일·익일만';
-    if (!Number.isInteger(r.days) || r.days < 1 || r.days > TERM_DAYS) return `일수는 1~${TERM_DAYS}만`;
+    if (!Number.isInteger(r.days) || r.days < 1) return '일수는 1일 이상';
     if (!Number.isInteger(r.daily) || r.daily < MIN_DAILY) return `일 목표 최소 ${MIN_DAILY}개`;
     return '';
   }
   const orderAmt = r => (orUser()?.price || 0) * r.days * r.daily;
   const orderRows = () => orderTab === 'one' ? [...$('sh-or-rows').children].map(tr => ({
     kw: tr.querySelector('.or-kw').value.trim(), url: tr.querySelector('.or-url').value.trim(), ourl: tr.querySelector('.or-ourl').value.trim(), off: +tr.querySelector('.or-when').value,
-    start: addDays(today(), +tr.querySelector('.or-when').value), days: +tr.querySelector('.or-days').value, daily: Number(tr.querySelector('.or-daily').value) })) : xRows;
+    start: addDays(today(), +tr.querySelector('.or-when').value), days: Number(tr.querySelector('.or-days').value), daily: Number(tr.querySelector('.or-daily').value) })) : xRows;
   function orAddRow(base = {}) {
     const tr = document.createElement('tr');
     tr.innerHTML = `<td class="or-n"></td><td><input class="or-kw" maxlength="50" placeholder="키워드"></td><td><input class="or-url" maxlength="500" placeholder="상품 URL"></td><td><input class="or-ourl" maxlength="500" placeholder="가격비교 상품만"></td>
-      <td><select class="or-when">${whenOpts(base.off)}</select></td><td><select class="or-days">${termOpts(base.days)}</select></td><td><input class="or-daily" type="number" style="text-align:center"></td>
+      <td><select class="or-when">${whenOpts(base.off)}</select></td><td><input class="or-days" type="number" style="text-align:center"></td><td><input class="or-daily" type="number" style="text-align:center"></td>
       <td class="or-amt"></td><td><button class="act act-del or-del" title="줄 삭제">✕</button></td>`;
+    tr.querySelector('.or-days').value = base.days || TERM_DAYS;
     tr.querySelector('.or-daily').value = base.daily || MIN_DAILY;
     $('sh-or-rows').append(tr);
   }
@@ -547,6 +547,7 @@
       tr.querySelector('.or-n').textContent = i + 1;
       tr.querySelector('.or-url').classList.toggle('bad', !!r.url && !parseMid(r.url));
       tr.querySelector('.or-ourl').classList.toggle('bad', !!r.ourl && !parseOmid(r.ourl));
+      tr.querySelector('.or-days').classList.toggle('bad', !Number.isInteger(r.days) || r.days < 1);
       tr.querySelector('.or-daily').classList.toggle('bad', !Number.isInteger(r.daily) || r.daily < MIN_DAILY);
       tr.querySelector('.or-amt').textContent = errs[i] || !ok ? '-' : won(orderAmt(r)) + '원';
     });
