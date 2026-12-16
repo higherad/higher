@@ -29,7 +29,7 @@
     .ac-bg-agency{background:rgba(34,197,94,.05)}.ac-bg-direct{background:rgba(245,158,11,.05)}.ac-bg-solo{background:rgba(59,130,246,.05)}
     .ac-bg-agency:hover td{background:rgba(34,197,94,.1)!important}.ac-bg-direct:hover td{background:rgba(245,158,11,.1)!important}.ac-bg-solo:hover td{background:rgba(59,130,246,.1)!important}
     .ac-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px}
-    .ac-badge-agency{background:rgba(34,197,94,.15);color:#16a34a}.ac-badge-direct{background:rgba(245,158,11,.15);color:#d97706}.ac-badge-youpfl{background:rgba(168,85,247,.15);color:#9333ea}.ac-badge-solo{background:rgba(59,130,246,.15);color:#2563eb}.ac-badge-sr{background:rgba(225,29,72,.13);color:#e11d48}.ac-badge-etc{background:rgba(100,116,139,.15);color:#475569}
+    .ac-badge-agency{background:rgba(34,197,94,.15);color:#16a34a}.ac-badge-direct{background:rgba(245,158,11,.15);color:#d97706}.ac-badge-youpfl{background:rgba(168,85,247,.15);color:#9333ea}.ac-badge-solo{background:rgba(59,130,246,.15);color:#2563eb}.ac-badge-sr{background:rgba(225,29,72,.13);color:#e11d48}.ac-badge-srp{background:rgba(13,148,136,.13);color:#0d9488}.ac-badge-etc{background:rgba(100,116,139,.15);color:#475569}
     .ac-highlight{background:#fef08a;border-radius:3px;padding:0 1px}
     .ac-no-result{padding:48px;text-align:center;color:var(--muted);font-size:13px;background:#fff;border-radius:14px;border:1px solid var(--border)}
     .ac-save-status{font-size:11px;color:var(--muted);text-align:right;min-height:16px;margin-bottom:16px}
@@ -130,8 +130,8 @@
   const norm =s=>String(s||'').toLowerCase().replace(/\s+/g,'').replace(/[^\w가-힣]/g,'').trim();
   const normT=s=>String(s||'').toLowerCase().replace(/\s+/g,'').trim();
   const fmt  =n=>n?Number(n).toLocaleString():'';
-  const gcls =n=>({대행사:'agency',직광고주:'direct',유입플:'youpfl',SR:'sr',기타:'etc'})[n]||'solo';
-  const COLORS={agency:'34,197,94',direct:'245,158,11',youpfl:'168,85,247',solo:'59,130,246',sr:'225,29,72',etc:'100,116,139'};
+  const gcls =n=>({대행사:'agency',직광고주:'direct',유입플:'youpfl',SR:'sr','플레이스 SR':'srp',기타:'etc'})[n]||'solo';
+  const COLORS={agency:'34,197,94',direct:'245,158,11',youpfl:'168,85,247',solo:'59,130,246',sr:'225,29,72',srp:'13,148,136',etc:'100,116,139'};
   const glbl =n=>n==='SR'?'쇼핑 SR':n; // 저장 데이터의 그룹명은 'SR' 그대로, 표시만 변경
   const esc  =s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
@@ -282,9 +282,15 @@
       else if(t.startsWith('방문미션'))a.vm+=r.goal;
       else if(t.startsWith('kko상품찜'))a.kko+=r.goal;
     });
-    const stores=Object.entries(by).map(([raw,a])=>({name:raw.replace(/\[SR\]|주식회사|\(주\)/g,'').trim(),raw,...a,sum:a.ns+a.np+a.nps+a.na+a.vm+a.kko})).filter(s=>s.sum>0);
-    result.groupSums=result.groupSums.filter(g=>g.name!=='SR');
-    if(stores.length) result.groupSums.push({name:'SR',stores,gSum:stores.reduce((a,s)=>a+s.sum,0)});
+    // 'SR'(표시 '쇼핑 SR') = NP 제외 컬럼, '플레이스 SR' = NP트래픽·NP저장만 — traffic_job.inject_sr과 같게
+    result.groupSums=result.groupSums.filter(g=>g.name!=='SR'&&g.name!=='플레이스 SR');
+    [['SR',['ns','na','vm','kko']],['플레이스 SR',['np','nps']]].forEach(([gname,keep])=>{
+      const stores=Object.entries(by).map(([raw,a])=>{
+        const c={ns:0,np:0,nps:0,na:0,vm:0,kko:0}; keep.forEach(k=>c[k]=a[k]);
+        return {name:raw.replace(/\[SR\]|주식회사|\(주\)/g,'').trim(),raw,...c,sum:keep.reduce((t,k)=>t+a[k],0)};
+      }).filter(s=>s.sum>0);
+      if(stores.length) result.groupSums.push({name:gname,stores,gSum:stores.reduce((a,s)=>a+s.sum,0)});
+    });
     result.total=computeTotal(result.groupSums);
     return result;
   }
