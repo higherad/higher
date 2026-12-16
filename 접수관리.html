@@ -2320,9 +2320,9 @@ window.toggleProdPanel = function(e) {
   }
 
   // 보류(scheduleHold) 캠페인의 모든 탭이 끝났을 때 — 예약 조각이 다 나갔으면(서버가 남긴 scheduleResult) 승인, 아직이면 '분할',
-  // 전부 실패했으면 보류만 풀고 상태 유지(목록 ⚠️ 예약실패로 확인). 반환: 차감 실패 그룹
+  // 전부 실패했으면 보류만 풀고 상태 유지(목록 ⚠️ 예약실패로 확인). 반환: 차감 실패 그룹(deduct=false면 차감할 그룹 — 팝업 열 때 자동 처리는 차감 안 함, 배너 '재시도'로)
   // ponytail: 마지막 조각 완료와 이 처리 사이(1초 안쪽)가 겹치면 '분할'로 남을 수 있음 — 생기면 서버 완료 처리를 트랜잭션으로
-  async function releaseScheduleHold(keys, slotMap) {
+  async function releaseScheduleHold(keys, slotMap, deduct = true) {
     const fresh = await Promise.all(keys.map(k => HI.getCampaign(k)));
     const toActive = [], toSplit = [];
     await Promise.all(keys.map(async (k, i) => {
@@ -2333,7 +2333,7 @@ window.toggleProdPanel = function(e) {
       await HI.updateCampaign(k, { scheduleHold: null, scheduleResult: null });
       updateLocalSlot(k, { scheduleHold: null, scheduleResult: null });
     }));
-    return [...(toActive.length ? await approveSlotsWithBizfit(toActive, slotMap) : []), ...await markScheduledSplit(toSplit)];
+    return [...(toActive.length ? await (deduct ? approveSlotsWithBizfit : approveReadySlots)(toActive, slotMap) : []), ...await markScheduledSplit(toSplit, deduct)];
   }
   // 모든 탭이 끝난 캠페인 — 보류 중인 분할 예약은 releaseScheduleHold, 나머지는 승인+차감
   // 보류 여부는 DB에서 다시 읽음 — 팝업이 잡아 둔 객체는 그 뒤 붙은 scheduleHold를 못 볼 수 있음(실시간 목록이 객체를 통째로 교체)
@@ -2620,7 +2620,7 @@ window.toggleProdPanel = function(e) {
   }
 
   // 예약한 캠페인을 '분할'로 바꾸고(원래 상태는 preScheduleStatus) 배분 고정 + 캐시 차감. 반환: 차감 실패 그룹
-  async function markScheduledSplit(slotKeys) {
+  async function markScheduledSplit(slotKeys, deduct = true) {
     if (!slotKeys.length) return [];
     await userBizfitUidReady;
     const fieldsByKey = new Map();
@@ -2642,6 +2642,7 @@ window.toggleProdPanel = function(e) {
     // bizfitUid별 그룹핑은 approveReadySlots와 동일 로직 재사용(groupFieldsByBizfitUid) — 대행사별 차감은 서로
     // 독립이라 settleBizfitCashBatch가 순차일 이유 없음(approveSlotsWithBizfit과 동일하게 병렬)
     const groups = await groupFieldsByBizfitUid(slotKeys.map(k => slotsByKey.get(k)), fieldsByKey);
+    if (!deduct) return groups;
     const results = await Promise.all(groups.map(async g => ({ g, ok: await settleBizfitCashBatch(g.bizfitUid, g.slots, g.ded, g.yup) })));
     return results.filter(r => !r.ok).map(r => r.g);
   }
@@ -5251,7 +5252,7 @@ window.toggleProdPanel = function(e) {
         });
         const heldReady = initialReady.filter(k => slotMapAll.get(k)?.scheduleHold || allSlots.find(x => x._key === k)?.scheduleHold);
         Promise.all([approveReadySlots(initialReady.filter(k => !heldReady.includes(k)), slotMapAll),
-          heldReady.length ? releaseScheduleHold(heldReady, slotMapAll) : []]).then(([a, b]) => [...a, ...b]).then(pending => {
+          heldReady.length ? releaseScheduleHold(heldReady, slotMapAll, false) : []]).then(([a, b]) => [...a, ...b]).then(pending => {
           if (pending.length) { overlay._deductFailures.push(...pending); overlay._renderDeductFailures(); }
           renderReceipts(false);
           lockDoneButtons();
