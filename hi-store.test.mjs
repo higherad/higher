@@ -168,7 +168,7 @@ assert.equal(tree.hi.campaigns.closed[f1._key].endDate, '2026-10-14', '종료일
 // ── 일 목표 분할 표시: 승인 때 고정한 값이 있을 때만 ──
 assert.equal(HI.dailySplitHtml({ dailyTarget: 100, days: 3 }), '', '승인 전(고정값 없음)은 표시 안 함');
 const splitHtml = HI.dailySplitHtml({ dailyTarget: 100, days: 3, yupflTarget: 35, deductTarget: 90, createdAt: '2026-10-01T00:00:00.000Z' });
-assert.ok(splitHtml.includes('일반 35') && splitHtml.includes('유입플 35') && splitHtml.includes('차감 30'), splitHtml);
+assert.ok(splitHtml.includes('리워드 35') && splitHtml.includes('유입플 35') && splitHtml.includes('차감 30'), splitHtml);
 
 // ── 순위키워드 분류: 만들 때(대기부터) 저장, 없으면 접수·승인 때 1회, 이후 설정이 바뀌어도 유지 ──
 const cats = [{ name: '맛집', keywords: ['맛집', '식당'] }, { name: '병원', keywords: ['피부과'] }];
@@ -240,13 +240,14 @@ assert.equal(tree.hi.cost_snapshots.g1.total, 100, '고정 금액 유지');
   assert.equal(o.length, 6, '행 수 그대로');
 }
 assert.equal(HI.esc('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
-// 일 목표 분할 표시 — 전부 유입플이면 상품별 수량(풀스택[개별]은 고정 비율, 그 밖은 캠페인 타입 상품 이름), 섞이면 일반·유입플
+// 일 목표 분할 표시 — 전부 유입플이면 상품별 수량(풀스택[개별]은 고정 비율, 그 밖은 캠페인 타입 상품 이름), 섞이면 리워드(캠페인 타입 이름)·업체명
 {
   const base = { createdAt: '2026-11-12T00:00:00.000Z', dailyTarget: 100, days: 7 };
   const txt = s => HI.dailySplitHtml({ ...base, ...s }).replace(/<[^>]+>/g, '');
   assert.equal(txt({ yupflTarget: 100, yupflByVendor: { 풀스택: 100 }, fullstackFix: [{ name: '기본(로그인O)', ratio: 0.55 }, { name: '카톡(길찾기)', ratio: 0.45 }] }), '기본 55 · 카톡(길찾기) 45');
   assert.equal(txt({ yupflTarget: 100, yupflByVendor: { 부산: 100 }, vendorProducts: { 부산: ['부산'] } }), '부산 100');
   assert.equal(txt({ yupflTarget: 90, yupflByVendor: { 부산: 90 }, vendorProducts: { 부산: ['저장'] }, deductTarget: 70 }), '저장 90 · 차감 10');
-  assert.equal(txt({ yupflTarget: 50, yupflByVendor: { 풀스택: 50 } }), '일반 50 · 유입플 50');
+  assert.equal(txt({ yupflTarget: 50, yupflByVendor: { 풀스택: 50 } }), '리워드 50 · 풀스택 50');
+  assert.equal(txt({ yupflTarget: 100, yupflByVendor: { 풀스택: 100 }, fullstackFix: [{ name: '알림받기(XN-F)', ratio: 0.6 }, { name: '테스트A(XU)', ratio: 0.4 }] }), '알림받기 60 · 테스트A 40', '사이트 코드 뗌');
 }
 console.log('hi-store 자가검사 통과');
