@@ -392,11 +392,11 @@ export function remainingAfterCancel(slot, canceledDates, keptDates) {
 }
 
 // ════════════════════════════════════════════════════════════
-// 풀스텍 상품 = [배지 짧은 이름, 사이트 프리셋, 로그인 가능(검색 유입)] — 시트 분류 열·배지 순서도 이 순서. 시트 분류·가이드_접수·풀스택 탭 공용
+// 풀스텍 상품 = [배지 짧은 이름, 사이트 프리셋, 로그인 가능(검색 유입), 사이트 상품 코드(테스트 상품 — 선택 목록에 붙여 사이트 이름과 헷갈리지 않게)] — 시트 분류 열·배지 순서도 이 순서. 시트 분류·가이드_접수·풀스택 탭 공용
 export const FULL_PRODS = [['기본', 'basic', 1], ['둘러보고', 'browse', 1], ['카톡(길찾기)', 'kakao_route'], ['카톡(공유)', 'kakao_share'],
   ['길찾기', 'action', 1], ['지도', 'map'], ['인스타', 'insta_vendor'], ['저장', 'save'], ['리뷰', 'react'],
-  ['블로그', 'external'], ['필터', 'filter', 1], ['근처', 'near', 1], ['AI', 'ai_home'], ['AI(길찾기)', 'ai_route'],
-  ['알림받기', 'xn_notify'], ['재방문', 'xn_revisit'], ['오래된계정', 'xn_trust'], ['손님층', 'xn_demo'], ['업체명', 'xn_name'], ['지도앱', 'xn_mapapp']];
+  ['블로그', 'external'], ['필터', 'filter', 1], ['근처', 'near', 1], ['AI', 'ai_home'], ['AI(길찾기)', 'ai_route'], ['테스트A', 'spread', 0, 'XU'],
+  ['알림받기', 'xn_notify', 0, 'XN-F'], ['재방문', 'xn_revisit', 0, 'XN-R'], ['오래된계정', 'xn_trust', 0, 'XN-T'], ['손님층', 'xn_demo', 0, 'XN-G'], ['업체명', 'xn_name', 0, 'XN-N'], ['지도앱', 'xn_mapapp', 0, 'XN-M']];
 export const FS_FIX_NOTE = '풀스택[개별]';
 
 // 풀스택 접수 양식(풀스택[개별], 접수관리 엑셀 접수 창·진행현황 상단 버튼) — 기본 양식 + 하루 키워드 수 + 상품·분할 4쌍 + 세부조정 5열, 2~101행 선택창(비고·상품·세부조정)·정수 검사(분할).
@@ -421,7 +421,7 @@ export function downloadFullstackTemplate() {
   XLSX.utils.book_append_sheet(wb, ws, '접수');
   const col = i => XLSX.utils.encode_col(i), rng = i => `${col(i)}2:${col(i)}${FS_FORM_ROWS}`;
   // 로그인 가능한 상품은 O/X를 골라야 함(이름에 '로그인O'가 없으면 로그인 안 함 — fullstackVariants)
-  const names = FULL_PRODS.flatMap(([k, , login]) => login ? [`${k}(로그인O)`, `${k}(로그인X)`] : [k]);
+  const names = FULL_PRODS.flatMap(([k, , login, code]) => login ? [`${k}(로그인O)`, `${k}(로그인X)`] : [code ? `${k}(${code})` : k]);
   const ratios = ['90:10','80:20','70:30','60:40','50:50','40:60','30:70','20:80','10:90'];
   // 비고는 다른 업체명도 쓸 수 있게 경고만, 상품은 목록 밖이면 막음
   const dv = (sqref, list, strict) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1"${strict ? '' : ' errorStyle="warning"'} sqref="${sqref}"><formula1>"${list.join(',')}"</formula1></dataValidation>`;
@@ -654,7 +654,7 @@ const HI = {
       const fix = list(s.fullstackFix), q = fix.map(p => Math.floor(n * p.ratio));
       for (let i = 0, left = n - q.reduce((a, b) => a + b, 0); left > 0 && q.length; i = (i + 1) % q.length, left--) q[i]++;
       const byName = {};
-      fix.forEach((p, i) => { const k = String(p.name).replace(/\(로그인[OX]\)$/, ''); byName[k] = (byName[k] || 0) + q[i]; });
+      fix.forEach((p, i) => { const k = String(p.name).replace(/\((로그인[OX]|X[A-Z]?-?[A-Z])\)$/, ''); byName[k] = (byName[k] || 0) + q[i]; });
       return Object.entries(byName).filter(([, c]) => c > 0).map(([name, c]) => ({ name, n: c, kind: 'yupfl', vendor: '풀스택' }));
     };
     const site = list(s.fullstackDaily).filter(d => d && d.n > 0).map(d => ({ name: d.name, n: d.n, kind: 'yupfl', vendor: '풀스택' }));
