@@ -677,6 +677,7 @@ const HI = {
       return Object.entries(byName).filter(([, c]) => c > 0).map(([name, c]) => ({ name, n: c, kind: 'yupfl', vendor: '풀스택' }));
     };
     const site = list(s.fullstackDaily).filter(d => d && d.n > 0).map(d => ({ name: d.name, n: d.n, kind: 'yupfl', vendor: '풀스택' }));
+    if (s.fsRevived) return site; // 분할 종료 뒤 풀스택 사이트에 직접 이어 넣은 캠페인 — 리워드는 끝났고 풀스택만 진행 중
     if (s.yupflTarget == null) return s.fullstackFix ? fixParts(s.dailyTarget) : [];
     const yup = s.yupflTarget, ded = Math.round((s.deductTarget || 0) / (s.days || 1));
     const normal = Math.max(0, s.dailyTarget - yup - ded);

@@ -945,7 +945,7 @@ window.toggleProdPanel = function(e) {
   const unapprovePatch = key => {
     const s = allSlots.find(x => x._key === key);
     if (s?.status !== 'active' && s?.status !== 'expired') return {};
-    return { campaignType: null, campaignTypeShown: null, fullstackType: null, fullstackShown: null, fullstackDaily: null, bizfitDaily: null, busanDaily: null, yupflTarget: null, yupflByVendor: null, yupflAmount: null, vendorProducts: null,
+    return { campaignType: null, campaignTypeShown: null, fullstackType: null, fullstackShown: null, fullstackDaily: null, bizfitDaily: null, busanDaily: null, fsRevived: null, fsMemoPending: null, yupflTarget: null, yupflByVendor: null, yupflAmount: null, vendorProducts: null,
       ...(s.yupflRatio?.auto ? { yupflRatio: null } : {}),
       ...(s.status === 'expired' ? { scheduleFailed: null, normalDoneProducts: null } : {}) };
   };
@@ -4955,7 +4955,7 @@ window.toggleProdPanel = function(e) {
           // 이 탭 몫의 이름만 normalDoneProducts에서 빼고, 다른 탭(찰리/블로그 등) 완료기록은 그대로 둔다.
           const remaining = (s.normalDoneProducts || []).filter(n => !doneNames.has(n));
           const patch = { normalDoneProducts: remaining.length ? remaining : null };
-          if (s.status === 'active') patch.status = 'accepted';
+          if (s.status === 'active') Object.assign(patch, { status: 'accepted', fsRevived: null, fsMemoPending: null });
           await HI.updateCampaign(s._key, patch);
           // target(모달 스냅샷)의 객체를 직접 고쳐야 재렌더에 반영됨(allSlots는 실시간 리스너가 통째로
           // 교체해버려 target과 참조가 어긋날 수 있음) — updateLocalSlot(allSlots)도 배경 목록용으로 같이 갱신.
@@ -5014,7 +5014,7 @@ window.toggleProdPanel = function(e) {
           const resetSlots = candidates.filter(s => !failedKeys.has(keyOf(s.mid, startOf(s))));
           await Promise.all(resetSlots.map(async s => {
             const patch = { fullstackOrder: null, fullstackShown: null, fullstackDaily: null };
-            if (s.status === 'active') patch.status = 'accepted';
+            if (s.status === 'active') Object.assign(patch, { status: 'accepted', fsRevived: null, fsMemoPending: null });
             await HI.updateCampaign(s._key, patch);
             Object.assign(s, patch);
             updateLocalSlot(s._key, patch);
@@ -5056,7 +5056,7 @@ window.toggleProdPanel = function(e) {
           await Promise.all(resetSlots.map(async s => {
             const vo = { ...(s.vendorOrders || {}) }; delete vo[tab.vendor];
             const patch = { vendorOrders: Object.keys(vo).length ? vo : null };
-            if (s.status === 'active') patch.status = 'accepted';
+            if (s.status === 'active') Object.assign(patch, { status: 'accepted', fsRevived: null, fsMemoPending: null });
             await HI.updateCampaign(s._key, patch);
             Object.assign(s, patch);
             updateLocalSlot(s._key, patch);
@@ -7646,8 +7646,8 @@ window.toggleProdPanel = function(e) {
         }
         const noBiz = bizRows.filter(r => !items.some(x => x.kind === 'biz' && x.mid === r.mid && x.agency === r.agency));
         if (noBiz.length) notes.push('비즈핏 진행중 없음(영업점 이름이 대행사와 같은 것만 찾음): ' + noBiz.map(r => `${r.agency} ${r.name}(${r.mid})`).join(', '));
-        // ② 풀스택 — MID + 시작일 정확히 같은 것만
-        const keys = rows.filter(r => r.start).map(r => [r.mid, r.start]);
+        // ② 풀스택 — MID + 시작일 정확히 같은 것만(분할 종료 뒤 직접 이어 넣어 되살린 캠페인은 그 주문의 시작일로도)
+        const keys = rows.filter(r => r.start).flatMap(r => [[r.mid, r.start], ...allSlots.filter(c => c.mid === r.mid && c.startDate === r.start && c.fsRevived && c.status === 'active' && c.fullstackOrder?.start).map(c => [c.mid, c.fullstackOrder.start])]);
         if (keys.length) {
           const t = await HI.fullstack('targets', { keys });
           (t.campaigns || []).forEach(c => items.push({ kind: 'fsCamp', id: c.seq, mid: c.mid, name: c.name, text: `${c.orderNo} · 일 ${c.daily}건 · ${c.start}~${c.end} · ${c.state}` }));
