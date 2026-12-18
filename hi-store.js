@@ -173,6 +173,9 @@ async function callServer(path, body) {
 async function sendTelegram(message) {
   try { await callServer('/notify', { message }); } catch (e) { console.warn('텔레그램 알림 실패:', e); }
 }
+// VAT 포함 금액 = 올림(전 화면·봇 settlement.py 공통). 합계는 정산 묶음별로 올림한 값을 더함 — 고객 안내 입금액 합과 맞추려고
+const vatOf = a => Math.ceil(Math.round(a * 110) / 100);
+
 // 접수 알림(텔레그램·카톡 공용) — 아이콘(📄 개별·📚 엑셀)만으로 구분, 2줄
 // 단가 · 전체 목표 · 충전(금액, VAT 별도) · 입금(VAT 포함). 단가는 첫 캠페인 기준
 function receiptMessage(icon, slots) {
@@ -182,7 +185,7 @@ function receiptMessage(icon, slots) {
   const md  = `${String(kst.getUTCMonth() + 1).padStart(2, '0')}/${String(kst.getUTCDate()).padStart(2, '0')}`;
   const won = n => `${Math.round(n).toLocaleString()}원`;
   return `${icon} ${md} 접수 · ${slots[0].agencyId || '-'} · ${slots.length}건
-💲 ${won(slots[0].unitPrice || 0)} x 📦 ${totalTarget.toLocaleString()}개 = 충전 ${won(amount)} / 입금 ${won(amount * 1.1)}`;
+💲 ${won(slots[0].unitPrice || 0)} x 📦 ${totalTarget.toLocaleString()}개 = 충전 ${won(amount)} / 입금 ${won(vatOf(amount))}`;
 }
 
 // ── 공유 실시간 캐시 ─────────────────────────────────────────
@@ -442,6 +445,22 @@ export function downloadFullstackTemplate() {
 
 const HI = {
   FULL_PRODS, FS_FIX_NOTE, downloadFullstackTemplate,
+  vat: vatOf,
+  // 입금 안내 복사 문구(정산관리·쇼핑관리, 도구모음 단가 계산기와 같은 형식)
+  // parts = 단가별 {goal, unit, gross(환불 전 금액)}, refund = 환불 합계, dep = 입금액(묶음별 올림 합)
+  settleMsg({ camp, parts, refund = 0, dep }) {
+    const w = n => `${Math.round(n).toLocaleString()}원`, gross = parts.reduce((a, p) => a + p.gross, 0);
+    const L = [`• 캠페인 수: ${camp.toLocaleString()}건`];
+    // 목표 × 단가 = 금액이 맞을 때만 계산식, 아니면(옛 데이터 등) 목표·단가·금액 따로
+    if (parts.length && parts.every(p => Math.round(p.goal * p.unit) === Math.round(p.gross)))
+      parts.forEach(p => L.push(`• ${parts.length > 1 ? '' : '전체 목표: '}${p.goal.toLocaleString()}개 × ${w(p.unit)} = ${w(p.gross)} (VAT 별도)`));
+    else {
+      L.push(`• 전체 목표: ${parts.reduce((a, p) => a + p.goal, 0).toLocaleString()}개`, `• 단가: ${parts.map(p => w(p.unit)).join(' / ') || '-'}`);
+      if (!refund) L.push(`• 금액: ${w(gross)} (VAT 별도)`);
+    }
+    if (refund) L.push(`• 환불 금액: -${w(refund)}`, `• 금액: ${w(Math.max(0, gross - refund))} (VAT 별도)`);
+    return `${L.join('\n')}\n\n• 은행: IBK기업은행\n• 계좌: 666-045450-04-013\n• 예금주: 주식회사 하이어애드\n• 입금액: ${w(dep)} (VAT 포함)\n\n확인 후 입금 부탁드립니다.`;
+  },
   // HTML 특수문자 이스케이프(화면 표시용)
   esc: v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   // 직원 전용 서버(higherad-direct-proxy 등) 호출용 로그인 토큰 헤더

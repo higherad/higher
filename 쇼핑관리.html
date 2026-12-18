@@ -349,7 +349,7 @@
 
 <script>
 (() => {
-  const TERM_DAYS = 7, MAX_QTY = 500, MIN_DAILY = 10, VAT = 1.1;
+  const TERM_DAYS = 7, MAX_QTY = 500, MIN_DAILY = 10;
   const $ = id => document.getElementById(id);
   // 잘린 칸은 마우스 올리면 전체 글자
   $('shop-page').addEventListener('mouseover', e => { const td = e.target.closest('td'); if (td && !td.title && td.scrollWidth > td.clientWidth) td.title = td.innerText; });
@@ -365,6 +365,8 @@
   // 정산 금액 = 발급 금액 - 중단 슬롯 환불액(refund) - 추가 환불(adj = 정산 '환불' 버튼, autoAdj = 환불 등록 자동 차감, 하이어 청구 쪽)
   const refundOf = is => (is.refund || 0) + (is.adj || 0) + (is.autoAdj || 0);
   const billOf = is => is.qty * is.price - refundOf(is);
+  // 입금액(VAT 포함) 합 = 정산 묶음(입금할 쪽 + 발급일)별로 올림(HI.vat)해서 더함 — 고객 안내 입금액과 같게
+  const vatSum = L => { const g = {}; L.forEach(is => { const k = `${is.dist || is.userId}|${is.at.slice(0, 10)}`; g[k] = (g[k] || 0) + billOf(is); }); return Object.values(g).reduce((a, v) => a + HI.vat(v), 0); };
   // 한 번에 들어온 엑셀 접수(같은 batch) = 정산 한 줄 — 개별 접수(batch 없음)는 발급 건 하나씩. 줄 = 발급 건 배열(정렬 순서 유지)
   const byBatch = L => { const out = [], seen = {};
     L.forEach(is => { const k = is.batch && `${is.userId}|${is.batch}`; if (k && seen[k]) return void seen[k].push(is); const g = [is]; out.push(g); if (k) seen[k] = g; });
@@ -787,9 +789,9 @@
     const paidToday = live.filter(is => (is.paidAt || '').slice(0, 10) === today()), paidDay = paidToday.reduce((a, is) => a + billOf(is), 0);
     const tot = live.reduce((a, is) => a + billOf(is), 0), day = todays.reduce((a, is) => a + billOf(is), 0), due = unpaid.reduce((a, is) => a + billOf(is), 0);
     const card = (cls, label, v, sub, click = '') => `<div class="sum-card ${cls}${click ? ' clickable' : ''}"${click ? ` onclick="${click}"` : ''}><div class="sc-label">${label}</div><div class="sc-value">${won(v)}<small>원</small></div><div class="sc-sub">${sub}</div></div>`;
-    $('sh-settle-stats').innerHTML = card('month', '총 매출액(VAT 별도)', tot, `${live.length}건 전체`, 'shopMonthPopup()') + card('month', '총 입금액(VAT 포함)', Math.round(tot * VAT), 'VAT 10% 포함', 'shopTotalPopup()')
-      + card('today', `당일 매출액 (${today()})`, day, `${todays.length}건 접수`) + card('today', '당일 입금액', Math.round(paidDay * VAT), `오늘 입금 확인 ${paidToday.length}건 · VAT 포함`)
-      + card('due', '미입금(VAT 포함)', Math.round(due * VAT), `${unpaid.length}건`);
+    $('sh-settle-stats').innerHTML = card('month', '총 매출액(VAT 별도)', tot, `${live.length}건 전체`, 'shopMonthPopup()') + card('month', '총 입금액(VAT 포함)', vatSum(live), 'VAT 10% 포함', 'shopTotalPopup()')
+      + card('today', `당일 매출액 (${today()})`, day, `${todays.length}건 접수`) + card('today', '당일 입금액', vatSum(paidToday), `오늘 입금 확인 ${paidToday.length}건 · VAT 포함`)
+      + card('due', '미입금(VAT 포함)', vatSum(unpaid), `${unpaid.length}건`);
     settleShown = rows;
     const shownKeys = new Set(rows.map(slotKey));
     [...SPICK].forEach(k => shownKeys.has(k) || SPICK.delete(k));
@@ -810,7 +812,7 @@
     // 접수번호는 펼친 줄에만(묶음 줄은 빈 칸)
     const noCell = L => `<td style="font-size:11px;color:var(--text2);white-space:normal;line-height:1.4">${noLabel(issueNos(L))}</td>`;
     const issueCells = g => { const b = gSum(g, billOf), rf = gSum(g, refundOf); return `<td style="font-size:11px">${md(g[0].at)}</td>${noCell(g)}<td>${agencyCell(userOf(g[0].userId))}</td>
-        <td>${units(g)}</td><td>${gSum(g, is => is.qty)}건</td><td>${gSum(g, goalOf).toLocaleString()}</td><td>${won(b)}원</td><td>${won(Math.round(b * VAT))}원</td>
+        <td>${units(g)}</td><td>${gSum(g, is => is.qty)}건</td><td>${gSum(g, goalOf).toLocaleString()}</td><td>${won(b)}원</td><td>${won(HI.vat(b))}원</td>
         <td style="color:var(--danger)">${rf ? won(rf) + '원' : '-'}</td><td></td><td></td><td></td><td></td>`; };
     const box = keys => `<input type="checkbox" class="sh-sc" data-k="${esc(keys.join(','))}"${keys.every(k => SPICK.has(k)) ? ' checked' : ''}>`;
     $('sh-settle-rows').innerHTML = pageOf(items, 'sh-settle', renderSettle).map(it => {
@@ -820,7 +822,7 @@
       const tgl = on => on ? 'background:#f1f5f9;color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15)' : '';
       return `<tr class="grp" data-g="s|${esc(it.k)}"><td>${box(L.map(slotKey))}</td><td>${md(it.date)}<br><span class="tg" style="font-size:11px">${byBatch(L).length}건 ${open ? '▾' : '▸'}</span></td><td></td>
         <td>${agencyCell(userOf(it.payer))}</td><td>${units(L)}</td><td>${L.reduce((a, x) => a + x.qty, 0)}건</td><td>${L.reduce((a, x) => a + goalOf(x), 0).toLocaleString()}</td>
-        <td style="font-weight:700;color:var(--accent)">${won(b)}원</td><td style="font-weight:700;color:var(--info)">${won(Math.round(b * VAT))}원</td>
+        <td style="font-weight:700;color:var(--accent)">${won(b)}원</td><td style="font-weight:700;color:var(--info)">${won(HI.vat(b))}원</td>
         <td style="color:var(--danger);font-weight:700">${rf ? won(rf) + '원' : '-'}</td>
         <td>${allPaid ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-w">미정산</span>'}</td>
         <td>${staffCell(S.chargedBy, S.chargedAt)}</td><td>${allPaid ? staffCell(lastPaid.paidBy || '-', lastPaid.paidAt) : '<span class="muted">-</span>'}</td>
@@ -869,21 +871,22 @@
       <div class="sp-footer"><button class="btn-go sh-reg-charge" style="padding:8px 16px">충전 신청</button><button class="btn-close-sp">닫기</button></div></div>`;
     const body = ov.querySelector('.reg-body');
     order.forEach(p => {
-      const list = groups[p], qty = list.reduce((a, is) => a + is.qty, 0), amt = list.reduce((a, is) => a + billOf(is), 0), dep = Math.round(amt * VAT), rf = list.reduce((a, is) => a + refundOf(is), 0);
+      const list = groups[p], qty = list.reduce((a, is) => a + is.qty, 0), amt = list.reduce((a, is) => a + billOf(is), 0), dep = vatSum(list), rf = list.reduce((a, is) => a + refundOf(is), 0);
       const goal = is => is.qty * termDays(is) * dailyOf(is), totalGoal = list.reduce((a, is) => a + goal(is), 0);
-      const units = [...new Set(list.map(is => is.unitShown).filter(Boolean))].sort((a, b) => a - b);
       const block = document.createElement('div');
       block.className = 'agency-block';
       block.innerHTML = `<div class="agency-hd"><div><div class="aname">${esc(userOf(p).company)}${userOf(p).role === 'dist' ? ' (총판)' : ''}</div><div class="ameta">총 ${qty.toLocaleString()}건 · 전체 목표 ${totalGoal.toLocaleString()}건</div></div><button class="agency-copy-btn">복사</button></div>
         <div style="overflow-x:auto"><table class="ag-table"><thead><tr><th>접수일시</th><th>광고주</th><th>캠페인 수</th><th>전체 목표 합산</th><th>단가(원)</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th><th>환불 금액</th><th>상태</th></tr></thead><tbody>
-        ${byBatch(list).map(g => ({ ...g[0], qty: gSum(g, is => is.qty), paidAt: g.every(x => x.paidAt) ? g[0].paidAt || '1' : '', _g: g })).map(is => `<tr><td>${esc(is.at)}</td><td>${esc(userOf(is.userId).company)}</td><td>${is.qty}</td><td>${gSum(is._g, goal).toLocaleString()}</td><td>${[...new Set(is._g.map(x => x.unitShown).filter(Boolean))].map(won).join(' / ') || '-'}</td><td><b>${won(gSum(is._g, billOf))}</b></td><td style="color:var(--info);font-weight:700">${won(Math.round(gSum(is._g, billOf) * VAT))}</td><td style="${gSum(is._g, refundOf) ? 'color:#dc2626;font-weight:700' : ''}">${gSum(is._g, refundOf) ? won(gSum(is._g, refundOf)) : '-'}</td><td>${is.paidAt ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-w">미정산</span>'}</td></tr>`).join('')}
+        ${byBatch(list).map(g => ({ ...g[0], qty: gSum(g, is => is.qty), paidAt: g.every(x => x.paidAt) ? g[0].paidAt || '1' : '', _g: g })).map(is => `<tr><td>${esc(is.at)}</td><td>${esc(userOf(is.userId).company)}</td><td>${is.qty}</td><td>${gSum(is._g, goal).toLocaleString()}</td><td>${[...new Set(is._g.map(x => x.unitShown).filter(Boolean))].map(won).join(' / ') || '-'}</td><td><b>${won(gSum(is._g, billOf))}</b></td><td style="color:var(--info);font-weight:700">${won(HI.vat(gSum(is._g, billOf)))}</td><td style="${gSum(is._g, refundOf) ? 'color:#dc2626;font-weight:700' : ''}">${gSum(is._g, refundOf) ? won(gSum(is._g, refundOf)) : '-'}</td><td>${is.paidAt ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-w">미정산</span>'}</td></tr>`).join('')}
         </tbody></table></div>
         <div class="agency-ft"><span>정산 합계 <b>${won(amt)}원</b></span><span>입금 합계 <b>${won(dep)}원</b></span>${rf ? `<span style="color:var(--danger)">환불 <b style="color:var(--danger)">${won(rf)}원</b></span>` : ''}<span class="charge-cell" style="margin-left:auto"></span></div>`;
       block.dataset.payer = p; block.dataset.amount = amt;
       const amts = {}; list.forEach(is => { const k = settleKey(p, is.at.slice(0, 10)); amts[k] = (amts[k] || 0) + billOf(is); }); block.dataset.amts = JSON.stringify(amts);  // 묶음별 충전액 기록용
       block.querySelector('.agency-copy-btn').onclick = function () {
-        const msg = `• 캠페인 수: ${qty.toLocaleString()}건\n• 전체 목표: ${totalGoal.toLocaleString()}개\n\n• 단가: ${units.map(v => won(v) + '원').join(' / ') || '-'}\n${rf ? `• 환불 금액: -${won(rf)}원\n` : ''}• 금액: ${won(amt)}원 (VAT 별도)\n\n• 입금액: ${won(dep)}원 (VAT 포함)`
-          + '\n\n주식회사 하이어애드\n666-045450-04-013\nIBK기업은행\n\n확인 후 입금 부탁드립니다.';
+        // 단가별로 목표·환불 전 금액 합산
+        const byUnit = {};
+        list.forEach(is => { const p = byUnit[is.unitShown] = byUnit[is.unitShown] || { goal: 0, unit: is.unitShown || 0, gross: 0 }; p.goal += goal(is); p.gross += is.qty * is.price; });
+        const msg = HI.settleMsg({ camp: qty, parts: Object.values(byUnit).sort((a, b) => a.unit - b.unit), refund: rf, dep });
         navigator.clipboard.writeText(msg).then(() => { this.classList.add('ok'); this.textContent = '✓ 복사됨'; setTimeout(() => { this.classList.remove('ok'); this.textContent = '복사'; }, 1500); });
       };
       body.appendChild(block);
@@ -899,9 +902,10 @@
     const g = {};
     ISSUES.filter(is => !is.revokedAt).forEach(is => {
       const k = keyOf(is); if (!k) return;
-      (g[k] = g[k] || { count: 0, qty: 0, amt: 0 });
-      g[k].count++; g[k].qty += is.qty; g[k].amt += billOf(is);
+      (g[k] = g[k] || { count: 0, qty: 0, amt: 0, L: [] });
+      g[k].count++; g[k].qty += is.qty; g[k].amt += billOf(is); g[k].L.push(is);
     });
+    Object.values(g).forEach(v => { v.dep = vatSum(v.L); });
     return g;
   }
   function popup(title, sub, cards, section, head, rows, perPage) {
@@ -930,21 +934,21 @@
     ov.querySelector('.pp-pg').addEventListener('click', e => { const b = e.target.closest('[data-pg]'); if (b) { cur = +b.dataset.pg; draw(); } });
     draw();
   }
-  const amtRow = (k, v) => `<tr><td style="font-weight:600">${k}</td><td>${v.count}건</td><td>${v.qty.toLocaleString()}개</td><td style="font-weight:700;color:var(--accent)">${won(v.amt)}원</td><td style="font-weight:700;color:var(--info)">${won(Math.round(v.amt * VAT))}원</td></tr>`;
+  const amtRow = (k, v) => `<tr><td style="font-weight:600">${k}</td><td>${v.count}건</td><td>${v.qty.toLocaleString()}개</td><td style="font-weight:700;color:var(--accent)">${won(v.amt)}원</td><td style="font-weight:700;color:var(--info)">${won(v.dep)}원</td></tr>`;
   window.shopMonthPopup = () => {
     const ym = today().slice(0, 7), m = +ym.slice(5) + '월';
     const byDay = groupBy(is => is.at.slice(0, 7) === ym ? is.at.slice(0, 10) : '');
-    const sum = Object.values(byDay).reduce((a, v) => a + v.amt, 0);
+    const sum = Object.values(byDay).reduce((a, v) => a + v.amt, 0), dep = Object.values(byDay).reduce((a, v) => a + v.dep, 0);
     popup(`${ym.slice(0, 4)}년 ${m} 정산 현황`, `${ym} · 일자별 합산`,
-      [['c-green', `${m} 매출액(VAT 별도)`, sum, 'var(--accent)'], ['c-blue', `${m} 입금액(VAT 포함)`, Math.round(sum * VAT), 'var(--info)']],
+      [['c-green', `${m} 매출액(VAT 별도)`, sum, 'var(--accent)'], ['c-blue', `${m} 입금액(VAT 포함)`, dep, 'var(--info)']],
       '일자별 합산', ['날짜', '발급 건수', '캠페인 수', '정산 금액(VAT 별도)', '입금액(VAT 포함)'],
       Object.keys(byDay).sort().reverse().map(d => amtRow(d, byDay[d])), 12);
   };
   window.shopTotalPopup = () => {
     const byMonth = groupBy(is => is.at.slice(0, 7));
-    const sum = Object.values(byMonth).reduce((a, v) => a + v.amt, 0);
+    const sum = Object.values(byMonth).reduce((a, v) => a + v.amt, 0), dep = Object.values(byMonth).reduce((a, v) => a + v.dep, 0);
     popup('전체 정산 합산', '전체 기간 · 모든 광고주 합산',
-      [['c-green', '총 매출액(VAT 별도)', sum, 'var(--accent)'], ['c-blue', '총 입금액(VAT 포함)', Math.round(sum * VAT), 'var(--info)']],
+      [['c-green', '총 매출액(VAT 별도)', sum, 'var(--accent)'], ['c-blue', '총 입금액(VAT 포함)', dep, 'var(--info)']],
       '월별 합산', ['월', '발급 건수', '캠페인 수', '정산 금액(VAT 별도)', '입금액(VAT 포함)'],
       Object.keys(byMonth).sort().reverse().map(m => amtRow(m, byMonth[m])), 1000);
   };
@@ -1196,7 +1200,7 @@
     const totalTarget = active.reduce((a, x) => a + termDays(x) * dailyOf(x), 0);
     const live = shopIssuesOf(u).filter(x => !x.revokedAt), total = live.reduce((a, x) => a + billOf(x), 0), unpaid = live.reduce((a, x) => a + (x.paidAt ? 0 : billOf(x)), 0);
     const byMonth = {};
-    live.forEach(x => { const m = x.at.slice(0, 7), v = byMonth[m] = byMonth[m] || { count: 0, target: 0, amt: 0 }; v.count += x.qty; v.target += x.qty * termDays(x) * dailyOf(x); v.amt += billOf(x); });
+    live.forEach(x => { const m = x.at.slice(0, 7), v = byMonth[m] = byMonth[m] || { count: 0, target: 0, amt: 0, L: [] }; v.count += x.qty; v.target += x.qty * termDays(x) * dailyOf(x); v.amt += billOf(x); v.L.push(x); });
     const card = (c, l, v, unit, col) => `<div class="sp-card ${c}"><div class="sp-card-label">${l}</div><div class="sp-card-value" style="color:${col}">${v.toLocaleString()}<small style="font-size:12px;font-weight:400;color:var(--muted)"> ${unit}</small></div></div>`;
     const ov = document.createElement('div');
     ov.className = 'sp-overlay';
@@ -1205,12 +1209,12 @@
       <div class="sp-sub">아이디: ${esc(u.id)} · 단가: ${won(u.price)}원/개${u.parent ? ' · 금액은 총판 청구 기준' : ''}</div>
       <div class="sp-cards" style="grid-template-columns:repeat(5,1fr)">
         ${card('c-green', '진행중 캠페인', active.length, '건', 'var(--accent)')}${card('c-green', '전체 목표', totalTarget, '개', 'var(--accent)')}
-        ${card('c-blue', '누적 정산 금액(VAT 별도)', total, '원', 'var(--info)')}${card('c-blue', '누적 입금액(VAT 포함)', Math.round(total * VAT), '원', 'var(--info)')}
+        ${card('c-blue', '누적 정산 금액(VAT 별도)', total, '원', 'var(--info)')}${card('c-blue', '누적 입금액(VAT 포함)', vatSum(live), '원', 'var(--info)')}
         ${card('', '미입금(VAT 별도)', unpaid, '원', unpaid ? 'var(--danger)' : 'var(--text)')}
       </div>
       <div class="sp-section">월별 정산 현황</div>
       <div class="tbl-wrap" data-card="월" style="border:0;border-radius:0"><table class="sp-tbl"><thead><tr><th>월</th><th>캠페인 수</th><th>월별 목표 합산</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th></tr></thead>
-        <tbody>${Object.keys(byMonth).sort().reverse().map(m => `<tr><td style="font-weight:600">${m}</td><td>${byMonth[m].count}</td><td>${byMonth[m].target.toLocaleString()}</td><td style="font-weight:700;color:var(--accent)">${won(byMonth[m].amt)}원</td><td style="font-weight:700;color:var(--info)">${won(Math.round(byMonth[m].amt * VAT))}원</td></tr>`).join('')
+        <tbody>${Object.keys(byMonth).sort().reverse().map(m => `<tr><td style="font-weight:600">${m}</td><td>${byMonth[m].count}</td><td>${byMonth[m].target.toLocaleString()}</td><td style="font-weight:700;color:var(--accent)">${won(byMonth[m].amt)}원</td><td style="font-weight:700;color:var(--info)">${won(vatSum(byMonth[m].L))}원</td></tr>`).join('')
           || '<tr><td colspan="5" style="color:var(--muted);padding:16px;text-align:center">데이터 없음</td></tr>'}</tbody></table></div>
       <div class="sp-footer"><button class="btn-close-sp">닫기</button></div></div>`;
     ov.addEventListener('click', e => { if (e.target === ov || e.target.classList.contains('btn-close-sp')) ov.remove(); });
@@ -1343,7 +1347,7 @@
       add(is.at, '접수', 'i', is.userId, tg, `캠페인 ${is.qty0 || is.qty}건 접수 / ${span} (${termDays(is)}일 · 일 ${dailyOf(is).toLocaleString()}개)`);
       if (is.qty0 && is.qty0 > is.qty && !is.revokedAt) add(is.droppedAt || is.at, '환불', 'rd', is.userId, tg, `진행 전 ${is.qty0 - is.qty}건 삭제(전액)`);
       if (is.revokedAt) add(is.revokedAt, is.qty0 ? '환불' : '취소', is.qty0 ? 'rd' : 'r', is.userId, tg, `캠페인 ${is.qty0 || is.qty}건 ${is.qty0 ? '삭제(전액)' : '취소'} / ${span}`);
-      if (is.paidAt) add(is.paidAt, '입금 확인', 'g', is.userId, tg, `${won(Math.round(billOf(is) * VAT))}원`);
+      if (is.paidAt) add(is.paidAt, '입금 확인', 'g', is.userId, tg, `${won(HI.vat(billOf(is)))}원`);
     });
     SLOTS.forEach(x => {
       const tg = noLabel([seqNo(x)]), dist = issueOf.get(`${x.userId}|${x.issueNo}`)?.dist;

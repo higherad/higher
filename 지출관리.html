@@ -219,7 +219,7 @@
         <td style="color:#0284c7">${r.missing.includes('리워드') ? '<span class="cost-need">원가 설정 필요</span>' : r.reward ? won(r.reward) : '-'}</td>
         ${vendors.map(v => `<td style="color:#7c3aed">${r.yupflTgt?.[v] ? r.yupflTgt[v].toLocaleString() : '-'}</td><td style="color:#7c3aed">${r.missing.includes(v) ? '<span class="cost-need">원가 설정 필요</span>' : r.yupfl?.[v] ? won(r.yupfl[v]) : '-'}</td>`).join('')}
         <td><strong style="color:var(--danger)">${won(r.total)}</strong></td>
-        <td style="font-weight:700;color:var(--info)">${won(Math.round(r.total * 1.1))}</td>
+        <td style="font-weight:700;color:var(--info)">${won(HI.vat(r.total))}</td>
         <td style="font-weight:700;color:#059669">${r.deduct ? '+' + won(r.deduct) : '-'}</td>
       </tr>`;
     }).join('');
@@ -279,7 +279,7 @@
     const draw = () => {
       const pages = Math.ceil(keys.length / POP_PER) || 1;
       const slice = keys.slice((cur - 1) * POP_PER, cur * POP_PER);
-      ov.querySelector('.pp-body').innerHTML = slice.length ? slice.map(k => { const v = data[k]; return `<tr><td style="font-weight:600">${k}</td><td>${v.count}건</td><td>${v.tgt.toLocaleString()}</td><td style="color:#0284c7">${won(v.reward)}</td><td style="color:#7c3aed">${won(v.yupfl)}</td><td style="font-weight:700;color:var(--danger)">${won(v.total)}</td><td style="font-weight:700;color:var(--danger)">${won(Math.round(v.total * 1.1))}</td><td style="font-weight:700;color:var(--accent)">${won(v.settle)}</td><td style="font-weight:700;color:var(--info)">${won(Math.round(v.settle * 1.1))}</td><td style="font-weight:700;color:#059669">${v.deduct ? '+' + won(v.deduct) : '-'}</td></tr>`; }).join('')
+      ov.querySelector('.pp-body').innerHTML = slice.length ? slice.map(k => { const v = data[k]; return `<tr><td style="font-weight:600">${k}</td><td>${v.count}건</td><td>${v.tgt.toLocaleString()}</td><td style="color:#0284c7">${won(v.reward)}</td><td style="color:#7c3aed">${won(v.yupfl)}</td><td style="font-weight:700;color:var(--danger)">${won(v.total)}</td><td style="font-weight:700;color:var(--danger)">${won(HI.vat(v.total))}</td><td style="font-weight:700;color:var(--accent)">${won(v.settle)}</td><td style="font-weight:700;color:var(--info)">${won(HI.vat(v.settle))}</td><td style="font-weight:700;color:#059669">${v.deduct ? '+' + won(v.deduct) : '-'}</td></tr>`; }).join('')
         : '<tr><td colspan="10" style="color:var(--muted);padding:16px;text-align:center">데이터 없음</td></tr>';
       ov.querySelector('.pp-pg').innerHTML = pages < 2 ? '' : Array.from({ length: pages }, (_, i) => `<button class="pg-btn${i + 1 === cur ? ' active' : ''}" data-pg="${i + 1}">${i + 1}</button>`).join('');
     };
@@ -352,7 +352,7 @@
     if (!window.XLSX) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('엑셀 라이브러리를 불러오지 못했습니다.')); document.head.appendChild(s); }).catch(e => alert(e.message));
     if (!window.XLSX) return;
     const header = ['접수일시', '대행사', '캠페인 수', '일 목표', '전체 목표 합산', '리워드 전체 목표', '리워드 금액', ...vendors.flatMap(v => [`${v} 전체 목표`, `${v} 금액`]), '지출 합계(VAT 별도)', '지출 합계(VAT 포함)', '차감(수입)'];
-    const data = rows.map(r => [r.t, r.agency, r.count, r.day || 0, r.tgt, r.rewardTgt || 0, r.reward, ...vendors.flatMap(v => [r.yupflTgt?.[v] || 0, r.yupfl?.[v] || 0]), r.total, Math.round(r.total * 1.1), r.deduct || 0]);
+    const data = rows.map(r => [r.t, r.agency, r.count, r.day || 0, r.tgt, r.rewardTgt || 0, r.reward, ...vendors.flatMap(v => [r.yupflTgt?.[v] || 0, r.yupfl?.[v] || 0]), r.total, HI.vat(r.total), r.deduct || 0]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([header, ...data]), '지출');
     XLSX.writeFile(wb, `지출내역_${todayStr.replace(/-/g, '')}.xlsx`);
