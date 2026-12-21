@@ -101,7 +101,7 @@ const CLOSED_STATUSES   = new Set(['expired', 'deleted']);
 // force_stopped: 강제종료돼도 원 캠페인 금액은 그대로 정산(남은 기간은 정산 제외인 재접수 캠페인으로 이어감)
 const BILLABLE_STATUSES = new Set(['active', 'accepted', 'expired', 'pending', 'split', 'force_stopped']);
 // 캠페인 필드명 → campaign_keywords 필드명 (페이지는 왼쪽 필드명으로 읽고 씀)
-// searchKeywordA·B·C = 상세 팝업 A급·B급·C급 칸 원문(searchKeyword는 A+B 합친 값 — 배분·등록은 이것만 씀, C급은 풀스택[개별] 전용)
+// searchKeywordA·B·C = 상세 팝업 A급·B급·C급 칸 원문(searchKeyword는 A+B 합친 값 — 배분·등록은 이것만 씀, C급은 풀스택 전용)
 const KW_FIELDS = { searchKeyword: 'search', yupflKeyword: 'yupfl', splitKeywords: 'split', searchKeywordA: 'searchA', searchKeywordB: 'searchB', searchKeywordC: 'searchC' };
 const HISTORY_KW = new Set(['search', 'yupfl']);
 // campaign_keywords 노드 → 페이지 필드명
@@ -400,11 +400,11 @@ export const FULL_PRODS = [['기본', 'basic', 1], ['둘러보고', 'browse', 1]
   ['길찾기', 'action', 1], ['지도', 'map'], ['인스타', 'insta_vendor'], ['저장', 'save'], ['리뷰', 'react'],
   ['블로그', 'external'], ['필터', 'filter', 1], ['근처', 'near', 1], ['AI', 'ai_home'], ['AI(길찾기)', 'ai_route'], ['테스트A', 'spread', 0, 'XU'],
   ['알림받기', 'xn_notify', 0, 'XN-F'], ['재방문', 'xn_revisit', 0, 'XN-R'], ['오래된계정', 'xn_trust', 0, 'XN-T'], ['손님층', 'xn_demo', 0, 'XN-G'], ['업체명', 'xn_name', 0, 'XN-N'], ['지도앱', 'xn_mapapp', 0, 'XN-M']];
-export const FS_FIX_NOTE = '풀스택[개별]';
+export const FS_FIX_NOTE = '풀스택';
 
-// 풀스택 접수 양식(풀스택[개별], 접수관리 엑셀 접수 창·진행현황 상단 버튼) — 기본 양식 + 하루 키워드 수 + 상품·분할 4쌍 + 세부조정 5열, 2~101행 선택창(비고·상품·세부조정)·정수 검사(분할).
-// 비고 '풀스택[개별]' 행만 상품·분할·세부조정을 씀. 세부조정을 다 비우면 가이드 풀스택 탭 행 세부조정
-// 세부조정 헤더·값 = 가이드 풀스택 탭 G~K열·드롭다운과 같음(FS_TUNE_COLS·FS_TUNE_OPTS가 읽음) — 가이드 드롭다운을 바꾸면 같이 고칠 것
+// 풀스택 접수 양식(접수관리 엑셀 접수 창·진행현황 상단 버튼) — 기본 양식 + 하루 키워드 수 + 상품·분할 4쌍 + 세부조정 5열, 2~101행 선택창(비고·상품·세부조정)·정수 검사(분할).
+// 비고 '풀스택' 행만 상품·분할·세부조정을 씀. 세부조정을 비우면 방식대로(상품 기본값)
+// 세부조정 헤더·값은 접수관리 FS_TUNE_COLS·FS_TUNE_OPTS가 읽음 — 바꾸면 같이 고칠 것
 const FS_FORM_PAIRS = 4, FS_FORM_ROWS = 101;
 const FS_HOURS = Array.from({ length: 24 }, (_, h) => `${h}시`);
 const FS_FORM_TUNE = [['세부조정(언제 오나)', ['방식대로', '사람들이 검색하는 시간대로', '낮 영업시간에 몰아서', '하루 종일 고르게', '시간대 직접 고르기'], 22],
@@ -425,11 +425,10 @@ export function downloadFullstackTemplate() {
   const col = i => XLSX.utils.encode_col(i), rng = i => `${col(i)}2:${col(i)}${FS_FORM_ROWS}`;
   // 로그인 가능한 상품은 O/X를 골라야 함(이름에 '로그인O'가 없으면 로그인 안 함 — fullstackVariants)
   const names = FULL_PRODS.flatMap(([k, , login, code]) => login ? [`${k}(로그인O)`, `${k}(로그인X)`] : [code ? `${k}(${code})` : k]);
-  const ratios = ['90:10','80:20','70:30','60:40','50:50','40:60','30:70','20:80','10:90'];
   // 비고는 다른 업체명도 쓸 수 있게 경고만, 상품은 목록 밖이면 막음
   const dv = (sqref, list, strict) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1"${strict ? '' : ' errorStyle="warning"'} sqref="${sqref}"><formula1>"${list.join(',')}"</formula1></dataValidation>`;
   const whole = (sqref, msg = '1 이상 정수(일 수량)') => `<dataValidation type="whole" operator="greaterThan" allowBlank="1" showErrorMessage="1" error="${msg}" sqref="${sqref}"><formula1>0</formula1></dataValidation>`;
-  const rules = [dv(rng(7), ['리워드', '풀스택', FS_FIX_NOTE, '부산', '프리미엄', ...ratios], false), whole(rng(8), '1 이상 정수(하루에 쓸 키워드 수)'),
+  const rules = [dv(rng(7), ['리워드', FS_FIX_NOTE, '부산', '프리미엄'], false), whole(rng(8), '1 이상 정수(하루에 쓸 키워드 수)'),
     ...Array(FS_FORM_PAIRS).fill(0).flatMap((_, i) => [dv(rng(9 + i * 2), names, true), whole(rng(10 + i * 2))]),
     ...FS_FORM_TUNE.map(([, list], i) => dv(rng(tune0 + i), list, true))];
   // SheetJS(무료판)는 데이터 유효성을 못 써서 만든 xlsx(zip)의 시트 XML에 직접 넣음
@@ -603,10 +602,10 @@ const HI = {
       startDate: data.startDate || '', endDate: data.endDate || '',
       storeName: data.storeName || '', rankKeyword: data.rankKeyword || '', url: data.url || '', mid: data.mid || '',
       memo: data.memo || '',
-      ...(data.yupflRatio ? { yupflRatio: data.yupflRatio } : {}),  // 엑셀 비고 리워드:유입플 비율(접수관리 parseRatioNote)
+      ...(data.yupflRatio ? { yupflRatio: data.yupflRatio } : {}),  // 엑셀 비고 리워드·업체명(접수관리 parseRatioNote)
       ...(data.fullstackFix ? { fullstackFix: data.fullstackFix } : {}),  // 엑셀 '상품' 열 고정 풀스택 상품(접수관리 parseFixNote)
-      ...(data.fullstackTune ? { fullstackTune: data.fullstackTune } : {}),  // 엑셀 세부조정 열(풀스택[개별] 행) — 없으면 가이드 행 세부조정
-      ...(data.fullstackKwPerDay ? { fullstackKwPerDay: data.fullstackKwPerDay } : {}),  // 엑셀 '하루 키워드 수'(풀스택[개별] 필수) — 사이트 키워드 나눠 돌리기
+      ...(data.fullstackTune ? { fullstackTune: data.fullstackTune } : {}),  // 엑셀 세부조정 열(풀스택 행) — 없으면 방식대로
+      ...(data.fullstackKwPerDay ? { fullstackKwPerDay: data.fullstackKwPerDay } : {}),  // 엑셀 '하루 키워드 수'(풀스택 필수) — 사이트 키워드 나눠 돌리기
       ...(category ? { category } : {}),  // 순위키워드 분류 — 대기부터 표시(이후 설정이 바뀌어도 유지)
       days: Number(data.days) || 0, dailyTarget: Number(data.dailyTarget) || 0,
       unitPrice,
@@ -650,22 +649,20 @@ const HI = {
     });
   },
   // 일 목표 칸 아래 리워드/유입플(/차감) 분할 표시(유입플 0이면 리워드만) — 승인·예약 때 캠페인에 고정한 값(yupflTarget, 리워드만이면 0)이 있을 때만(접수관리·진행현황 공용)
-  // 엑셀 비고 비율 배지(yupflRatio) — 업체명·'리워드'·'리워드%:유입플%', 고정 상품(fix = fullstackFix)이면 '풀스택[개별]'(접수관리·진행현황 공용)
-  // 색: 업체는 캠페인 타입 배지(접수관리 VENDOR_BADGE)와 같게 풀스택 청록·그 밖(부산 등·여러 업체) 보라 · 리워드 파랑 · 비율 노랑 · 풀스택[개별] 하늘
-  ratioBadgeHtml(r, fix) {
+  // 엑셀 비고 비율 배지(yupflRatio) — 업체명·'리워드'(옛 섞인 기록은 '리워드%:유입플%')(접수관리·진행현황 공용)
+  // 색: 업체는 캠페인 타입 배지(접수관리 VENDOR_BADGE)와 같게 풀스택 청록·그 밖(부산 등·여러 업체) 보라 · 리워드 파랑 · 비율 노랑
+  ratioBadgeHtml(r) {
     if (!r) return '<span style="color:#cbd5e1">-</span>';
-    const label = fix ? '풀스택[개별]' : r.vendor || (!r.yupfl ? '리워드' : `${r.reward}:${r.yupfl}`);
-    // 풀스택[개별]도 풀스택과 같은 청록 — 일 목표 칸 상품 글자색(dailySplitHtml)과 같은 색 체계
-    const color = fix ? 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4'
-      : { 리워드: 'background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe', 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' }[label]
+    const label = r.vendor || (!r.yupfl ? '리워드' : `${r.reward}:${r.yupfl}`);
+    const color = { 리워드: 'background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe', 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' }[label]
       || (r.vendor ? 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe' : 'background:#fef3c7;color:#b45309;border:1px solid #fde68a');
     return `<span title="리워드:유입플 (${r.auto ? '승인 때 나뉜 일 목표' : '엑셀 비고'})" style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap;${color}">${label}</span>`;
   },
   // 일 목표 상품별 수량 [{name, n, kind}] — kind reward(리워드 상품, 이름 = 캠페인 타입) · yupfl(유입플 업체 상품) · ded(차감)
-  //   풀스택 = 서버가 09~21시 매시 사이트 진행 주문에서 받은 상품별 일 수량(fullstackDaily) → 없으면 풀스택[개별] 고정 비율(fullstackFix) → 없으면 업체 상품 이름에 업체 수량
+  //   풀스택 = 서버가 09~21시 매시 사이트 진행 주문에서 받은 상품별 일 수량(fullstackDaily) → 없으면 풀스택 고정 비율(fullstackFix) → 없으면 업체 상품 이름에 업체 수량
   //   fullstackDaily는 풀스택 몫이 있는 캠페인에만 씀 — 같은 MID의 리워드만 캠페인에도 같은 주문이 붙어 와서(배지용) 그대로 쓰면 수량이 두 번 잡힘
   //   같은 동기화(09~21시 매시)의 bizfitDaily(오늘 분할 조각 상품별 일 목표)·busanDaily(부산 진행 슬롯×100)도 리워드·부산 몫 있을 때만 교체, 없으면(false·바로 승인) 승인 때 배분값
-  //   승인 전(yupflTarget 없음)은 풀스택[개별]만 고정 비율로 나눠 보여 줌. 순위표 캠페인 타입도 이 이름(진행현황)
+  //   승인 전(yupflTarget 없음)은 풀스택만 고정 비율로 나눠 보여 줌. 순위표 캠페인 타입도 이 이름(진행현황)
   dailySplitParts(s) {
     if (!s.dailyTarget || legacySplit(s)) return [];
     const list = v => Array.isArray(v) ? v : v ? Object.values(v) : [];
@@ -886,7 +883,6 @@ const HI = {
   // 상품 설정 (전 계정 공용 1벌)
   // ════════════════════════════════════════════════════════
   onProdsChange(cb) { return prodsCache(cb); },
-  getProdsOnce() { return once(prodsCache); },
   onProdGroupsChange(cb) { return prodGroupsCache(cb); },
   saveProds(prods) { return set(ref(db, `${P.products}/prods`), prods); },
   saveProdGroups(groups) { return set(ref(db, `${P.products}/groups`), groups && groups.length ? groups : null); },
@@ -1066,7 +1062,7 @@ const HI = {
   async refreshGuideItems() {
     const { sheets } = await HI.getGuideSheet();
     const titles = (sheets || []).map(t => String(t.title || '').trim()).filter(Boolean);
-    const rewards = titles.filter(t => t.includes('리워드')), vendors = titles.filter(t => !t.includes('리워드'));
+    const rewards = titles.filter(t => t.includes('리워드')), vendors = ['풀스택', ...titles.filter(t => !t.includes('리워드') && t !== '풀스택')];  // 풀스택은 시트 탭이 없어도 단가·원가 항목
     const items = { rewards, vendors };
     await set(ref(db, P.guideItems), items);
     return items;

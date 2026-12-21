@@ -235,7 +235,7 @@ assert.equal(tree.hi.cost_snapshots.g1.total, 100, '고정 금액 유지');
 // 엑셀 접수 완전히 같은 행 표시(합치지 않음)
 {
   const R = (d, note = '', kw = 'k', valid = true) => ({ mid: '1', rankKeyword: kw, startDate: '2026-10-20', days: 7, dailyTarget: d, note, valid });
-  const o = HI.markSameRows([R(100), R(100), R(100, '50:50'), R(100, '', 'k2'), R(200), R(100, '', 'k', false)]);
+  const o = HI.markSameRows([R(100), R(100), R(100, '풀스택'), R(100, '', 'k2'), R(200), R(100, '', 'k', false)]);
   assert.deepStrictEqual(o.map(r => r.sameCount ?? 0), [2, 2, 0, 0, 0, 0], '완전히 같은 유효 행만 표시');
   assert.equal(o.length, 6, '행 수 그대로');
 }

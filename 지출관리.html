@@ -85,7 +85,7 @@
   // 회계 기록이라 정산완료 묶음 금액은 한 번 고정(hi/cost_snapshots) 후 안 바뀜. 고정 시점: 페이지 열 때 + 원가 저장 직전(옛 원가로).
   // 원가 미설정·승인 전 건이 남은 묶음은 고정 보류(현재 원가로 표시)
   const PER = 50, POP_PER = 12;
-  let slots = [], costs = { reward: [], yupfl: {} }, snaps = {}, prods = [], paidSet = new Set(), settleSnaps = {}, users = [], refunds = {}, page = 1, rows = [], allRows = [], vendors = [], guideVendors = [];
+  let slots = [], costs = { reward: [], yupfl: {} }, snaps = {}, paidSet = new Set(), settleSnaps = {}, users = [], refunds = {}, page = 1, rows = [], allRows = [], vendors = [], guideVendors = [];
   const esc = HI.esc;
   const won = n => `${Math.round(n).toLocaleString()}원`;
   const pad = n => String(n).padStart(2, '0');
@@ -94,10 +94,9 @@
   const todayStr = ymdOf(new Date()), curYM = todayStr.slice(0, 7);
   const yupSum = r => Object.values(r.yupfl || {}).reduce((a, v) => a + v, 0);
 
-  // 유입플 업체 이름 — 상품 유형 설정·승인 기록·저장된 원가·고정 기록(열·원가 설정 자동완성)
+  // 유입플 업체 이름 — 가이드 시트 탭·승인 기록·저장된 원가·고정 기록(열·원가 설정 자동완성)
   function vendorNames() {
-    const vl = prods.find(p => p && p.classifyOnly)?.vendors;
-    const yup = new Set((vl?.length ? vl : [{ name: '풀스택' }]).map(v => v.name));  // 업체 미설정이면 기본 풀스택
+    const yup = new Set(guideVendors.length ? guideVendors : ['풀스택']);  // 가이드 항목 없으면 기본 풀스택
     slots.forEach(s => Object.keys(s.yupflByVendor || {}).forEach(n => yup.add(n)));
     Object.keys(costs.yupfl || {}).forEach(n => yup.add(n));
     Object.values(snaps).forEach(sn => Object.keys(sn.yupfl || {}).forEach(n => yup.add(n)));
@@ -367,13 +366,11 @@
     document.getElementById('cf-from').value = ymdOf(new Date(now.getFullYear(), now.getMonth(), 1));
     document.getElementById('cf-to').value = todayStr;
     try {
-      let p;
       let paid, gi;
-      [slots, costs, snaps, p, paid, settleSnaps, users, refunds, gi] = await Promise.all([HI.getAll(), HI.getCosts(), HI.getCostSnapshots(), HI.getProdsOnce(), HI.getPaidSet(),
+      [slots, costs, snaps, paid, settleSnaps, users, refunds, gi] = await Promise.all([HI.getAll(), HI.getCosts(), HI.getCostSnapshots(), HI.getPaidSet(),
         HI.getAllSettleSnapshots(), HI.getUsers(), HI.getRefunds(), HI.getGuideItems().catch(() => null)]);
       guideVendors = gi?.vendors || [];
       settleSnaps = settleSnaps || {}; refunds = refunds || {};
-      prods = Object.values(p || {}).filter(Boolean);
       paidSet = new Set(paid);
       if (!document.getElementById('cost-page')) return;
       await freezePaid(costs);
