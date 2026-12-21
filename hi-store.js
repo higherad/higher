@@ -400,7 +400,6 @@ export const FULL_PRODS = [['기본', 'basic', 1], ['둘러보고', 'browse', 1]
   ['길찾기', 'action', 1], ['지도', 'map'], ['인스타', 'insta_vendor'], ['저장', 'save'], ['리뷰', 'react'],
   ['블로그', 'external'], ['필터', 'filter', 1], ['근처', 'near', 1], ['AI', 'ai_home'], ['AI(길찾기)', 'ai_route'], ['테스트A', 'spread', 0, 'XU'],
   ['알림받기', 'xn_notify', 0, 'XN-F'], ['재방문', 'xn_revisit', 0, 'XN-R'], ['오래된계정', 'xn_trust', 0, 'XN-T'], ['손님층', 'xn_demo', 0, 'XN-G'], ['업체명', 'xn_name', 0, 'XN-N'], ['지도앱', 'xn_mapapp', 0, 'XN-M']];
-export const FS_FIX_NOTE = '풀스택';
 
 // 풀스택 접수 양식(접수관리 엑셀 접수 창·진행현황 상단 버튼) — 기본 양식 + 하루 키워드 수 + 상품·분할 4쌍 + 세부조정 5열, 2~101행 선택창(비고·상품·세부조정)·정수 검사(분할).
 // 비고 '풀스택' 행만 상품·분할·세부조정을 씀. 세부조정도 필수(조정 안 하면 '방식대로', 시각은 '시간대 직접 고르기'일 때만)
@@ -417,7 +416,8 @@ export function downloadFullstackTemplate() {
   for (let i = 1; i <= FS_FORM_PAIRS; i++) head.push(`상품${i}`, `분할${i}`);
   const tune0 = head.length;
   head.push(...FS_FORM_TUNE.map(([h]) => h));
-  const ws = XLSX.utils.aoa_to_sheet([head]);
+  // 첫 줄 비고 칸에만 '풀스택'을 미리 적어 둠(업체명·URL이 빈 줄은 업로드 때 무시)
+  const ws = XLSX.utils.aoa_to_sheet([head, head.map(h => h === '비고' ? '풀스택' : null)]);
   ws['!cols'] = [{wch:20},{wch:50},{wch:13},{wch:18},{wch:8},{wch:12},{wch:10},{wch:14},{wch:14}, ...Array(FS_FORM_PAIRS).fill(0).flatMap(() => [{wch:16},{wch:7}]),
     ...FS_FORM_TUNE.map(([, , w]) => ({ wch: w }))];
   const wb = XLSX.utils.book_new();
@@ -428,7 +428,7 @@ export function downloadFullstackTemplate() {
   // 비고는 다른 업체명도 쓸 수 있게 경고만, 상품은 목록 밖이면 막음
   const dv = (sqref, list, strict) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1"${strict ? '' : ' errorStyle="warning"'} sqref="${sqref}"><formula1>"${list.join(',')}"</formula1></dataValidation>`;
   const whole = (sqref, msg = '1 이상 정수(일 수량)') => `<dataValidation type="whole" operator="greaterThan" allowBlank="1" showErrorMessage="1" error="${msg}" sqref="${sqref}"><formula1>0</formula1></dataValidation>`;
-  const rules = [dv(rng(7), ['리워드', FS_FIX_NOTE, '부산', '프리미엄'], false), whole(rng(8), '1 이상 정수(하루에 쓸 키워드 수)'),
+  const rules = [dv(rng(7), ['리워드', '풀스택', '부산', '프리미엄'], false), whole(rng(8), '1 이상 정수(하루에 쓸 키워드 수)'),
     ...Array(FS_FORM_PAIRS).fill(0).flatMap((_, i) => [dv(rng(9 + i * 2), names, true), whole(rng(10 + i * 2))]),
     ...FS_FORM_TUNE.map(([, list], i) => dv(rng(tune0 + i), list, true))];
   // SheetJS(무료판)는 데이터 유효성을 못 써서 만든 xlsx(zip)의 시트 XML에 직접 넣음
@@ -443,7 +443,7 @@ export function downloadFullstackTemplate() {
 }
 
 const HI = {
-  FULL_PRODS, FS_FIX_NOTE, downloadFullstackTemplate,
+  FULL_PRODS, downloadFullstackTemplate,
   vat: vatOf,
   // 입금 안내 복사 문구(정산관리·쇼핑관리, 도구모음 단가 계산기와 같은 형식)
   // parts = 단가별 {goal, unit, gross(환불 전 금액)}, refund = 환불 합계, dep = 입금액(묶음별 올림 합)

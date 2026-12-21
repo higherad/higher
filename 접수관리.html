@@ -1908,7 +1908,7 @@ window.toggleProdPanel = function(e) {
     document.getElementById('prod-modal-title').textContent     = `${p.name} 설정`;
     const nameEl = document.getElementById('pm-name');
     nameEl.value = p.name;
-    // 고정 상품(차감/유입플 분류/찰리/델타/네이비)은 이름이 로직·등급명 매칭에 쓰이므로 수정 불가
+    // 고정 상품(차감/찰리/델타/네이비)은 이름이 로직·등급명 매칭에 쓰이므로 수정 불가
     const nameLocked = FIXED_PROD_IDS.has(id);
     nameEl.readOnly = nameLocked;
     nameEl.style.background = nameLocked ? 'var(--bg2,#f1f5f9)' : '';
@@ -2359,8 +2359,6 @@ window.toggleProdPanel = function(e) {
     ? { ...(rule || {}), reward: [], vendors: { 풀스택: asList(s.fullstackFix) }, full: asList(s.fullstackFix), tune: s.fullstackTune || {} } : rule;
   // 비고 '풀스택' 행의 상품N·분할N 열 쌍 [[상품, 일 수량], …] → 고정 풀스택 상품. 분할 합 = 일 목표, 저장은 비율(수량 ÷ 일 목표)
   // — 차감이 켜져 있으면 차감 뒤 남은 수량을 이 비율로 나눔. 풀스택 사이트엔 정수 %로 반올림해 넘어감(fullstackVariants)
-  // 옛 양식의 '풀스택[개별]'도 같은 뜻으로 받음
-  const isFixNote = n => ['풀스택', '풀스택[개별]'].includes(n);
   function parseFixNote(pairs, target) {
     const list = pairs.filter(([n, v]) => String(n ?? '').trim() || String(v ?? '').trim()).map(([n, v]) => {
       const name = String(n ?? '').trim(), x = Number(String(v ?? '').trim());
@@ -2779,8 +2777,8 @@ window.toggleProdPanel = function(e) {
   let kfRun = null;   // { ac, stop } — 실행 중
   function kfInit(ov) {
     const byMid = new Map();
-    // 비율이 풀스택·부산(유입플 업체 100%)이면 키워드가 필요 없어 뺌 — 풀스택(fullstackFix)은 포함
-    const noKw = s => !s.fullstackFix && ['풀스택', '부산'].includes(s.yupflRatio?.vendor);
+    // 비고가 부산이면 키워드가 필요 없어 뺌
+    const noKw = s => s.yupflRatio?.vendor === '부산';
     allSlots.filter(s => s.status === 'pending' && s.mid && !noKw(s))
       .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
       .forEach(s => { if (!byMid.has(s.mid)) byMid.set(s.mid, []); byMid.get(s.mid).push(s); });
@@ -3386,7 +3384,7 @@ window.toggleProdPanel = function(e) {
           }
           const note         = noteCol >= 0 ? String(r[noteCol] ?? '').trim() : '';
           // 비고 '풀스택'만 상품·비율 열로 전부 풀스택(고정 상품), 그 밖 비고는 상품 열 무시
-          const fix          = isFixNote(note) ? parseFixNote(fixProdCols.map((c, i) => [r[c], r[fixPctCols[i]]]), dailyTarget) : null;
+          const fix          = note === '풀스택' ? parseFixNote(fixProdCols.map((c, i) => [r[c], r[fixPctCols[i]]]), dailyTarget) : null;
           const yupflRatio   = fix ? { reward: 0, yupfl: 100, vendor: '풀스택' } : parseRatioNote(note, vendors);
           const fullstackFix = fix?.list || null;
           const tuneCells = fix ? tuneCols.map(([k, c]) => [k, r[c]]).filter(([, v]) => String(v ?? '').trim() !== '') : [];
@@ -4280,10 +4278,9 @@ window.toggleProdPanel = function(e) {
   // 풀스택 사이트 키워드 = 상세 A급 → C급(중복 제거, C급은 키워드 찾기가 순위순으로 넣음). 사이트 한도 100개 — 넘으면 표에 ✂️100, 보낼 때 뒤(C급)부터 자름.
   // A·B 구분 전 캠페인은 검색키워드 전체가 A급(detailKwAB). 30개 넘으면 사이트가 '하루 키워드 수'를 요구(미리보기에 표시)
   const FS_KW_MAX = 100;
-  const fsFixKeywords = s => [...new Set([...kwSplit(detailKwAB(s).a), ...kwSplit(s.searchKeywordC)])];
-  // 키워드 칸 배지 — 리워드 접수 표(✂️50)와 같은 모양. 풀스택이 아니면 사이트가 찾은 키워드
+  const fsKeywords = s => [...new Set([...kwSplit(detailKwAB(s).a), ...kwSplit(s.searchKeywordC)])];
+  // 키워드 칸 배지 — 리워드 접수 표(✂️50)와 같은 모양.
   const fsKwBadge = r => {
-    if (!r._kwAll) return '<span style="font-size:11px;color:var(--muted);">사이트</span>';
     const n = r._kwAll.length, trim = n > FS_KW_MAX, empty = n === 0;
     return `<span title="${escProd(r._kwAll.join(','))}${trim ? ` (접수 시 앞 ${FS_KW_MAX}개만 사용)` : ''}" style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:8px;background:${empty ? '#fee2e2' : trim ? '#fef3c7' : '#eff6ff'};color:${empty ? '#dc2626' : trim ? '#b45309' : '#1d4ed8'};border:1px solid ${empty ? '#fca5a5' : trim ? '#fde68a' : '#bfdbfe'};white-space:nowrap">${trim ? `✂️${FS_KW_MAX}` : `${n}개${empty ? ' ⚠️' : ''}`}</span>`;
   };
@@ -4294,11 +4291,11 @@ window.toggleProdPanel = function(e) {
       if (daily <= 0) return [];
       const rule = guideRuleFor(s);
       const variants = rule ? fullstackVariants(rule) : [];
-      // 풀스택은 상세 A급+C급만 사이트에 보냄(B급은 무시, 사이트가 찾은 키워드 안 씀), 그 밖은 사이트 키워드 전부
-      const kwAll = s.fullstackFix ? fsFixKeywords(s) : null, keywords = kwAll && kwAll.slice(0, FS_KW_MAX);
+      // 풀스택은 상세 A급+C급만 사이트에 보냄(B급·사이트가 찾은 키워드는 안 씀)
+      const kwAll = fsKeywords(s), keywords = kwAll.slice(0, FS_KW_MAX);
       return [{ _slotKey: s._key, _slot: s, _fsSubmitted: !!s.fullstackOrder, agencyId: s.agencyId || '', storeName: s.storeName || '', mid: s.mid || '',
         url: s.url || '', rankKeyword: s.rankKeyword || '',
-        daily, days: s.days || 0, start: s.startDate || '', variants, _kwAll: kwAll, ...(keywords ? { keywords } : {}),
+        daily, days: s.days || 0, start: s.startDate || '', variants, _kwAll: kwAll, keywords,
         err: !s.fullstackFix ? '풀스택 상품·분할 없음(풀스택 접수 양식으로 다시 접수)' : !keywords.length ? '풀스택 상세 키워드 없음'
           : unknownFull(rule).length ? `풀스택 상품 이름 모름: ${unknownFull(rule).join(', ')}` : fsTuneOf(rule.tune).err || '' }];
     });
@@ -4310,7 +4307,7 @@ window.toggleProdPanel = function(e) {
   // (같은 업체를 순위키워드별로 여러 캠페인 받는 경우 두 번째도 접수되게). 최신 allSlots 기준(이번 접수 중 앞 행 기록 포함)
   const fsAllowed = r => allSlots.filter(c => c._key !== r._slotKey && c.mid === r.mid && c.fullstackOrder && c.status !== 'deleted'
     && (c.startDate === r.start || (c.endDate && c.endDate === r._slot.endDate))).length;
-  const fsReq = r => ({ mid: r.mid, daily: r.daily, days: r.days, start: r.start, variants: r.variants, ...(r.keywords ? { keywords: r.keywords } : {}),
+  const fsReq = r => ({ mid: r.mid, daily: r.daily, days: r.days, start: r.start, variants: r.variants, keywords: r.keywords,
     ...(r._slot.fullstackKwPerDay ? { kwPerDay: r._slot.fullstackKwPerDay } : {}) });
 
   // 표 + 미리보기(사이트에 commit:false — 접수 안 됨) + 접수 신청(행마다 1건씩 실제 접수). 같은 MID·기간이 이미 사이트에 있으면 건너뛰고 완료로 침(사이트에서 직접 넣은 것 포함)
@@ -4371,7 +4368,7 @@ window.toggleProdPanel = function(e) {
         try { x = (await HI.fullstack('order', { rows: [{ ...fsReq(r), allowed: fsAllowed(r) }] })).results[0]; }
         catch (e) { x = { result: '실패', memo: e.message }; }
         showPlan(r, x);
-        const done = x.result === '접수' || x.result === '예약' || (x.result === '건너뜀' && /이미 진행/.test(x.memo || ''));
+        const done = x.result === '접수' || (x.result === '건너뜀' && /이미 진행/.test(x.memo || ''));
         if (done) {
           const rec = { result: x.result, memo: x.memo || '', start: x.start || r.start, days: x.days || r.days, daily: r.daily, at: new Date().toISOString(),
             ...(x.keywords ? { keywords: x.keywords } : {}) };

@@ -240,7 +240,7 @@ assert.equal(tree.hi.cost_snapshots.g1.total, 100, '고정 금액 유지');
   assert.equal(o.length, 6, '행 수 그대로');
 }
 assert.equal(HI.esc('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;/a&gt;');
-// 일 목표 분할 표시 — 전부 유입플이면 상품별 수량(풀스택[개별]은 고정 비율, 그 밖은 캠페인 타입 상품 이름), 섞이면 리워드(캠페인 타입 이름)·업체명
+// 일 목표 분할 표시 — 전부 유입플이면 상품별 수량(풀스택은 고정 비율, 그 밖은 캠페인 타입 상품 이름), 섞이면 리워드(캠페인 타입 이름)·업체명
 {
   const base = { createdAt: '2026-11-12T00:00:00.000Z', dailyTarget: 100, days: 7 };
   const txt = s => HI.dailySplitHtml({ ...base, ...s }).replace(/<[^>]+>/g, '');
