@@ -3397,7 +3397,7 @@ window.toggleProdPanel = function(e) {
           if (fix?.err) errors.push(fix.err);
           if (fix && kpdRaw && !fullstackKwPerDay) errors.push('하루 키워드 수는 1 이상 정수');   // 빈칸 = 키워드 전부 매일(서버가 키워드 수로 보냄)
           else if (fix && dailyTarget && fullstackKwPerDay > dailyTarget) errors.push('하루 키워드 수가 일 목표보다 큼');
-          const tuneErr = fullstackTune && fsTuneOf(fullstackTune).err;
+          const tuneErr = fix && (fsTuneMissing(fullstackTune) || fsTuneOf(fullstackTune).err);
           if (tuneErr) errors.push(tuneErr);
           const urlMid = url ? rexExtractMid(url) : null;
           if (!storeName)       errors.push('업체명 누락');
@@ -4236,6 +4236,12 @@ window.toggleProdPanel = function(e) {
   };
   // 시각 칸 → 시(0~23). 시트가 시간 값으로 바꾼 경우(0.83 = 20시)도
   const fsHourOf = v => typeof v === 'number' && v < 1 ? Math.round(v * 24) % 24 : +(String(v).match(/\d{1,2}/) || [NaN])[0] % 24;
+  // 풀스택 접수 양식 세부조정 필수 — 조정 안 할 칸은 '방식대로'를 고름. 시작·끝 시각은 '시간대 직접 고르기'일 때만
+  function fsTuneMissing(t) {
+    const need = { timing: '언제 오나', ...(/직접/.test(t?.timing) ? { from: '시작 시각', to: '끝 시각' } : {}), dwell: '얼마나 머무나', focus: '건수를 어디에 쓰나' };
+    const miss = Object.keys(need).filter(k => t?.[k] == null).map(k => need[k]);
+    return miss.length ? `세부조정 누락(${miss.join('·')})` : '';
+  }
   function fsTuneOf({ from, to, ...tune } = {}) {
     const out = { scenario: {} };
     for (const [k, raw] of Object.entries(tune)) {
