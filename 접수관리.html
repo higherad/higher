@@ -3980,8 +3980,8 @@ window.toggleProdPanel = function(e) {
         rows.push({
           _slotKey:   r._key,
           _doneKey:   prod.name,
-          _normalSubmitted: !!r.scheduleHold || !!(r.normalDoneProducts && r.normalDoneProducts.includes(prod.name)),
-          _scheduled:       !!r.scheduleHold,
+          _normalSubmitted: splitBooked(r) || !!(r.normalDoneProducts && r.normalDoneProducts.includes(prod.name)),
+          _scheduled:       splitBooked(r),
           _days:            r.days||0,
           _daysMultiplied:  !!prod.daysMultiplied,
           상품등급명: prod.name,
@@ -4030,8 +4030,8 @@ window.toggleProdPanel = function(e) {
         rows.push({
           _slotKey:   r._key,
           _doneKey:   doneKey,
-          _normalSubmitted: !!r.scheduleHold || !!(r.normalDoneProducts && r.normalDoneProducts.includes(doneKey)),
-          _scheduled:       !!r.scheduleHold,
+          _normalSubmitted: splitBooked(r) || !!(r.normalDoneProducts && r.normalDoneProducts.includes(doneKey)),
+          _scheduled:       splitBooked(r),
           _requiresBlogUrl: true,
           _days:            r.days||0,
           _daysMultiplied:  !!prod.daysMultiplied,
@@ -4060,12 +4060,12 @@ window.toggleProdPanel = function(e) {
   }
 
 
-  window.submitDirect = function() {
+  window.submitDirect = async function() {
     const checkedKeys = getCheckedKeys();
     const keySet = new Set(checkedKeys);
     const base   = checkedKeys.length ? allSlots.filter(s => keySet.has(s._key)) : filteredAll;
-    // 체크 선택 시 active도 대상 포함(초기화 재진입용). 기본 동작은 accepted만.
-    const allowedStatuses = checkedKeys.length ? ['accepted', 'active'] : ['accepted'];
+    // 체크 선택 시 active·split도 대상 포함(초기화 재진입용). 기본 동작은 accepted만.
+    const allowedStatuses = checkedKeys.length ? ['accepted', 'active', 'split'] : ['accepted'];
     const target = base.filter(s => allowedStatuses.includes(s.status));
     if (!target.length) { alert('접수 상태인 캠페인이 없습니다.'); return; }
     if (target.some(s => !noteRatio(s))) { alert(NO_NOTE_MSG); return; }
@@ -4077,8 +4077,14 @@ window.toggleProdPanel = function(e) {
       const needsReward = target.some(s => !noteRatio(s).vendor);
       if (needsReward && !ap().some(p => !p.deductOnly)) { alert('활성화된 상품이 없습니다.'); return; }
     }
+    // 분할이 다 나가 승인된 건은 상품별 완료 기록이 없음 — 예약 집계가 남아 있으면 이미 접수된 것으로 표시(중복 접수 방지·초기화 대상)
+    try {
+      await Promise.all(target.filter(s => s.status === 'active').map(async s => { s._splitBooked = !!(await HI.getScheduleBatch(s._key)); }));
+    } catch (e) { alert('분할 예약 조회 실패: ' + (e.message || e)); return; }
     openSubmitModal(target);
   };
+  // 분할 예약으로 나간(나갈) 캠페인 — 풀스택 대기 보류·분할 진행 중·분할이 끝나 승인된 건
+  const splitBooked = s => !!s.scheduleHold || s.status === 'split' || !!s._splitBooked;
 
   // "접수 신청" 버튼을 완료 상태로 잠금 — wireSubmitTab/lockDoneButtons 공용
   function markApplyBtnDone(btn, text = '✅ 전체 완료') {
@@ -4785,25 +4791,64 @@ window.toggleProdPanel = function(e) {
 
     // /register로 나가는 탭(일반/찰리/블로그) 공용 — /cleanup-cancel은 MID 단위 취소라 같은 MID의
     // 다른 상품도 같이 취소될 수 있음을 confirm에서 미리 알림.
+    // 분할 예약 건은 대기 조각부터 지우고, 이미 전송된 조각이 있을 때만 비즈핏 취소(없으면 같은 MID의 다른 건을 안 건드림).
+    // 반환 Map: slotKey -> { pending: [조각 키], sent: 전송된 수, done: 성공 수, hold, sending: 지금 전송 중 }
+    async function loadSplitState(candidates) {
+      const entries = Object.values(scheduleEntriesFrom(await HI.getScheduleDispatchOnce()));
+      const out = new Map();
+      await Promise.all(candidates.map(async s => {
+        const [c, batch] = await Promise.all([HI.getCampaign(s._key), HI.getScheduleBatch(s._key)]);
+        if (!c || !(c.scheduleHold || c.status === 'split' || (c.status === 'active' && batch))) return;
+        const mine = entries.filter(e => e.slotKey === s._key);
+        const cnt = (n, keys) => Number(n || 0) + Object.keys(keys || {}).length;
+        const done = cnt(batch?.done, batch?.doneKeys);
+        out.set(s._key, { pending: mine.filter(e => e.status === 'pending').map(e => e._key), done, sent: done + cnt(batch?.failed, batch?.failedKeys),
+          hold: !!c.scheduleHold, sending: mine.some(e => e.status === 'processing') });
+      }));
+      return out;
+    }
+
     function wireBizfitTabReset(btn, resetKeys, doneNames) {
-      const candidates = target.filter(s => resetKeys.has(s._key));
+      let candidates = target.filter(s => resetKeys.has(s._key));
       if (!candidates.length) { btn.style.display = 'none'; return; }
       btn.style.display = '';
       btn.disabled = false; btn.textContent = '초기화';
       btn.onclick = async () => {
-        if (!confirm(`${candidates.length}건을 취소·초기화할까요?\n· 같은 MID의 다른 상품도 같이 취소될 수 있음`)) return;
-        btn.disabled = true; btn.textContent = '초기화 중...';
+        const restore = () => { btn.disabled = false; btn.textContent = '초기화'; };
+        btn.disabled = true; btn.textContent = '조회 중...';
+        let splits;
+        try { splits = await loadSplitState(candidates); }
+        catch (e) { alert('분할 예약 조회 실패: ' + (e.message || e)); restore(); return; }
+        if ([...splits.values()].some(v => v.sending)) { alert('지금 전송 중인 분할 조각이 있습니다. 1~2분 뒤 다시 눌러주세요.'); restore(); return; }
+        const sum = f => [...splits.values()].reduce((a, v) => a + f(v), 0);
+        const splitMsg = splits.size ? `\n· 분할 예약 ${splits.size}건: 대기 조각 ${sum(v => v.pending.length)}개 삭제, 이미 전송된 ${sum(v => v.sent)}개는 비즈핏에서 취소` : '';
+        if (!confirm(`${candidates.length}건을 취소·초기화할까요?${splitMsg}\n· 같은 MID의 다른 상품도 같이 취소될 수 있음`)) { restore(); return; }
+        btn.textContent = '초기화 중...';
         window.bizfitSubmitting = true; // 진행 중 팝업 닫기 방지(기존 가드 재사용)
+
+        // 대기 조각 삭제 — 그사이 전송이 시작된 캠페인은 이번에 빼고(집계만 줄여 서버가 마저 판정) 나중에 다시 누르게 함
+        const busy = new Set();
+        try {
+          await Promise.all([...splits].map(async ([k, v]) => {
+            const left = await HI.cancelPendingDispatch(v.pending);
+            await HI.updateSchedule({ [`batches/${k}/total`]: v.sent + left.length });
+            if (left.length) busy.add(k);
+          }));
+        } catch (e) {
+          window.bizfitSubmitting = false; restore();
+          alert('대기 조각 삭제 실패(다시 눌러주세요): ' + (e.message || e)); return;
+        }
+        candidates = candidates.filter(s => !busy.has(s._key));
 
         const byAgency = new Map(); // agencyId -> Set(mid)
         candidates.forEach(s => {
-          if (!s.mid) return;
+          if (!s.mid || splits.get(s._key)?.sent === 0) return; // 전송된 조각이 없으면 비즈핏에 취소할 게 없음
           const ag = s.agencyId || '';
           if (!byAgency.has(ag)) byAgency.set(ag, new Set());
           byAgency.get(ag).add(s.mid);
         });
 
-        const okMids = new Set();
+        const okMids = new Set(), failMids = new Set();
         const errors = [];
         try {
           for (const [agencyId, midSet] of byAgency) {
@@ -4817,7 +4862,7 @@ window.toggleProdPanel = function(e) {
               if (!res.success) { errors.push(`${agencyId}: ${res.message || '실패'}`); continue; }
               res.results.forEach(r => {
                 if (r.success) okMids.add(r.mid);
-                else errors.push(`${agencyId}/${r.mid}: ${r.message}`);
+                else { failMids.add(r.mid); errors.push(`${agencyId}/${r.mid}: ${r.message}`); }
               });
             } catch (e) {
               errors.push(`${agencyId}: ${e.message}`);
@@ -4830,18 +4875,33 @@ window.toggleProdPanel = function(e) {
         // "관련 캠페인 없음"은 이미 okMids에 들어감 — 여기 남는 실패는 진짜 취소불가/계정오류거나
         // 관리자가 비즈핏에서 직접 이미 지운 경우라 취소 시도 없이 로그만 지운다.
         let logOnlySlots = [];
-        const failedSlots = candidates.filter(s => s.mid && !okMids.has(s.mid));
+        // 분할은 조각(광고)이 여러 개라 하나라도 취소 실패면 실패로 봄
+        const isOk = s => splits.get(s._key)?.sent === 0 || (okMids.has(s.mid) && !(splits.has(s._key) && failMids.has(s.mid)));
+        const failedSlots = candidates.filter(s => s.mid && !isOk(s));
         if (failedSlots.length && confirm(`${failedSlots.length}건 취소 실패.${errors.length ? `\n${errors.join('\n')}` : ''}\n\n캠페인이 이미 지워졌다면 기록만 지울까요?\n· 재접수 시 중복 등록 주의`)) {
           logOnlySlots = failedSlots;
         }
 
-        const resetSlots = [...candidates.filter(s => okMids.has(s.mid)), ...logOnlySlots];
+        const resetSlots = [...candidates.filter(isOk), ...logOnlySlots];
+        // 대기 조각은 지웠는데 비즈핏 취소를 못 한 분할 — 남은 조각이 없어 서버가 판정 못 하므로 여기서 서버와 같은 규칙으로 마무리(다시 초기화 가능)
+        await Promise.all(failedSlots.filter(s => splits.has(s._key) && !logOnlySlots.includes(s)).map(async s => {
+          const v = splits.get(s._key);
+          const patch = v.hold ? { scheduleResult: v.done ? 'active' : 'failed' } : { status: v.done ? 'active' : 'accepted', preScheduleStatus: null };
+          await HI.updateCampaign(s._key, patch);
+          Object.assign(s, patch, { _splitBooked: true });
+          updateLocalSlot(s._key, patch);
+        }));
         await Promise.all(resetSlots.map(async s => {
           // 이 탭 몫의 이름만 normalDoneProducts에서 빼고, 다른 탭(찰리/블로그 등) 완료기록은 그대로 둔다.
           const remaining = (s.normalDoneProducts || []).filter(n => !doneNames.has(n));
           const patch = { normalDoneProducts: remaining.length ? remaining : null };
-          if (s.status === 'active') Object.assign(patch, { status: 'accepted', fsRevived: null, fsMemoPending: null });
+          if (['active', 'split'].includes(s.status)) Object.assign(patch, { status: 'accepted', fsRevived: null, fsMemoPending: null });
+          if (splits.has(s._key)) {
+            Object.assign(patch, { status: 'accepted', preScheduleStatus: null, scheduleHold: null, scheduleResult: null, scheduleFailed: null });
+            s._splitBooked = false;
+          }
           await HI.updateCampaign(s._key, patch);
+          if (splits.has(s._key)) await HI.updateSchedule({ [`batches/${s._key}`]: null });
           // target(모달 스냅샷)의 객체를 직접 고쳐야 재렌더에 반영됨(allSlots는 실시간 리스너가 통째로
           // 교체해버려 target과 참조가 어긋날 수 있음) — updateLocalSlot(allSlots)도 배경 목록용으로 같이 갱신.
           Object.assign(s, patch);
@@ -4853,7 +4913,9 @@ window.toggleProdPanel = function(e) {
         recompute();
         const stillFailed = failedSlots.length - logOnlySlots.length;
         alert(`초기화 완료: ${resetSlots.length}건` + (logOnlySlots.length ? ` (로그만 ${logOnlySlots.length}건)` : '')
-          + (stillFailed > 0 ? `\n실패: ${stillFailed}건` : ''));
+          + (stillFailed > 0 ? `\n실패: ${stillFailed}건` : '')
+          + (busy.size ? `\n전송 중이라 제외: ${busy.size}건 — 1~2분 뒤 다시 초기화` : '')
+          + (resetSlots.some(s => splits.get(s._key)?.sent) ? '\n· 이미 진행 중이던 분할 조각은 비즈핏에 남을 수 있음 — 재접수 전 확인' : ''));
       };
     }
 
@@ -5053,7 +5115,7 @@ window.toggleProdPanel = function(e) {
       // 재접수(isRequeue)는 탭 하나만 끝나도 상태 변경(일반 또는 풀스택 중 하나만 다시 넣는 경우가 있어서)
       function readyKeysOf(doneSets) {
         return [...requiredLegsByKey.entries()]
-          .filter(([k, req]) => slotMapAll.get(k)?.status !== 'active'
+          .filter(([k, req]) => !['active', 'split'].includes(slotMapAll.get(k)?.status) // 분할은 서버가 마지막 조각 뒤 승인
             && [...req][slotMapAll.get(k)?.isRequeue ? 'some' : 'every'](leg => doneSets[leg] && doneSets[leg].has(k)))
           .map(([k]) => k);
       }

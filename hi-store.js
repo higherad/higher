@@ -873,6 +873,14 @@ const HI = {
     if (bad.length) throw new Error(`schedule 밖 경로: ${bad.join(', ')}`);
     return update(ref(db, `${ROOT}/schedule`), patch);
   },
+  // 대기 조각만 지움 — 서버가 막 전송을 시작한 조각은 못 지우고 그 키를 돌려줌(서버 선점과 겹쳐도 안전하게 조각마다 트랜잭션)
+  async cancelPendingDispatch(ids) {
+    const left = await Promise.all(ids.map(async id => {
+      const r = await runTransaction(ref(db, `${P.dispatch}/${id}`), cur => cur && cur.status !== 'pending' ? undefined : null);
+      return r.committed ? null : id;
+    }));
+    return left.filter(Boolean);
+  },
   // 캠페인별 예약 조각 수(서버가 그룹 완료 판정에 씀)
   setScheduleBatch(key, { total, batchGroupId }) {
     return set(ref(db, `${P.batches}/${key}`), { total, done: 0, failed: 0, batchGroupId, createdAt: nowIso() });
