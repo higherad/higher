@@ -4084,6 +4084,7 @@ window.toggleProdPanel = function(e) {
     openSubmitModal(target);
   };
   // 분할 예약으로 나간(나갈) 캠페인 — 풀스택 대기 보류·분할 진행 중·분할이 끝나 승인된 건
+  const SPLIT_UNDO = { status: 'accepted', preScheduleStatus: null, scheduleHold: null, scheduleResult: null, scheduleFailed: null }; // 분할 예약 되돌리기
   const splitBooked = s => !!s.scheduleHold || s.status === 'split' || !!s._splitBooked;
 
   // "접수 신청" 버튼을 완료 상태로 잠금 — wireSubmitTab/lockDoneButtons 공용
@@ -4897,7 +4898,7 @@ window.toggleProdPanel = function(e) {
           const patch = { normalDoneProducts: remaining.length ? remaining : null };
           if (['active', 'split'].includes(s.status)) Object.assign(patch, { status: 'accepted', fsRevived: null, fsMemoPending: null });
           if (splits.has(s._key)) {
-            Object.assign(patch, { status: 'accepted', preScheduleStatus: null, scheduleHold: null, scheduleResult: null, scheduleFailed: null });
+            Object.assign(patch, SPLIT_UNDO);
             s._splitBooked = false;
           }
           await HI.updateCampaign(s._key, patch);
@@ -7036,6 +7037,27 @@ window.toggleProdPanel = function(e) {
     return { count: targets.length, ...fields };
   }
 
+  // 나간 조각이 하나도 없는 분할인지 — 집계가 없으면(확인 불가) 나간 것으로 봄. _ssEntries가 최신이어야 함
+  async function splitUnsent(slotKey) {
+    const b = await HI.getScheduleBatch(slotKey);
+    return !!b && !b.done && !b.failed && !b.doneKeys && !b.failedKeys
+      && !Object.values(_ssEntries).some(e => e.slotKey === slotKey && isScheduleDone(e.status));
+  }
+  // 예약 현황 ✕·일괄 삭제 — 나간 조각이 없으면 종료 대신 '접수'로, 있으면 종료(endSplitPending). 강제종료 팝업 '취소' 탭은 항상 종료
+  async function cancelSplit(slotKey) {
+    if (!await splitUnsent(slotKey)) return endSplitPending(slotKey);
+    const ids = Object.values(_ssEntries).filter(e => e.slotKey === slotKey).map(e => e._key);
+    const left = await HI.cancelPendingDispatch(ids);
+    ids.filter(id => !left.includes(id)).forEach(id => { delete _ssEntries[id]; });
+    if (left.length) {
+      await HI.updateSchedule({ [`batches/${slotKey}/total`]: left.length });
+      throw new Error('방금 전송이 시작된 조각이 있어 나머지 대기 조각만 취소했습니다. 1~2분 뒤 확인해 주세요.');
+    }
+    await HI.updateCampaign(slotKey, SPLIT_UNDO);
+    await HI.updateSchedule({ [`batches/${slotKey}`]: null });
+    updateLocalSlot(slotKey, SPLIT_UNDO);
+  }
+
   // 실패 조각 재접수 — 고른 날짜·시각으로 sendAt·예약일을 바꿔 다시 대기중으로. 캐시는 예약 때 이미 차감돼 다시 차감 안 함.
   // 결제 요청 전 실패(캐시 부족·로그인·업로드 등)는 미등록이 확실 — 그 밖은 비즈핏에 실제 등록됐을 수 있어 확인 후에만
   const SCHEDULE_RETRY_SAFE = /캐시 부족|로그인|업로드 실패|엑셀 생성|계정 잠금|pay_data_price_not_found|form1_not_found/;
@@ -7143,11 +7165,11 @@ window.toggleProdPanel = function(e) {
     const gids = [..._ssBulkSelected].filter(gid => _ssLastGroups.some(g => g.gid === gid));
     const n = gids.reduce((a, gid) => a + Object.values(_ssEntries).filter(e => e.slotKey === gid && !isScheduleDone(e.status)).length, 0);
     if (!n) return;
-    if (!await ssConfirm(`${gids.length}개 캠페인을 삭제할까요?`, `· 대기중 ${n}건 취소\n· 캠페인 종료`, '삭제')) return;
+    if (!await ssConfirm(`${gids.length}개 캠페인을 삭제할까요?`, `· 대기중 ${n}건 취소\n· 나간 조각이 없는 캠페인은 '접수'로, 있으면 종료`, '삭제')) return;
     _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce()); // 그사이 전송된 조각은 취소 대상에서 빠지게 최신으로
     const fails = [];
     for (const gid of gids) {
-      try { await endSplitPending(gid); _ssBulkSelected.delete(gid); }
+      try { await cancelSplit(gid); _ssBulkSelected.delete(gid); }
       catch (err) { fails.push(`${allSlots.find(x => x._key === gid)?.storeName || gid}: ${err.message || err}`); }
     }
     renderSplitScheduleList();
@@ -7156,11 +7178,12 @@ window.toggleProdPanel = function(e) {
   };
 
   window.cancelAllSchedulePending = async function(slotKey) {
-    const targets = Object.values(_ssEntries).filter(e => e.slotKey === slotKey && !isScheduleDone(e.status));
-    if (!targets.length) return;
-    if (!confirm(`대기중 ${targets.length}건을 취소합니다. 계속할까요?`)) return;
     try {
-      await endSplitPending(slotKey);
+      _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce());
+      const targets = Object.values(_ssEntries).filter(e => e.slotKey === slotKey && !isScheduleDone(e.status));
+      if (!targets.length) return;
+      if (!confirm(`대기중 ${targets.length}건을 취소합니다.\n· ${await splitUnsent(slotKey) ? "나간 조각이 없어 캠페인은 '접수'로 돌아감" : '이미 나간 조각이 있어 캠페인은 종료'}\n계속할까요?`)) return;
+      await cancelSplit(slotKey);
       renderSplitScheduleList();
       renderReceipts(false);
     } catch(err) {
