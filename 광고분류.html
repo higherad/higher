@@ -303,6 +303,9 @@
     };
   }
 
+  // 화면 이름만 '부산(플레이스)' — 저장 값은 접수관리 업체명 '부산' 그대로
+  const vname=(g,r)=>g.name==='유입플'&&r.name==='부산'?'부산(플레이스)':r.name;
+
   /* ── '유입플' 구분 = 업체 사이트의 오늘 진행 수량, 사이트 값이 없는 업체는 접수관리 캠페인 기준(쇼핑 업체는 캠페인이 없어 빠짐). 비즈핏엔 없는 물량 ── */
   function injectYupfl(result, byVendor){
     const shop=v=>['부산(쇼핑)','그리스','스토어플러스'].includes(v); // 쇼핑 유입플은 NS트래픽 칸 — traffic_job.SHOP_VENDORS와 같게
@@ -682,7 +685,7 @@
     let tbody='', visible=0;
     groupSums.forEach(g=>{
       const all=g.stores||[];
-      const stores=(kw?all.filter(r=>r.name.toLowerCase().includes(kw)||(r.raw||'').toLowerCase().includes(kw)):[...all]).sort((a,b)=>b.sum-a.sum);
+      const stores=(kw?all.filter(r=>vname(g,r).toLowerCase().includes(kw)||(r.raw||'').toLowerCase().includes(kw)):[...all]).sort((a,b)=>b.sum-a.sum);
       if(!stores.length)return;
       visible+=stores.length;
       const hl=txt=>kw&&txt.toLowerCase().includes(kw)
@@ -693,7 +696,7 @@
       tbody+=head(`${glbl(g.name)}<small>${note}</small>`,stores,{cls:'ac-group',style:` style="--g:${COLORS[gcls(g.name)]}"`,
         month:md?(kw?stores.reduce((a,r)=>a+monthOf(g,r),0):md.groupMap[g.name]||0):0});
       stores.forEach(r=>{
-        tbody+=`<tr class="ac-store"><td>${hl(r.name)}</td>${KEYS.map(k=>num(r[k])).join('')}${num(r.sum,'sum')}${md?num(monthOf(g,r),'mon'):''}</tr>`;
+        tbody+=`<tr class="ac-store"><td>${hl(vname(g,r))}</td>${KEYS.map(k=>num(r[k])).join('')}${num(r.sum,'sum')}${md?num(monthOf(g,r),'mon'):''}</tr>`;
       });
     });
 
@@ -760,7 +763,7 @@
     const{groupSums,total}=r;
     let csv='\uFEFF구분,업체명,NS트래픽,NP트래픽,NP저장,N자동완성,방문미션,KKO상품찜,합계,총합계\n';
     groupSums.forEach(g=>(g.stores||[]).forEach((s,i)=>{
-      csv+=`${i===0?glbl(g.name):''},${s.name},${s.ns||''},${s.np||''},${s.nps||''},${s.na||''},${s.vm||''},${s.kko||''},${s.sum||''},${i===0?g.gSum:''}\n`;
+      csv+=`${i===0?glbl(g.name):''},${vname(g,s)},${s.ns||''},${s.np||''},${s.nps||''},${s.na||''},${s.vm||''},${s.kko||''},${s.sum||''},${i===0?g.gSum:''}\n`;
     }));
     csv+=`,총합,${total.ns||''},${total.np||''},${total.nps||''},${total.na||''},${total.vm||''},${total.kko||''},${total.sum||''}\n`;
     return csv;
