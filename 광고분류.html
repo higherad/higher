@@ -305,7 +305,7 @@
 
   /* ── '유입플' 구분 = 업체 사이트의 오늘 진행 수량, 사이트 값이 없는 업체는 접수관리 캠페인 기준(쇼핑 업체는 캠페인이 없어 빠짐). 비즈핏엔 없는 물량 ── */
   function injectYupfl(result, byVendor){
-    const shop=v=>['쇼핑(부산)','그리스','스마트플러스'].includes(v); // 쇼핑 유입플은 NS트래픽 칸 — traffic_job.SHOP_VENDORS와 같게
+    const shop=v=>['부산(쇼핑)','그리스','스토어플러스'].includes(v); // 쇼핑 유입플은 NS트래픽 칸 — traffic_job.SHOP_VENDORS와 같게
     const stores=Object.entries(byVendor).map(([v,n])=>({name:v,raw:v,ns:shop(v)?n:0,np:shop(v)?0:n,nps:0,na:0,vm:0,kko:0,sum:n}));
     result.groupSums=result.groupSums.filter(g=>g.name!=='유입플');
     if(stores.length) result.groupSums.push({name:'유입플',stores,gSum:stores.reduce((a,s)=>a+s.sum,0)});
