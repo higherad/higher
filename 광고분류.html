@@ -19,6 +19,7 @@
     .ac-tbl-wrap{background:#fff;border-radius:14px}
     /* 캡처 중엔 브라우저 창 폭과 상관없이 글자가 안 꺾이는 넓이로(좁은 창에서 업체명·구분이 세로로 꺾여 이미지가 세로로 길어짐) */
     .ac-capturing .ac-tbl{width:max-content;min-width:1000px;border-collapse:collapse}
+    .ac-capturing .ac-tbl thead th{position:static} /* html2canvas가 sticky를 못 그림 */
     .ac-capturing .ac-tbl th,.ac-capturing .ac-tbl td{font-variant-numeric:normal} /* html2canvas가 고정폭 숫자를 못 그려 오른쪽 끝이 어긋남 */
     .ac-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
     .ac-tbl th,.ac-tbl td{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
@@ -42,8 +43,6 @@
     .ac-highlight{background:#fef08a;border-radius:3px;padding:0 1px}
     .ac-no-result{padding:48px;text-align:center;color:var(--muted);font-size:13px;background:#fff;border-radius:14px;border:1px solid var(--border)}
     .ac-save-status{font-size:11px;color:var(--muted);text-align:right;min-height:16px;margin-bottom:16px}
-    .ac-divider{border:none;border-top:2px dashed var(--border);margin:32px 0}
-    .ac-sec{font-size:12px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.8px;margin:0 0 10px}
     .ac-editor{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:20px}
     .ac-editor-row{display:flex;align-items:flex-start;border-bottom:1px solid var(--border)}
     .ac-editor-row:last-child{border-bottom:none}
@@ -60,10 +59,6 @@
     .ac-inp:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(16,185,129,.1)}
     .ac-add-btn{padding:8px 14px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:.2s;white-space:nowrap}
     .ac-add-btn:hover{background:var(--accent2)}
-    .ac-upload-zone{border:2px dashed var(--border);border-radius:14px;padding:28px 20px;text-align:center;background:#f8fafc;cursor:pointer;transition:.2s;position:relative;margin-bottom:18px}
-    .ac-upload-zone:hover,.ac-upload-zone.drag-over{border-color:var(--accent);background:rgba(16,185,129,.04)}
-    .ac-upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
-    .ac-upload-fname{font-size:13px;font-weight:600;color:var(--accent);display:none;margin-top:8px}
     .ac-run-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px;border-radius:12px;border:none;background:var(--accent);color:#fff;font-size:14px;font-weight:700;cursor:pointer;transition:.2s;font-family:inherit}
     .ac-run-btn:hover:not(:disabled){background:var(--accent2);box-shadow:0 6px 20px rgba(16,185,129,.3);transform:translateY(-1px)}
     .ac-run-btn:disabled{background:var(--border);color:var(--muted);cursor:not-allowed;transform:none;box-shadow:none}
@@ -143,6 +138,8 @@
   const glbl =n=>n==='SR'?'쇼핑 SR':n; // 저장 데이터의 그룹명은 'SR' 그대로, 표시만 변경
   const num  =(n,cls='')=>`<td class="${cls}${n?'':' z'}">${fmt(n)||'–'}</td>`;
   const KEYS =['ns','np','nps','na','vm','kko'];
+  const TYPES=[['ns트래픽','ns'],['np트래픽','np'],['np저장','nps'],['n자동완성','na'],['방문미션','vm'],['kko상품찜','kko']];
+  const colOf=t=>TYPES.find(([p])=>t.startsWith(p))?.[1]; // 참여유형(정규화) → 집계 칸
   const esc  =s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
   function toast(msg,type='ok'){
@@ -261,18 +258,12 @@
       name:g.name,
       stores:(g.stores||[]).map(sName=>{
         const key=norm(sName);
-        let ns=0,np=0,nps=0,na=0,vm=0,kko=0;
+        const c={ns:0,np:0,nps:0,na:0,vm:0,kko:0};
         acData.forEach(r=>{
           if(r.storeN!==key)return;
-          const t=r.typeN;
-          if(t.startsWith('ns트래픽'))ns+=r.goal;
-          else if(t.startsWith('np트래픽'))np+=r.goal;
-          else if(t.startsWith('np저장'))nps+=r.goal;
-          else if(t.startsWith('n자동완성'))na+=r.goal;
-          else if(t.startsWith('방문미션'))vm+=r.goal;
-          else if(t.startsWith('kko상품찜'))kko+=r.goal;
+          const k=colOf(r.typeN); if(k) c[k]+=r.goal;
         });
-        return{name:sName.replace(/주식회사|\(주\)/g,'').trim(),raw:sName,ns,np,nps,na,vm,kko,sum:ns+np+nps+na+vm+kko};
+        return{name:sName.replace(/주식회사|\(주\)/g,'').trim(),raw:sName,...c,sum:KEYS.reduce((a,k)=>a+c[k],0)};
       }),
     })).map(g=>({...g,stores:g.stores.filter(r=>r.sum>0),gSum:g.stores.filter(r=>r.sum>0).reduce((a,r)=>a+r.sum,0)}));
     // '단독'·'직광고주' 구분이 설정에서 없어진 경우만 남음 → '미등록'(합계에서 빠지지 않게) — traffic_job.compute_classification과 같게
@@ -287,8 +278,8 @@
   function rawStores(rows){
     const by={};
     rows.forEach(r=>{
-      const k=[['ns트래픽','ns'],['np트래픽','np'],['np저장','nps'],['n자동완성','na'],['방문미션','vm'],['kko상품찜','kko']].find(([t])=>r.typeN.startsWith(t));
-      if(k) (by[r.raw]=by[r.raw]||{ns:0,np:0,nps:0,na:0,vm:0,kko:0})[k[1]]+=r.goal;
+      const k=colOf(r.typeN);
+      if(k) (by[r.raw]=by[r.raw]||{ns:0,np:0,nps:0,na:0,vm:0,kko:0})[k]+=r.goal;
     });
     return Object.entries(by).map(([raw,a])=>({name:raw.replace(/주식회사|\(주\)/g,'').trim(),raw,...a,sum:KEYS.reduce((t,k)=>t+a[k],0)})).filter(s=>s.sum>0);
   }
@@ -321,13 +312,8 @@
   function injectSr(result, srData){
     const by={};
     srData.forEach(r=>{
-      const t=r.typeN, a=by[r.raw]||(by[r.raw]={ns:0,np:0,nps:0,na:0,vm:0,kko:0});
-      if(t.startsWith('ns트래픽'))a.ns+=r.goal;
-      else if(t.startsWith('np트래픽'))a.np+=r.goal;
-      else if(t.startsWith('np저장'))a.nps+=r.goal;
-      else if(t.startsWith('n자동완성'))a.na+=r.goal;
-      else if(t.startsWith('방문미션'))a.vm+=r.goal;
-      else if(t.startsWith('kko상품찜'))a.kko+=r.goal;
+      const k=colOf(r.typeN), a=by[r.raw]||(by[r.raw]={ns:0,np:0,nps:0,na:0,vm:0,kko:0});
+      if(k) a[k]+=r.goal;
     });
     // 'SR'(표시 '쇼핑 SR') = NP 제외 컬럼, '플레이스 SR' = NP트래픽·NP저장만 — traffic_job.inject_sr과 같게
     result.groupSums=result.groupSums.filter(g=>g.name!=='SR'&&g.name!=='플레이스 SR');
@@ -405,7 +391,6 @@
     if(!r.ok||!j.success) throw new Error(j.message||(j.logs||[]).pop()||('HTTP '+r.status));
   }
   function renderRealtimeResult(result,keyword){
-    if(!result){showEmpty('실시간 데이터를 불러오는 중입니다...');return;}
     window._acLastResult=result;
     document.getElementById('ac-result-area').innerHTML=buildTable(result,keyword,'realtime',window._acMonthData||null);
   }
@@ -449,6 +434,13 @@
     return t;
   }
 
+  // 날짜 레코드 → 표·CSV 칸(유입플 몫은 NS·NP에서 빼서 yp로)
+  function dayCols(day){
+    const t=(day&&day.total)||{}, y=getYoupflSum(day);
+    return {ns:(t.ns||0)-y.ns,np:(t.np||0)-y.np,nps:t.nps||0,na:t.na||0,vm:t.vm||0,kko:t.kko||0,yp:y.sum,sum:t.sum||0};
+  }
+  const addCols=(tot,c)=>Object.keys(tot).forEach(k=>{tot[k]+=c[k];});
+
   window.acSelectDateMonth=function(yyMM){
     document.querySelectorAll('#ac-result-area .ac-month-btn').forEach(b=>{
       b.classList.toggle('active', b.dataset.ym===yyMM);
@@ -463,17 +455,13 @@
 
     const tot={ns:0,np:0,nps:0,na:0,vm:0,kko:0,yp:0,sum:0};
     const rows=keys.map(k=>{
-      const day=daily[k];
-      const t=(day&&day.total)||{};
-      const y=getYoupflSum(day), yp=y.sum, ns=(t.ns||0)-y.ns;
-      const np=(t.np||0)-y.np;
-      tot.ns+=ns; tot.np+=np; tot.nps+=t.nps||0;
-      tot.na+=t.na||0; tot.vm+=t.vm||0; tot.kko+=t.kko||0; tot.yp+=yp; tot.sum+=t.sum||0;
+      const c=dayCols(daily[k]);
+      addCols(tot,c);
       const dd=k.slice(4,6);
       return `<tr class="ac-date-row">
         <td class="ac-date-label">${yyMM.slice(2)}.${dd}</td>
-        ${[ns,np,t.nps,t.na,t.vm,t.kko,yp].map(v=>num(v)).join('')}
-        ${num(t.sum,'ac-date-total')}
+        ${[...KEYS,'yp'].map(k=>num(c[k])).join('')}
+        ${num(c.sum,'ac-date-total')}
       </tr>`;
     }).join('');
 
@@ -481,16 +469,7 @@
     const totalRow=`<tr id="ac-date-total-row" class="ac-total"><td>총합</td>${cols(tot)}</tr>`;
 
     const n=keys.length;
-    const avg={
-      ns:n?Math.round(tot.ns/n):0,
-      np:n?Math.round(tot.np/n):0,
-      nps:n?Math.round(tot.nps/n):0,
-      na:n?Math.round(tot.na/n):0,
-      vm:n?Math.round(tot.vm/n):0,
-      kko:n?Math.round(tot.kko/n):0,
-      yp:n?Math.round(tot.yp/n):0,
-      sum:n?Math.round(tot.sum/n):0
-    };
+    const avg=Object.fromEntries(Object.entries(tot).map(([k,v])=>[k,Math.round(v/n)]));
     const avgRow=`<tr id="ac-date-avg-row" class="ac-avg"><td>평균</td>${cols(avg)}</tr>`;
 
     const m=Number(yyMM.slice(2));
@@ -636,7 +615,6 @@
     document.getElementById('ac-result-area').innerHTML=`<div class="ac-no-result">${msg}</div>`;
   }
   function renderResult(result, keyword){
-    if(!result){showEmpty('하단에서 파일을 업로드하고 분류 실행 버튼을 눌러주세요.');return;}
     window._acLastResult=result;
     document.getElementById('ac-result-area').innerHTML=buildTable(result, keyword, 'daily', window._acMonthData||null);
   }
@@ -779,27 +757,18 @@
     let csv='\uFEFF날짜,NS트래픽,NP트래픽,NP저장,N자동완성,방문미션,KKO상품찜,유입플,총합계\n';
     let tot={ns:0,np:0,nps:0,na:0,vm:0,kko:0,yp:0,sum:0};
     keys.forEach(k=>{
-      const day=daily[k];
-      const t=(day&&day.total)||{};
-      const y=getYoupflSum(day), yp=y.sum, ns=(t.ns||0)-y.ns;
-      const np=(t.np||0)-y.np;
-      const mm=k.slice(2,4), dd=k.slice(4,6);
-      csv+=`${mm}.${dd},${ns||''},${np||''},${t.nps||''},${t.na||''},${t.vm||''},${t.kko||''},${yp||''},${t.sum||''}\n`;
-      tot.ns+=ns; tot.np+=np; tot.nps+=t.nps||0;
-      tot.na+=t.na||0; tot.vm+=t.vm||0; tot.kko+=t.kko||0; tot.yp+=yp; tot.sum+=t.sum||0;
+      const c=dayCols(daily[k]);
+      addCols(tot,c);
+      csv+=`${k.slice(2,4)}.${k.slice(4,6)},${[...KEYS,'yp','sum'].map(x=>c[x]||'').join(',')}\n`;
     });
-    csv+=`총합,${tot.ns||''},${tot.np||''},${tot.nps||''},${tot.na||''},${tot.vm||''},${tot.kko||''},${tot.yp||''},${tot.sum||''}\n`;
+    csv+=`총합,${[...KEYS,'yp','sum'].map(x=>tot[x]||'').join(',')}\n`;
     dlCSV(csv,'광고분류_날짜별_');
   };
+  const fileDate=()=>new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD(로컬)
   function dlCSV(csv,prefix){
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mo = String(now.getMonth()+1).padStart(2,'0');
-    const dd = String(now.getDate()).padStart(2,'0');
-    const dateStr = `${yyyy}-${mo}-${dd}`;
-    a.download=prefix+dateStr+'.csv'; a.click();
+    a.download=prefix+fileDate()+'.csv'; a.click();
   }
 
   /* ── 이미지 캡처 (이미지 저장 버튼·실시간 조회 텔레그램 전송 공용) — 화면 표를 타이틀 붙인 canvas로 ── */
@@ -822,10 +791,6 @@
     }
 
     await ensureH2C();
-
-      // sticky thead 임시 해제 (캡처 시 잘림 방지)
-      const ths=target.querySelectorAll('thead th');
-      ths.forEach(th=>{th.style.position='';th.style.top='';});
 
       // 테이블 실제 크기 측정 — 캡처용 넓이로 바꾼 뒤
       target.classList.add('ac-capturing');
@@ -851,15 +816,12 @@
         windowWidth: captureW,
         width: captureW,
         height: captureH,
-      }); } finally { target.classList.remove('ac-capturing'); }
-
-      // 스타일 복원
-      target.style.width    = prevWidth;
-      target.style.minWidth = prevMinW;
-      target.style.display  = prevDisplay;
-
-      // sticky 복원
-      ths.forEach(th=>{th.style.position='sticky';th.style.top='0';});
+      }); } finally {   // 실패해도 화면은 원래대로
+        target.classList.remove('ac-capturing');
+        target.style.width    = prevWidth;
+        target.style.minWidth = prevMinW;
+        target.style.display  = prevDisplay;
+      }
 
       // 타이틀 + 날짜 워터마크 추가
       const result = window._acLastResult;
@@ -903,12 +865,7 @@
       // 다운로드
       const a=document.createElement('a');
       a.href=out.toDataURL('image/png');
-      const now = new Date();
-      const yyyy = now.getFullYear();
-      const mo = String(now.getMonth()+1).padStart(2,'0');
-      const dd = String(now.getDate()).padStart(2,'0');
-      const dateStr = `${yyyy}-${mo}-${dd}`;
-      a.download='광고분류_'+dateStr+'.png';
+      a.download='광고분류_'+fileDate()+'.png';
       a.click();
 
       btn.textContent='저장 완료';

@@ -30,7 +30,6 @@
   #slots-page tbody td { padding:10px 8px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; white-space:nowrap; }
   #slots-page tbody tr:last-child td { border-bottom:none; }
   @media (hover:hover) { #slots-page tbody tr:hover { background:#f8fafc; } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
-  .rank-badge { color:var(--info); border:1px solid var(--info); padding:2px 8px; border-radius:4px; font-weight:700; font-size:11px; }
   .action-btn { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; }
   .modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center; }
   .empty-row td { height:200px;text-align:center;color:var(--muted);font-size:13px; }
@@ -130,10 +129,8 @@
   };
 
   // 시작일이 오늘 이후인 active 캠페인 = 예약중 (실제 status 값은 그대로 active 유지)
-  function todayYMD() {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  }
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const todayYMD = () => ymd(new Date());
   function isReserved(s, todayStr) { return s.status === 'active' && s.startDate > todayStr; }
   // 진행중 계열 — 승인(active) + 예약 등록 중(split, 매일 등록이 나가는 중). D-Day·종료 예정 요약·종료임박 필터 공통
   function isRunning(s) { return s.status === 'active' || s.status === 'split'; }
@@ -258,7 +255,7 @@
       try {
         await HI.loadClosed();
       } catch (e) {
-        // 실패하면 다음 검색·» 클릭 때 다시 시도(전엔 한 번 실패하면 메뉴 재진입 전까지 재시도 안 함)
+        // 실패하면 다음 검색·» 클릭 때 다시 시도
         console.error('이전 기록 로딩 실패:', e);
         _historyPromise = null;
         // 검색 입력마다 재시도하므로 팝업은 메뉴 진입당 한 번만
@@ -512,7 +509,6 @@
     const label = btn?.querySelector('span') || btn;
     const original = label ? label.textContent : '';
     if (btn) { btn.disabled = true; label.textContent = '받는 중...'; }
-    const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     try {
       const all = await HI.getAll();
       const midEntries = all.filter(s => s.mid).map(s => ({
@@ -663,11 +659,7 @@
     return Math.max(0, Math.ceil((expire - Date.now()) / 86400000));
   }
 
-  function _fmtDateOnly(iso) {
-    if (!iso) return '-';
-    const d = new Date(iso);
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  }
+  const _fmtDateOnly = iso => iso ? ymd(new Date(iso)) : '-';
 
   window.openTrashView = async function() {
     if (document.getElementById('trash-modal')) return;

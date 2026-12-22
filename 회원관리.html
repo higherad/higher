@@ -50,7 +50,6 @@
   .sp-card::after { content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--border); }
   .sp-card.c-green::after { background:var(--accent); }
   .sp-card.c-blue::after  { background:var(--info); }
-  .sp-card.c-warn::after  { background:var(--warn); }
   .sp-card-label { font-size:11px;color:var(--text2);font-weight:600;margin-bottom:8px; }
   .sp-card-value { font-size:20px;font-weight:800;line-height:1; }
   .sp-section { font-size:13px;font-weight:700;margin-bottom:8px;margin-top:16px;color:var(--text); }
@@ -189,7 +188,6 @@
 
   const EYE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
   const EYE_OFF_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-  window.PW_EYE_ICON = EYE_OFF_ICON;
 
   window.toggleInputPw = function(btn) {
     const input = btn.previousElementSibling;
@@ -244,7 +242,7 @@
         <div class="modal-title">${isEdit?'회원 정보 수정':'회원 추가'}</div>
         <div class="modal-row modal-row-3">
           <div class="modal-field"><label>아이디<span class="req">*</span></label><input id="cs-id" type="text" value="${escHtml(charge?.id)}" placeholder="BizFit 아이디" autocomplete="off"></div>
-          <div class="modal-field"><label>비밀번호<span class="req">*</span></label><div class="pw-input-wrap"><input id="cs-pw" type="text" class="pw-masked" value="${escHtml(charge?.pw)}" placeholder="BizFit 패스워드" autocomplete="off"><button type="button" class="pw-eye-btn" onclick="toggleInputPw(this)">${window.PW_EYE_ICON}</button></div></div>
+          <div class="modal-field"><label>비밀번호<span class="req">*</span></label><div class="pw-input-wrap"><input id="cs-pw" type="text" class="pw-masked" value="${escHtml(charge?.pw)}" placeholder="BizFit 패스워드" autocomplete="off"><button type="button" class="pw-eye-btn" onclick="toggleInputPw(this)">${window.EYE_OFF_ICON}</button></div></div>
           <div class="modal-field"><label>업체명 (대행사)<span class="req">*</span></label><input id="um-agency" value="${currentAgency}" placeholder="업체명을 입력하세요"></div>
         </div>
         <div class="modal-field"><label>로그인 사이트</label>
@@ -330,7 +328,7 @@
       await HI.updateUser(username, data);
 
       // 캠페인 agencyId 동기화(진행 중·종료 모두 — 정산 묶음 키에 대행사명이 들어감). 캠페인마다 읽기+쓰기라
-      // 값이 다른 캠페인만(단가만 바꾼 저장에서 같은 값을 수천 건 다시 쓰던 지연 원인)
+      // 값이 다른 캠페인만(단가만 바꾼 저장에서 같은 값을 수천 건 다시 쓰지 않게)
       const userSlots = allSlots.filter(s => s.userId === username && s.agencyId !== agencyVal);
       await Promise.all(userSlots.map(s => HI.updateCampaign(s._key, { agencyId: agencyVal })));
       userSlots.forEach(s => { s.agencyId = agencyVal; });

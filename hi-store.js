@@ -342,7 +342,7 @@ async function keywordUpdates(key, kw) {
   return out;
 }
 
-// 정산 고정 스냅샷 증감 — 예약 대기분 취소(일수 감소)·휴지통 이동/복구로 묶음 금액이 바뀌면 이미 저장된 스냅샷도 같이 맞춤.
+// 정산 고정 스냅샷 증감 — 휴지통 이동/복구로 묶음 금액이 바뀌면 이미 저장된 스냅샷도 같이 맞춤.
 // lostDays·lostSlots가 음수면 늘림(복구). 스냅샷이 없으면(아직 고정 전) 정산관리가 실시간 계산하므로 할 일 없음
 async function adjustSettleSnapshot(slot, lostDays, lostSlots = 0) {
   if (!lostDays || !slot.createdAt) return;
@@ -647,7 +647,6 @@ const HI = {
       [`${P.keywords}/${key}`]: null, [`${P.paid}/${key}`]: null,
     });
   },
-  // 일 목표 칸 아래 리워드/유입플(/차감) 분할 표시(유입플 0이면 리워드만) — 승인·예약 때 캠페인에 고정한 값(yupflTarget, 리워드만이면 0)이 있을 때만(접수관리·진행현황 공용)
   // 엑셀 비고 비율 배지(yupflRatio) — 업체명·'리워드'(옛 섞인 기록은 '리워드%:유입플%')(접수관리·진행현황 공용)
   // 색: 업체는 캠페인 타입 배지(접수관리 VENDOR_BADGE)와 같게 풀스택 청록·그 밖(부산 등·여러 업체) 보라 · 리워드 파랑 · 비율 노랑
   // s = 캠페인: 리워드로 접수했다가 풀스택에 이어 넣은 건(fsRevived)은 '풀스택'으로 표시 — 저장값은 정산·재승인이 원래 비율을 쓰므로 안 바꿈
@@ -704,6 +703,7 @@ const HI = {
     if (ded) parts.push({ name: '차감', n: ded, kind: 'ded' });
     return parts;
   },
+  // 일 목표 칸 아래 리워드/유입플(/차감) 분할 표시(유입플 0이면 리워드만) — 승인·예약 때 캠페인에 고정한 값(yupflTarget, 리워드만이면 0)이 있을 때만(접수관리·진행현황 공용)
   dailySplitHtml(s) {
     const parts = HI.dailySplitParts(s);
     if (!parts.length) return '';
@@ -761,6 +761,11 @@ const HI = {
       got.push(k);
     }
     return true;
+  },
+  // 차감 선점이 남아 있는지 — 성공·확실한 실패가 아니면 남음 = 결과 불명
+  async hasBizfitDeductClaim(keys) {
+    await authReady;
+    return (await Promise.all(keys.map(k => get(ref(db, `${P.claims}/deduct/${k}`))))).some(x => x.exists());
   },
   async releaseBizfitDeduct(keys) {
     await update(ref(db), Object.fromEntries(keys.map(k => [`${P.claims}/deduct/${k}`, null])));
@@ -877,7 +882,6 @@ const HI = {
   // ════════════════════════════════════════════════════════
   // 등급·순위·파이프라인·광고분류
   // ════════════════════════════════════════════════════════
-  // 플레이스 키워드 시트 메인 탭 그 MID 줄(higherad-auto가 매일 01:10 복사) — {store, a, b, at} 또는 null
   // 카톡 알림 설정 {targets:[카톡 창 제목…], on:{알림 종류:{창 제목·'신청자':true}}, people:{직원 이름:카톡 이름}} — 알림 전용 PC automation/kakao-sender/kakao_poll.py가 읽음
   async getKakaoAlerts() { return (await get(ref(db, `${ROOT}/kakao_alerts`))).val() || {}; },
   saveKakaoAlerts(v) { return set(ref(db, `${ROOT}/kakao_alerts`), v); },
@@ -889,6 +893,7 @@ const HI = {
     await set(_push(ref(db, P.alarms)), { slotKey, days, hour, by: cu.name || cu.username || '', createdAt: nowIso() });
   },
   async removeCampaignAlarm(id) { await remove(ref(db, `${P.alarms}/${id}`)); },
+  // 플레이스 키워드 시트 메인 탭 그 MID 줄(higherad-auto가 매일 01:10 복사) — {store, a, b, at} 또는 null
   async getPlaceKeyword(mid) { return (await get(ref(db, `hi/place_keywords/${safeKey(mid)}`))).val(); },
   async getRanks(mid) { return (await get(ref(db, `${P.ranks}/${safeKey(mid)}`))).val() || {}; },
   async getRankBase() { return (await get(ref(db, P.rankBase))).val() || {}; },
@@ -1036,7 +1041,7 @@ const HI = {
     return Object.fromEntries(Object.entries({ ...out, ...siteVendors }).filter(([, n]) => n > 0));
   },
   // 캠페인 지출(원가) — 정산관리와 같은 수량: 리워드 = 전체 − 유입플 − 차감 수량 × 리워드 원가(costs.reward 1개),
-  // 유입플 = 업체별 수량(yupflByVendor, 업체 분류 전 승인 건은 yupflTarget 전부 풀스택) × 업체 원가. 차감 = 정산 차감 금액(수입).
+  // 유입플 = 업체별 수량(yupflByVendor, 업체 분류 전 승인 건은 yupflTarget 전부 '프리미엄'(legacySplit)) × 업체 원가. 차감 = 정산 차감 금액(수입).
   // 원가 없는 항목은 0 + missing
   slotCost(s, costs) {
     const days = s.days || 0, missing = [];

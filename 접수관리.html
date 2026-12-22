@@ -64,27 +64,12 @@
   .pagination { display:flex; justify-content:center; gap:5px; margin-top:16px; }
   .pg-btn { width:30px; height:30px; border:1px solid var(--border); background:#fff; border-radius:6px; font-size:12px; cursor:pointer; color:var(--text2); display:flex; align-items:center; justify-content:center; }
   .pg-btn.active { background:var(--info); color:#fff; border-color:var(--info); }
-  .slot-detail { text-align:left; }
-  .slot-detail dt { font-size:11px; color:var(--text2); margin-top:10px; }
-  .slot-detail dd { font-size:13px; margin:2px 0 0 0; font-weight:500; }
   .loading-wrap { display:flex; align-items:center; justify-content:center; height:200px; color:var(--muted); font-size:13px; gap:8px; }
   .spinner { width:16px; height:16px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .6s linear infinite; }
   @keyframes spin { to{transform:rotate(360deg)} }
-  .detail-kw-input { width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:6px; font-size:13px; font-family:inherit; outline:none; color:var(--text); box-sizing:border-box; margin-top:3px; }
-  .detail-kw-input:focus { border-color:var(--accent); }
-  .stat-bar { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
-  .stat-box { background:#fff; border:1px solid var(--border); border-radius:10px; padding:16px 20px; display:flex; align-items:center; gap:14px; }
-  .stat-box.clickable { cursor:pointer; transition:box-shadow .15s,border-color .15s; }
-  .stat-box.clickable:hover { box-shadow:0 4px 12px rgba(0,0,0,.08); border-color:#c7d2fe; }
-  .stat-box .sb-icon { width:38px; height:38px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:16px; flex-shrink:0; }
-  .stat-box .sb-label { font-size:11px; color:var(--text2); font-weight:600; margin-bottom:4px; }
-  .stat-box .sb-val { font-size:22px; font-weight:800; line-height:1; }
 
   /* ── 반응형 ── */
   @media (max-width: 768px) {
-    .stat-bar { grid-template-columns: repeat(3,1fr); gap: 8px; }
-    .sb-val { font-size:16px !important; }
-    .sb-icon { width:30px !important; height:30px !important; font-size:13px !important; }
     /* 필터 줄은 index.html 공통 규칙, 접수일·시작일 버튼만 칸 폭에 맞춤 */
     #receipt-page .filter-bar > div > button[id$="pick-btn"] { flex:1; min-width:0; justify-content:center; gap:3px; padding:6px 4px !important; }
     /* 상품 설정·추가 팝업은 머리·본문·바닥 줄이 각자 여백을 가짐 → 시트 여백 없앰 */
@@ -173,7 +158,6 @@
   .ps-tog::after{content:'';position:absolute;top:2.5px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .2s;}
   .ps-tog.on::after{left:16px;}
   .ps-tog.off::after{left:2px;}
-  /* 다운로드 진행 */
   /* 접수 모달 탭 */
   .submit-tab{padding:9px 22px;font-size:13px;font-weight:700;border:none;border-bottom:3px solid transparent;background:none;cursor:pointer;color:var(--text2);font-family:inherit;margin-bottom:-2px;transition:color .15s,border-color .15s;}
   .submit-tab.active{color:var(--info);border-bottom-color:var(--info);}
@@ -230,7 +214,6 @@
   .prod-modal-close:hover{background:rgba(239,68,68,.15);color:#ef4444;}
   .prod-modal-body{padding:18px;display:flex;flex-direction:column;gap:14px;}
   .pmf label{display:block;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
-  .pmf-note{font-size:11px;color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;}
   .ratio-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
   .ratio-item{background:#f8fafc;border:1px solid var(--border);border-radius:7px;padding:6px 10px;display:flex;align-items:center;gap:6px;}
   .ri-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
@@ -538,6 +521,11 @@ window.toggleProdPanel = function(e) {
   };
 
   const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  // 리워드 단가 — 접수 때 캠페인에 고정한 값, 없으면 대행사 현재 단가
+  const unitPriceOf = s => s.unitPrice > 0 ? s.unitPrice : (userPriceMap.get(s.userId) || 0);
+  // 접수 팝업의 차감 실패 배너에 추가
+  const addDeductFailures = (overlay, list) => { if (list.length && overlay) { overlay._deductFailures.push(...list); overlay._renderDeductFailures(); } };
+  const rowsOf = plan => plan.flatMap(p => p.rows);
 
   // ── 비즈핏 직접 접수 ─────────────────────────────────────────
   const BIZFIT_PROXY  = 'https://higherad-direct-proxy-938928195180.asia-northeast3.run.app';
@@ -547,10 +535,8 @@ window.toggleProdPanel = function(e) {
   const BIZFIT_TAB    = '99'; // 전체 — 대행사별 단독/랜덤/통합 구분 정보가 없어 기본값 사용
   // 찰리는 NP 위치저장(adrole=100) 메뉴로 접수 — 등급명이 NP트래픽과 겹쳐 자동탐색 불가하므로 강제 지정
   const CHARLIE_ADROLE = '100';
-  // 델타도 찰리와 같은 계열로 추정(가정치, 실측 전까지 미확정)
+  // 델타도 찰리와 같은 위치저장(adrole=100)
   const DELTA_ADROLE = '100';
-
-  // ── 등급 배지 ────────────────────────────────────────────────
 
   // ── 상세 팝업 잠금 (동시 편집 방지) ─────────────────────────
   const LOCK_TTL_MS    = 10 * 60 * 1000; // 10분 초과 잠금은 자동 무효
@@ -594,7 +580,7 @@ window.toggleProdPanel = function(e) {
   // 표시 = 잔여 재분류 때 정한 현재 진행 등급(campaignTypeShown), 없으면 기록 전체. 이전 등급은 campaignType에 기록으로만 남음
   const typeLabels = s => s?.campaignTypeShown ? asList(s.campaignTypeShown) : recordTypeLabels(s);
   // 풀스텍 = 시트 분류 때 가이드로 정해진 풀스텍(유입플) 상품(fullstackType)
-  const fullstackLabels = s => Array.isArray(s?.fullstackType) ? s.fullstackType : (s?.fullstackType ? Object.values(s.fullstackType) : []);
+  const fullstackLabels = s => asList(s?.fullstackType);
   // 엑셀 비고 — '리워드'(전부 리워드)·유입플 업체명(예 '풀스택': 전부 그 업체 유입플). 그 밖은 null
   function parseRatioNote(t, vendors = []) {
     t = String(t || '').replace(/\s+/g, '');
@@ -610,14 +596,14 @@ window.toggleProdPanel = function(e) {
   const VENDOR_BADGE = { 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' };
   const OTHER_VENDOR_BADGE = 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe';
   // 승인 전 '풀스택' 캠페인은 접수 때 고정한 상품(fullstackFix)을 바로 배지로 — 승인하면 같은 상품이 vendorProducts로 저장됨
-  const recordVendorProducts = s => s?.vendorProducts ? Object.entries(s.vendorProducts).map(([v, l]) => [v, Array.isArray(l) ? l : Object.values(l)])
+  const recordVendorProducts = s => s?.vendorProducts ? Object.entries(s.vendorProducts).map(([v, l]) => [v, asList(l)])
     : fullstackLabels(s).length ? [['풀스택', fullstackLabels(s)]]
     : s?.fullstackFix ? [['풀스택', [...asList(s.fullstackFix)].sort((a, b) => fullRank(a.name) - fullRank(b.name)).map(p => shortFull(p.name))]] : [];
   // 풀스택 표시 = 서버가 09~21시 매시 사이트 진행 주문으로 맞춘 fullstackShown(false = 진행 주문 없음, 숨김), 없으면 기록 그대로
   const vendorProductsOf = s => {
     const rec = recordVendorProducts(s);
     if (s?.fullstackShown == null) return rec;
-    const fs = s.fullstackShown ? (Array.isArray(s.fullstackShown) ? s.fullstackShown : Object.values(s.fullstackShown)) : [];
+    const fs = asList(s.fullstackShown);
     return [...rec.filter(([v]) => v !== '풀스택'), ...(fs.length ? [['풀스택', fs]] : [])];
   };
   const yupflProductLabels = s => vendorProductsOf(s).flatMap(([, l]) => l);
@@ -837,7 +823,6 @@ window.toggleProdPanel = function(e) {
 
   // ── 접수 목록 실시간 반영 ──────────────────────────────────────
   // 첫 렌더 뒤부터 실시간 변경을 목록에 반영(구독 자체는 ensureLiveSubs가 hi-store 공유 캐시에 1회 붙임)
-  function attachSlotsLiveSync() { _liveSyncOn = true; }
 
   function renderPagination(total) {
     const pages = Math.ceil(total/PER_PAGE) || 1;
@@ -1135,13 +1120,9 @@ window.toggleProdPanel = function(e) {
         </div>
       </div>`;
     document.body.appendChild(overlay);
-
-    // 잠금 확인 + 쓰기 백그라운드 — 예열된 연결로 빠르게 완료
-    // 충돌이면 modal 닫고 알림, 아니면 잠금 쓰기
   };
 
 
-  // ── Firebase에서 MID로 현재 키워드 조회 (오늘 값 단순 덮어쓰기) ──
   // ── MID 키워드 히스토리 공통 헬퍼 ──────────────────────────
   // 같은 키워드+접수'일자'(시각 제외)면 중복으로 간주해 제거 (히스토리 모달/엑셀 다운로드 공용)
   function dedupHistoryByDay(list) {
@@ -1160,19 +1141,18 @@ window.toggleProdPanel = function(e) {
     return sorted.filter((s, i) => i === 0 || s.searchKeyword !== sorted[i - 1].searchKeyword);
   }
   // 같은 MID 캠페인 전체(진행 중·종료, 옛 김프로 출처 포함)의 접수 키워드 + 변경 이력을 날짜순 반환.
-  // field: campaign_keywords 필드명('search'). dedupHistoryByDay/dropUnchangedConsecutive 재사용 위해
+  // MID의 검색키워드 이력 전체 — dedupHistoryByDay/dropUnchangedConsecutive 재사용 위해
   // searchKeyword/createdAt 모양으로 매핑. 날짜 없는 이력(이전 때 옮긴 옛 김프로 키워드)은 그 캠페인 접수일로
-  async function midKeywordHistory(mid, field) {
+  async function fullKeywordHistory(mid) {
     const camps = await HI.getByMid(mid);
     const kws = await Promise.all(camps.map(c => HI.getKeywords(c._key)));
     const current = dropUnchangedConsecutive(
-      camps.map((c, i) => ({ searchKeyword: kws[i][field] || '', createdAt: c.createdAt })).filter(x => x.searchKeyword)
+      camps.map((c, i) => ({ searchKeyword: kws[i].search || '', createdAt: c.createdAt })).filter(x => x.searchKeyword)
     );
-    const changes = camps.flatMap((c, i) => (kws[i].history?.[field] || []).map(h => ({ searchKeyword: h.keyword, createdAt: h.date || c.createdAt })));
+    const changes = camps.flatMap((c, i) => (kws[i].history?.search || []).map(h => ({ searchKeyword: h.keyword, createdAt: h.date || c.createdAt })));
     return dedupHistoryByDay([...current, ...changes])
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
   }
-  const fullKeywordHistory      = mid => midKeywordHistory(mid, 'search');
 
   // ── MID 이전 키워드 히스토리 ──────────────────────────────
   window.toggleMidHistory = async function(mid, currentKey) {
@@ -1238,7 +1218,6 @@ window.toggleProdPanel = function(e) {
   const NP_FINDER = 'https://higherad-np-finder-938928195180.asia-northeast3.run.app';
   let np = null;   // { mid, panel, ac, rows, sel, busy }
   const npEl = id => np && np.panel.querySelector('#' + id);
-  const npList = v => (v || '').split(',').map(x => x.trim()).filter(Boolean);
   // 가이드 '가능 키워드'(분류별) 적용 — 꼬리키워드는 허용 낱말로만 된 것만 남기고, 뺀 낱말은 제외키워드로, 업체명 제외 켬.
   // 허용 낱말 안에 든 글자는 제외하지 않음(예: 진료 ⊂ 야간진료 — 제외하면 야간진료까지 막힘)
   // 엔진이 설정 밖에서 붙이는 꼬리(편의시설 꼬리 segments.js CONVENIENCE_TAIL_PAIRS·지역 뒤 수식어 place.js MODIFIERS)도 허용 안 됐으면 제외
@@ -1314,10 +1293,10 @@ window.toggleProdPanel = function(e) {
   }
   function npReadRules(root) {
     const q = id => root.querySelector('#np-' + id);
-    const r = { excludeName: q('excludeName').checked, required: npList(q('required').value), exclude: npList(q('exclude').value) };
+    const r = { excludeName: q('excludeName').checked, required: kwSplit(q('required').value), exclude: kwSplit(q('exclude').value) };
     NP_RULE_NUM.forEach(k => { const v = q(k).value.trim(); if (v !== '') r[k] = Number(v); });
     const tails = [...q('tails').querySelectorAll('input[data-seg]')];
-    if (tails.length) r.tailSets = Object.fromEntries(tails.map(t => [t.dataset.seg, npList(t.value)]));
+    if (tails.length) r.tailSets = Object.fromEntries(tails.map(t => [t.dataset.seg, kwSplit(t.value)]));
     return r;
   }
   async function npFetchRules() {
@@ -1588,18 +1567,19 @@ window.toggleProdPanel = function(e) {
 
   // 델타/네이비 공용 "블로그 URL" 적용 버튼 — 플레이스 URL의 "리뷰 > 블로그 리뷰" 탭에서 URL을 분할 개수만큼 자동으로 가져와 채운다.
   // 분할 개수는 두 상품이 각자 설정을 따로 가짐(pm-blogsplit) — 활성화된 쪽(델타 우선) 설정값을 사용.
-  const BLOG_TAG_SEARCH_PROXY = 'https://higherad-direct-proxy-938928195180.asia-northeast3.run.app';
+  async function fetchBlogUrls(url) {
+    const splitProd = prods.find(p => p.id === 'delta' && p.active) || prods.find(p => p.id === 'navy' && p.active) || prods.find(p => p.id === 'delta');
+    const n = Math.max(1, parseInt(splitProd?.blogSplit, 10) || 1);
+    return (await fetch(`${BIZFIT_PROXY}/place-blog?url=${encodeURIComponent(url)}&count=${n}`)).json();
+  }
   window.applyDeltaBlogUrls = async function(key) {
     const s = allSlots.find(x => x._key === key);
     const input = document.getElementById('detail-delta-url-input');
     const btn = document.getElementById('delta-url-apply-btn');
     if (!s || !s.url) { alert('플레이스 URL이 없습니다.'); return; }
-    const splitProd = prods.find(p => p.id === 'delta' && p.active) || prods.find(p => p.id === 'navy' && p.active) || prods.find(p => p.id === 'delta');
-    const n = Math.max(1, parseInt(splitProd?.blogSplit, 10) || 1);
     if (btn) { btn.disabled = true; btn.textContent = '조회 중...'; }
     try {
-      const res = await fetch(`${BLOG_TAG_SEARCH_PROXY}/place-blog?url=${encodeURIComponent(s.url)}&count=${n}`);
-      const data = await res.json();
+      const data = await fetchBlogUrls(s.url);
       if (!data.success) { alert('블로그 URL 조회 실패: ' + (data.message || '')); return; }
       if (!data.urls || !data.urls.length) { alert('블로그 리뷰를 찾을 수 없습니다.'); return; }
       input.value = data.urls.join(',');
@@ -1654,7 +1634,7 @@ window.toggleProdPanel = function(e) {
   let defaultProdsState = null;
   let _prodModalId = null;
 
-  // 기본 상품(p1~yupfl)이 사용하는 색상은 제외하고, 신규 추가 상품 전용 풀만 사용
+  // 기본 상품(p1~p8·고정 상품)이 사용하는 색상은 제외하고, 신규 추가 상품 전용 풀만 사용
   const PROD_COLORS = ['#06b6d4','#a78bfa','#34d399','#fb923c','#60a5fa','#f472b6',
     '#facc15','#ef4444','#14b8a6','#d946ef','#78716c'];
   let _apColor = '#06b6d4';
@@ -1693,7 +1673,7 @@ window.toggleProdPanel = function(e) {
       }
     };
     const applyGroupsData = (loaded) => {
-      prodGroups = loaded ? (Array.isArray(loaded) ? loaded : Object.values(loaded)) : [];
+      prodGroups = asList(loaded);
     };
     try {
       // hi-store 공유 캐시 구독(세션당 리스너 1개) — 첫 값이 오면 최초 로드 완료, 이후 다른 세션 변경도 즉시 반영.
@@ -2081,7 +2061,7 @@ window.toggleProdPanel = function(e) {
     if (!dp) return {};
     const dTarget = deductAlloc(slot.dailyTarget||0, dp.fixedPct);
     if (dTarget <= 0) return {};
-    const unitPrice = (slot.unitPrice!=null && slot.unitPrice>0) ? slot.unitPrice : (userPriceMap.get(slot.userId)||0);
+    const unitPrice = unitPriceOf(slot);
     const totalTarget = dTarget * (slot.days||0); // 전체 목표 차감(일수 반영) — buildNormalRows와 동일 기준으로 맞춰 차감 금액과 일치시킴
     // 옛 재접수 기록(isRequeue)은 원 캠페인 승인 때 전체 기간 몫을 이미 캐시 차감함 — 수량은 같게 두고 금액만 0(이중 차감 방지)
     return { deductTarget: totalTarget, deductAmount: slot.isRequeue ? 0 : totalTarget * unitPrice };
@@ -2098,7 +2078,7 @@ window.toggleProdPanel = function(e) {
     const yupflByVendor = { [vendor]: target };
     // 유입플 금액(캐시 차감용) = 유입플 수량 × 일수 × 리워드 단가 — 광고주는 전체를 리워드 단가로 충전했고 비즈핏엔 리워드 몫만 등록돼
     // 유입플 몫만큼 캐시가 남으므로 그만큼 빼서 잔액을 맞춤(업체 실제 단가와 무관). 정산관리 유입플 열은 업체 단가로 따로 계산(HI.slotBill)
-    const unitPrice = (slot.unitPrice!=null && slot.unitPrice>0) ? slot.unitPrice : (userPriceMap.get(slot.userId)||0);
+    const unitPrice = unitPriceOf(slot);
     // 가이드_접수로 승인하면 수량이 있는 업체의 가이드 상품을 배지(vendorProducts)로 같이 기록
     const rule = guideModeOn || slot.fullstackFix ? guideRuleFor(slot) : null;
     return { yupflTarget: target, yupflByVendor, yupflAmount: slot.isRequeue ? 0 : target * (slot.days||0) * unitPrice, ...(rule ? vendorProductFields(rule, yupflByVendor) : {}) };
@@ -2132,6 +2112,12 @@ window.toggleProdPanel = function(e) {
     if (!targets.length) return true;
     const amount = deductAmount + yupflAmount;
     if (amount <= 0) return true;
+    // 선점이 남아 있는데 차감 완료가 아니면 지난번 결과를 모르는 것(이미 차감됐을 수 있음) — 사람이 확인해야 다시 차감
+    if (force && await HI.hasBizfitDeductClaim(targets.map(s => s._key))
+        && !confirm('지난번 차감 결과를 확인하지 못한 건입니다.\n이미 차감됐다면 두 번 빠집니다.\n\n비즈핏 캐시 사용내역에 차감이 없는 것을 확인했나요?')) {
+      lastDeductError = '차감 여부 확인 전이라 중단했습니다.';
+      return false;
+    }
     // 다른 창/중복 호출이 이미 차감 중이면 건너뜀 — 그쪽 결과(성공/실패 표시)가 실시간으로 반영됨
     const keys = targets.map(s => s._key);
     if (!(await HI.claimBizfitDeduct(keys, force))) {
@@ -2155,6 +2141,7 @@ window.toggleProdPanel = function(e) {
         }
         return true;
       }
+      if (res?.unknown) throw new Error(res.message);
       await Promise.all(targets.map(s => HI.updateCampaign(s._key, { bizfitDeductAttempted: true })));
       targets.forEach(s => updateLocalSlot(s._key, { bizfitDeductAttempted: true }));
       await HI.releaseBizfitDeduct(keys); // 확실한 실패 — 재시도 가능하게 선점 해제
@@ -2163,6 +2150,7 @@ window.toggleProdPanel = function(e) {
       return false;
     } catch (e) {
       // 결과 불명(타임아웃 등 — 서버는 차감했을 수 있음): 선점을 유지해 자동 재호출을 막고, 사람이 '재시도'로만 다시 차감
+      lastDeductError = `차감 결과를 확인하지 못했습니다(이미 차감됐을 수 있음).\n비즈핏 캐시 사용내역을 확인해 주세요.\n${e.message || e}`;
       await Promise.all(targets.map(s => HI.updateCampaign(s._key, { bizfitDeductAttempted: true })));
       targets.forEach(s => updateLocalSlot(s._key, { bizfitDeductAttempted: true }));
       console.error('비즈핏 캐시 차감 오류:', targets.map(s => s._key), bizfitUid, amount, e);
@@ -2307,7 +2295,7 @@ window.toggleProdPanel = function(e) {
 
   function kwForProd(keywords, prod) {
     if (!keywords) return '';
-    const parts = keywords.split(',').map(k => k.trim()).filter(k => k);
+    const parts = kwSplit(keywords);
     if (!parts.length) return '';
     const activeOthers = ap().filter(p => !p.fixedAlloc);
     const totalPct = activeOthers.reduce((s, p) => s + (p.kwPct || 0), 0);
@@ -2425,18 +2413,16 @@ window.toggleProdPanel = function(e) {
   // sendAt(UTC ISO)의 로컬 날짜 — ISO 앞 10자리는 UTC 날짜라 KST 09시 이전 조각이 전날로 잡힘
   function scheduleLocalDate(iso) {
     const d = iso ? new Date(iso) : new Date();
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    return ymd(d);
   }
 
   // baseDateStr+dayOffset일의 로컬 날짜("YYYY-MM-DD") — 날짜분할 조각마다 예약일을 실제 접수일에 맞춤.
   function scheduleDateForOffset(baseDateStr, dayOffset = 0) {
     const d = scheduleParseBaseDate(baseDateStr);
     d.setDate(d.getDate() + dayOffset);
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    return ymd(d);
   }
 
-  // 일목표를 schedule 비율로 쪼갠 뒤 일수(_days)만큼 하루 1건씩 반복 생성(비즈핏 자체 반복에 안 맡김).
-  // daysMultiplied 상품(찰리/델타)은 "일수" 칸이 총목표라 그날 portionTotal 그대로 넣음(곱하지 않음).
   // 행의 검색키워드 중 그 캠페인 A급 키워드(A·B 안 나뉜 캠페인은 전부 A급)
   function rowKwA(row) {
     const s = allSlots.find(x => x._key === row._slotKey);
@@ -2444,6 +2430,8 @@ window.toggleProdPanel = function(e) {
     return kwSplit(row.검색키워드).filter(k => a.includes(k));
   }
 
+  // 일목표를 schedule 비율로 쪼갠 뒤 일수(_days)만큼 하루 1건씩 반복 생성(비즈핏 자체 반복에 안 맡김).
+  // daysMultiplied 상품(찰리/델타)은 "일수" 칸이 총목표라 그날 portionTotal 그대로 넣음(곱하지 않음).
   function splitRowBySchedule(row, schedule) {
     schedule = rowSchedule(row, schedule);
     const portions = lrm(schedule.map((s, i) => ({ id: i, ratio: s.pct })), row.일목표 || 0);
@@ -2553,7 +2541,6 @@ window.toggleProdPanel = function(e) {
     return { alloc: allocate(asgn, r.dailyTarget||0), prods: asgn, gradeProds };
   }
 
-  // kwForProd와 동일한 largest-remainder 방식이지만, 전역 활성상품 kwPct 대신 매칭된 등급끼리 ratio대로(가이드 비율) 나눈다.
   // 슬롯·상품별 검색키워드 — A급 고정이 켜져 있으면 A급은 모든 상품에 넣고 B급만 배분 규칙대로 나눔
   function kwForSlot(r, prod, gradeProds) {
     const split = kw => gradeProds ? kwForGradeProd(kw, prod, gradeProds) : kwForProd(kw, prod);
@@ -2564,9 +2551,10 @@ window.toggleProdPanel = function(e) {
     return [...new Set([...aList, ...kwSplit(split(bOnly))])].join(',');
   }
 
+  // kwForProd와 동일한 largest-remainder 방식이지만, 전역 활성상품 kwPct 대신 매칭된 등급끼리 ratio대로(가이드 비율) 나눈다.
   function kwForGradeProd(keywords, prod, gradeProds) {
     if (!keywords) return '';
-    const parts = keywords.split(',').map(k => k.trim()).filter(k => k);
+    const parts = kwSplit(keywords);
     if (!parts.length) return '';
     const counts = lrm(gradeProds.map(p => ({ id: p.id, ratio: p.ratio || 1 })), parts.length);
     let offset = 0;
@@ -2667,19 +2655,13 @@ window.toggleProdPanel = function(e) {
       XLSX.writeFile(wb, `접수_${dateStr}.xlsx`);
     }
 
-    if (!window.XLSX) await new Promise((resolve, reject) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-      s.onload = resolve;
-      s.onerror = () => reject(new Error('엑셀 라이브러리를 불러오지 못했습니다.'));
-      document.head.appendChild(s);
-    });
+    await loadXlsx();
     await buildAndDownload();
   }
 
   // ── 상단 '키워드 찾기' 팝업 — 탭 2개: 키워드 찾기(일괄, higherad-np-finder) · 재접수(플레이스 키워드 시트) ──
   // 키워드 찾기 탭: 대기(pending)·MID 있는 캠페인을 MID 단위로 차례로 찾아 검색량 있음 = A급, 없음 = B급으로 채우고 접수 전환(같은 MID 대기 캠페인 전부)
-  //   한 번에 최대 KF_MAX개 MID. 규칙은 등록툴 설정 그대로. 유효키워드 0개면 전환 안 함. 다른 사람이 쓰는 중이면 30초마다 다시 시도
+  //   한 번에 최대 KF_MAX개 MID. 규칙은 저장 설정(hi/np_rules), 없으면 등록툴 설정. 유효키워드 0개면 전환 안 함. 다른 사람이 쓰는 중이면 30초마다 다시 시도
   const KF_MAX = 50;
   window.openReacceptModal = function() {
     const overlay = document.createElement('div');
@@ -2778,7 +2760,7 @@ window.toggleProdPanel = function(e) {
     let qMids = [];
     const visible = () => qMids.length ? list.filter(x => qMids.includes(x.mid)) : list;
     qEl.oninput = () => {
-      qMids = npList(qEl.value);
+      qMids = kwSplit(qEl.value);
       const vis = visible(); list.forEach(x => x.on = false); vis.slice(0, KF_MAX).forEach(x => x.on = true); paint();
     };
     const paint = () => {
@@ -2925,10 +2907,11 @@ window.toggleProdPanel = function(e) {
     runBtn.disabled = true; runBtn.textContent = '⏳ 키워드 조회 중...';
     closeBtn.disabled = true;
     window.reacceptRunning = true;
+    const restore = () => { runBtn.disabled = false; runBtn.textContent = '실행'; closeBtn.disabled = false; window.reacceptRunning = false; };
     resultEl.innerHTML = '';
 
     // 플레이스 키워드 시트 MID 줄(hi/place_keywords, 매일 01:10) — 같은 MID는 한 번만 조회. 최근 수정일(at)이 기준일 이후면 A급+B급(중복 제거)으로
-    if (!HI.getPlaceKeyword) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); runBtn.disabled = false; runBtn.textContent = '실행'; closeBtn.disabled = false; window.reacceptRunning = false; return; }
+    if (!HI.getPlaceKeyword) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); restore(); return; }
     const uniqueMids = [...new Set(pending.map(s => s.mid))];
     const kwMap = new Map();
     await Promise.all(uniqueMids.map(async mid => { kwMap.set(mid, await HI.getPlaceKeyword(mid).catch(() => null)); }));
@@ -2948,32 +2931,36 @@ window.toggleProdPanel = function(e) {
 
     if (!matched.length) {
       resultEl.innerHTML = `<span style="color:var(--muted)">대기 ${pending.length}건 중 최근 ${daysKw}일 안에 키워드를 수정한 건이 없습니다.</span>`;
-      runBtn.disabled = false; runBtn.textContent = '실행';
-      closeBtn.disabled = false;
-      window.reacceptRunning = false;
+      restore();
       return;
     }
 
     const nAccept = matched.filter(r => r.toAccept).length, nCOnly = matched.length - nAccept;
     if (!confirm(`대기 ${matched.length}건을 최근 키워드로 채울까요?\n· 접수 전환: ${nAccept}건${nCOnly ? `\n· C급만 채움: ${nCOnly}건` : ''}`)) {
-      runBtn.disabled = false; runBtn.textContent = '실행';
-      closeBtn.disabled = false;
-      window.reacceptRunning = false;
+      restore();
       return;
     }
 
     runBtn.textContent = `⏳ 처리 중... (0/${matched.length})`;
     let done = 0;
+    const failed = [];
     for (const r of matched) {
       const updates = { ...(r.toAccept ? { searchKeyword: r.matchKeyword, searchKeywordA: r.kwA, searchKeywordB: r.kwB, status: 'accepted' } : {}),
         ...(r.kwC ? { searchKeywordC: r.kwC } : {}) };
-      await HI.updateCampaign(r.slot._key, updates);
-      updateLocalSlot(r.slot._key, updates);
+      try {
+        await HI.updateCampaign(r.slot._key, updates);
+        updateLocalSlot(r.slot._key, updates);
+      } catch (e) { failed.push(`${r.slot.storeName || r.slot.mid}: ${e.message || e}`); }
       done++;
       runBtn.textContent = `⏳ 처리 중... (${done}/${matched.length})`;
     }
     renderReceipts(false);
 
+    if (failed.length) {
+      resultEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">❌ ${matched.length}건 중 ${failed.length}건 저장 실패 — '실행'을 다시 누르면 남은 건만 처리합니다.<br>${failed.slice(0, 5).map(escProd).join('<br>')}</span>`;
+      restore();
+      return;
+    }
     resultEl.innerHTML = `<span style="color:var(--accent);font-weight:600;">✅ 접수 전환 ${nAccept}건${nCOnly ? ` · C급만 채움 ${nCOnly}건` : ''} 처리 완료</span>`;
     runBtn.textContent = '✅ 완료'; runBtn.disabled = true;
     closeBtn.disabled = false;
@@ -2986,7 +2973,6 @@ window.toggleProdPanel = function(e) {
   let rexRows     = [];
   let rexDropdownOpen = false;
 
-  function rexFmt(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
   // 플레이스 주소는 https://m.place.naver.com/업종/MID 형태만 받음(업종은 아무거나) — 그 뒤(/home, ?쿼리 등)는 잘라서 저장
   const REX_PLACE_URL_REGEX = /^https:\/\/m\.place\.naver\.com\/[a-z]+\/([0-9]+)/i;
   function rexNormalizeUrl(url) {
@@ -3001,7 +2987,7 @@ window.toggleProdPanel = function(e) {
   function rexNormalizeDate(value) {
     if (typeof value === 'number' && value > 0) {
       const d = new Date(Math.round((value - 25569) * 86400 * 1000));
-      return Number.isNaN(d.getTime()) ? '' : rexFmt(d);
+      return Number.isNaN(d.getTime()) ? '' : ymd(d);
     }
     const raw = String(value||'').trim();
     if (!raw) return '';
@@ -3021,7 +3007,7 @@ window.toggleProdPanel = function(e) {
     return '';
   }
 
-  // ── 초성 검색(영업점 드롭다운용) — user-apply.html과 동일 ──
+  // ── 초성 검색(영업점 드롭다운용) ──
   const REX_CHOSEONG = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
   function rexToChoseong(str) {
     return [...str].map(ch => {
@@ -3152,7 +3138,7 @@ window.toggleProdPanel = function(e) {
     };
     overlay.querySelector('#rex-file').onchange = function() { if (this.files[0]) rexProcessExcel(overlay, this.files[0]); };
 
-    const todayStr = rexFmt(new Date());
+    const todayStr = ymd(new Date());
     overlay.querySelector('#rex-s-start').value = todayStr;
     overlay.querySelector('#rex-s-start').min   = todayStr;
     overlay.querySelector('#rex-s-end').value   = todayStr;
@@ -3281,7 +3267,7 @@ window.toggleProdPanel = function(e) {
     if (days > 0 && start) {
       const s = new Date(start);
       s.setDate(s.getDate() + days - 1);
-      overlay.querySelector('#rex-s-end').value = rexFmt(s);
+      overlay.querySelector('#rex-s-end').value = ymd(s);
     } else if (start) {
       overlay.querySelector('#rex-s-end').value = start;
     }
@@ -3331,11 +3317,11 @@ window.toggleProdPanel = function(e) {
       // 비고 업체명 판정용 유입플 업체 목록(가이드 시트 탭 이름, 저장값)
       const vendors = await HI.getGuideItems().then(x => x.vendors).catch(() => ['풀스택']);
       try {
-        const uploadTodayStr = rexFmt(new Date());
+        const uploadTodayStr = ymd(new Date());
         const wb = XLSX.read(e.target.result, { type:'array', cellDates:false });
         const ws = wb.Sheets[wb.SheetNames[0]];
         // 서식만 적용된 빈 셀 때문에 !ref가 A1:N1048576처럼 부풀려질 수 있음 — defval:''로 100만 행을
-        // 순회하면 그것만으로 몇 초씩 걸려 멈춘 것처럼 보임. 범위를 넉넉히 잘라서 읽는다(user-apply.html과 동일).
+        // 순회하면 그것만으로 몇 초씩 걸려 멈춘 것처럼 보임. 범위를 넉넉히 잘라서 읽는다.
         const MAX_EXCEL_ROWS = 5000;
         const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
         if (range.e.r > MAX_EXCEL_ROWS) range.e.r = MAX_EXCEL_ROWS;
@@ -3343,7 +3329,7 @@ window.toggleProdPanel = function(e) {
         if (!raw.length) { alert('빈 파일입니다.'); return; }
 
         // 컬럼 위치를 고정 순서 대신 첫 행(헤더) 텍스트로 자동 인식 — 줄바꿈/공백/예시문구가 섞여도
-        // 공백류를 지우고 부분일치로 찾음(user-apply.html과 동일 방식)
+        // 공백류를 지우고 부분일치로 찾음
         const hdr = raw[0].map(h => String(h||'').replace(/\s+/g, ''));
         const storeCol  = hdr.findIndex(h => /업체명|상호명/.test(h));
         const urlCol    = hdr.findIndex(h => /url/i.test(h));
@@ -3386,7 +3372,7 @@ window.toggleProdPanel = function(e) {
           const dailyTarget  = targetRaw !== '' ? Number(targetRaw) : null;
           let endDate = null;
           if (startDate && days !== null && !isNaN(days) && days > 0) {
-            const endD = new Date(startDate); endD.setDate(endD.getDate()+days-1); endDate = rexFmt(endD);
+            const endD = new Date(startDate); endD.setDate(endD.getDate()+days-1); endDate = ymd(endD);
           }
           const note         = noteCol >= 0 ? String(r[noteCol] ?? '').trim() : '';
           // 비고 '풀스택'만 상품·비율 열로 전부 풀스택(고정 상품), 그 밖 비고는 상품 열 무시
@@ -3509,7 +3495,7 @@ window.toggleProdPanel = function(e) {
 
   function downloadRexTemplate() {
     const wb = XLSX.utils.book_new();
-    const todayStr = rexFmt(new Date());
+    const todayStr = ymd(new Date());
     const ws = XLSX.utils.aoa_to_sheet([
       ['업체명','URL','MID','순위키워드','일 수','시작일','일 목표','비고'],
       ['예시: 테스트 맛집','https://m.place.naver.com/restaurant/123456789','123456789','강남 맛집',7,todayStr,1000,'리워드'],
@@ -3904,7 +3890,7 @@ window.toggleProdPanel = function(e) {
 
   // ── 접수(승인) 완료 시 애드로그 자동등록 ──────────────────────
   // 메모는 상세보기의 "애드로그" 전용 칸(s.adlogMemo) 사용. 이미 등록됐거나 키워드/MID 없는 슬롯,
-  // 옛 재접수 기록(isRequeue, 이전 등록분 있다고 봄)은 건너뜀. 승인은 이미 끝난 뒤라 실패해도 로그만 남기고
+  // 옛 재접수 기록(isRequeue, 이전 등록분 있다고 봄)은 건너뜀. 승인은 이미 끝난 뒤라 실패하면 alert만 띄우고
   // 계속 진행 — 수동 "애드로그" 버튼으로 재시도 가능.
   async function autoRegisterAdlog(slots) {
     // 넘겨받은 객체가 팝업 열 때 잡아 둔 옛 사본일 수 있어(실시간 목록은 객체를 통째로 교체) 최신 목록의 완료 표시도 확인 — 중복 등록 방지
@@ -4092,14 +4078,17 @@ window.toggleProdPanel = function(e) {
       window.adlogSubmitting = false;
     }
 
-    if (window.XLSX) { await run(); } else {
-      await new Promise(resolve => {
-        const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-        s.onload = resolve;
-        document.head.appendChild(s);
-      });
-      await run();
+    try { await loadXlsx(); } catch (e) {
+      subEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">❌ ${escProd(e.message)} — 다시 눌러 주세요.</span>`;
+      applyBtn.disabled = false; applyBtn.textContent = '등록 신청'; applyBtn.style.background = '#16a34a'; applyBtn.style.cursor = 'pointer';
+      closeBtn.disabled = false; window.adlogSubmitting = false;
+      return;
+    }
+    // 등록 뒤 저장이 실패할 수 있어 '등록 신청'은 다시 열지 않음(중복 등록 방지)
+    try { await run(); } catch (e) {
+      subEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">❌ 처리 중 오류: ${escProd(e.message || String(e))} — 애드로그 등록 여부를 확인해 주세요.</span>`;
+      applyBtn.textContent = '❌ 확인 필요'; applyBtn.style.background = '#b91c1c';
+      closeBtn.disabled = false; window.adlogSubmitting = false;
     }
   }
 
@@ -4199,13 +4188,7 @@ window.toggleProdPanel = function(e) {
     const original = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = '받는 중...'; }
     try {
-      const [{ sheets }] = await Promise.all([HI.getGuideSheet(), window.XLSX ? null : new Promise((resolve, reject) => {
-        const s = document.createElement('script');
-        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-        s.onload = resolve;
-        s.onerror = () => reject(new Error('엑셀 라이브러리를 불러오지 못했습니다.'));
-        document.head.appendChild(s);
-      })]);
+      const [{ sheets }] = await Promise.all([HI.getGuideSheet(), loadXlsx()]);
       const rules = parseGuide(sheets || []);
       // 분류가 빈 캠페인(접수 뒤 키워드를 추가한 경우 등)은 지금 분류 설정으로 채워서 같이 저장
       const cats = await HI.getKwCategories();
@@ -4310,7 +4293,7 @@ window.toggleProdPanel = function(e) {
       if (deductProd) {
         const dAmt = alloc[deductProd.id] || 0;
         if (dAmt > 0) {
-          const unitPrice = (r.unitPrice!=null && r.unitPrice>0) ? r.unitPrice : (userPriceMap.get(r.userId) || 0);
+          const unitPrice = unitPriceOf(r);
           deductTarget += dAmt * (r.days||0);
           deductAmount += dAmt * (r.days||0) * unitPrice;
         }
@@ -4364,8 +4347,8 @@ window.toggleProdPanel = function(e) {
       if (!prod) return;
       const pp = alloc[prod.id] ?? 0;
       if (pp <= 0) return;
-      const urls = (r.deltaBlogUrl||'').split(',').map(u=>u.trim()).filter(Boolean);
-      // 델타는 검색키워드를 별도로 나누지 않고 순위키워드와 동일한 값을 그대로 쓴다(사용자 지정 규칙) — 네이비는 일반 검색키워드 그대로 사용.
+      const urls = kwSplit(r.deltaBlogUrl);
+      // 델타는 검색키워드를 별도로 나누지 않고 순위키워드와 동일한 값을 그대로 쓴다 — 네이비는 일반 검색키워드 그대로 사용.
       const kw = prodId === 'delta' ? (r.rankKeyword||'') : kwForSlot(r, prod, gradeProds);
       splitEven(pp, n).forEach((partTarget, i) => {
         if (partTarget <= 0) return;
@@ -4442,7 +4425,7 @@ window.toggleProdPanel = function(e) {
     let anyFail = false;
     rows.forEach(r => {
       if (r._normalSubmitted) return;
-      const kwCount = (r.검색키워드 || '').split(',').map(k => k.trim()).filter(k => k).length;
+      const kwCount = kwSplit(r.검색키워드).length;
       let fail = kwCount === 0 || (r.일목표 || 0) < 10 || (r._requiresBlogUrl && !r.블로그URL);
       if (fail) { r._kwFail = true; anyFail = true; }
     });
@@ -4451,7 +4434,7 @@ window.toggleProdPanel = function(e) {
 
   // 검색키워드 미입력/일목표 10미만/블로그URL 미입력 건수 — 대행사 헤더 배지, 탭 상단 요약에 공용으로 씀
   function rowIssueCounts(rows, checkBlogUrl=false) {
-    const kwEmptyCount = rows.filter(r => (r.검색키워드||'').split(',').map(k=>k.trim()).filter(k=>k).length === 0).length;
+    const kwEmptyCount = rows.filter(r => kwSplit(r.검색키워드).length === 0).length;
     const lowTargetCount = rows.filter(r => (r.일목표||0) < 10).length;
     const blogUrlEmptyCount = checkBlogUrl ? rows.filter(r => !r.블로그URL).length : 0;
     return { kwEmptyCount, lowTargetCount, blogUrlEmptyCount };
@@ -4497,7 +4480,7 @@ window.toggleProdPanel = function(e) {
       totalTarget += daysMultipliedSum(p.rows, daysMultiplied);
     });
     subEl.innerHTML = `<span style="color:var(--muted)">대행사 ${plan.length}곳 · ${label} ${totalSlots}건 · 목표 합계 ${totalTarget.toLocaleString()}</span>${agencyIssueSummaryHtml(plan)}`;
-    const allRows = plan.flatMap(p => p.rows);
+    const allRows = rowsOf(plan);
     // 이 탭 행이 전부 이미 완료(_normalSubmitted)면 슬롯이 active 아니어도 완료 표시
     if (target.every(s => s.status === 'active') || (allRows.length && allRows.every(r => r._normalSubmitted))) {
       markApplyBtnDone(applyBtn, allRows.length && allRows.every(r => r._scheduled) ? '⏰ 분할 완료' : undefined);
@@ -4536,7 +4519,7 @@ window.toggleProdPanel = function(e) {
     });
     const issueSummary = (hasDelta ? agencyIssueSummaryHtml(deltaPlan, '', true) : '') + (hasNavy ? agencyIssueSummaryHtml(navyPlan, '', true) : '');
     subEl.innerHTML = `<span style="color:var(--muted)">대행사 ${deltaPlan.length}곳 · 블로그 ${totalSlots}건 · 목표 합계 ${totalTarget.toLocaleString()}</span>${issueSummary}`;
-    const allRows = [...deltaPlan.flatMap(p => p.rows), ...navyPlan.flatMap(p => p.rows)];
+    const allRows = [...rowsOf(deltaPlan), ...rowsOf(navyPlan)];
     if (target.every(s => s.status === 'active') || (allRows.length && allRows.every(r => r._normalSubmitted))) {
       markApplyBtnDone(applyBtn);
       return { anyFail: false };
@@ -4628,7 +4611,7 @@ window.toggleProdPanel = function(e) {
   const FS_TUNE_TEXT = { natural: '검색 시간대', business: '영업시간', even: '종일 고르게', short: '3초', normal: '5초', long: '9초',
     longtail: '롱테일', filter: '필터 검색어' };
   // 풀스택 사이트 키워드 = 상세 A급 → C급(중복 제거, C급은 키워드 찾기가 순위순으로 넣음). 사이트 한도 100개 — 넘으면 표에 ✂️100, 보낼 때 뒤(C급)부터 자름.
-  // A·B 구분 전 캠페인은 검색키워드 전체가 A급(detailKwAB). 30개 넘으면 사이트가 '하루 키워드 수'를 요구(미리보기에 표시)
+  // A·B 구분 전 캠페인은 검색키워드 전체가 A급(detailKwAB). 30개 넘으면 사이트가 '하루 키워드 수'를 요구
   const FS_KW_MAX = 100;
   const fsKeywords = s => [...new Set([...kwSplit(detailKwAB(s).a), ...kwSplit(s.searchKeywordC)])];
   // 키워드 칸 배지 — 리워드 접수 표(✂️50)와 같은 모양.
@@ -4662,7 +4645,7 @@ window.toggleProdPanel = function(e) {
   const fsReq = r => ({ mid: r.mid, daily: r.daily, days: r.days, start: r.start, variants: r.variants, keywords: r.keywords,
     ...(r._slot.fullstackKwPerDay ? { kwPerDay: r._slot.fullstackKwPerDay } : {}) });
 
-  // 표 + 미리보기(사이트에 commit:false — 접수 안 됨) + 접수 신청(행마다 1건씩 실제 접수). 같은 MID·기간이 이미 사이트에 있으면 건너뛰고 완료로 침(사이트에서 직접 넣은 것 포함)
+  // 표 + 접수 신청(행마다 1건씩 실제 접수). 같은 MID·기간이 이미 사이트에 있으면 건너뛰고 완료로 침(사이트에서 직접 넣은 것 포함)
   function wireFullstackTab({ rows, bodyEl, subEl, applyBtn, closeBtn, overlay, gate, onDone }) {
     if (!rows.length) { bodyEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:12px;">풀스택 몫이 있는 캠페인이 없습니다.</div>'; applyBtn.disabled = true; return; }
     // 일반 탭(buildSubmitAgencyBlock)과 같은 대행사별 블록·표
@@ -4744,7 +4727,7 @@ window.toggleProdPanel = function(e) {
       if (gate) { gate.fullstackKeys = doneKeys; await gate.tryApprove(); }
       else if (doneKeys.size) {
         const failed = await finishReadySlots([...doneKeys].filter(k => allSlots.find(s => s._key === k)?.status !== 'active'), new Map(allSlots.map(s => [s._key, s])));
-        if (failed.length) { overlay._deductFailures.push(...failed); overlay._renderDeductFailures(); }
+        addDeductFailures(overlay, failed);
       }
       finishSubmitUI(overlay, applyBtn, closeBtn, otherBtns, gate, okTotal, failTotal, regTotal);
       if (onDone) onDone();
@@ -4909,7 +4892,7 @@ window.toggleProdPanel = function(e) {
       if (gate) { gate[tab.leg] = doneKeys; await gate.tryApprove(); }
       else if (doneKeys.size) {
         const failed = await finishReadySlots([...doneKeys].filter(k => allSlots.find(s => s._key === k)?.status !== 'active'), new Map(allSlots.map(s => [s._key, s])));
-        if (failed.length) { overlay._deductFailures.push(...failed); overlay._renderDeductFailures(); }
+        addDeductFailures(overlay, failed);
       }
       finishSubmitUI(overlay, applyBtn, closeBtn, otherBtns, gate, okRows.length, pending.length - okRows.length + errRows.length);
       if (onDone) onDone();
@@ -5408,10 +5391,10 @@ window.toggleProdPanel = function(e) {
       const alreadyDoneOf = (rowsBySlot, doneField) => new Set(
         [...rowsBySlot.entries()].filter(([, rs]) => rs.every(r => r[doneField])).map(([k]) => k)
       );
-      const normalAlreadyDone  = alreadyDoneOf(rowsBySlotOf(data.normalPlan.flatMap(p => p.rows)), '_normalSubmitted');
-      const charlieAlreadyDone = alreadyDoneOf(rowsBySlotOf(data.charliePlan.flatMap(p => p.rows)), '_normalSubmitted');
-      const deltaAlreadyDone   = alreadyDoneOf(rowsBySlotOf(data.deltaPlan.flatMap(p => p.rows)), '_normalSubmitted');
-      const navyAlreadyDone    = alreadyDoneOf(rowsBySlotOf(data.navyPlan.flatMap(p => p.rows)), '_normalSubmitted');
+      const normalAlreadyDone  = alreadyDoneOf(rowsBySlotOf(rowsOf(data.normalPlan)), '_normalSubmitted');
+      const charlieAlreadyDone = alreadyDoneOf(rowsBySlotOf(rowsOf(data.charliePlan)), '_normalSubmitted');
+      const deltaAlreadyDone   = alreadyDoneOf(rowsBySlotOf(rowsOf(data.deltaPlan)), '_normalSubmitted');
+      const navyAlreadyDone    = alreadyDoneOf(rowsBySlotOf(rowsOf(data.navyPlan)), '_normalSubmitted');
       const fullstackAlreadyDone = alreadyDoneOf(rowsBySlotOf(data.fullstackRows), '_fsSubmitted');
       const vendorAlreadyDone = Object.fromEntries(VENDOR_TABS.map(t => [t.leg, alreadyDoneOf(rowsBySlotOf(data.vendorRows[t.key]), '_done')]));
 
@@ -5423,21 +5406,21 @@ window.toggleProdPanel = function(e) {
       const tabDoneNames = rows => new Set(rows.map(r => r._doneKey || r.상품등급명));
       wireBizfitTabReset(
         overlay.querySelector('#reset-normal-btn'),
-        anyDoneOf(rowsBySlotOf(data.normalPlan.flatMap(p => p.rows)), '_normalSubmitted'),
-        tabDoneNames(data.normalPlan.flatMap(p => p.rows)),
+        anyDoneOf(rowsBySlotOf(rowsOf(data.normalPlan)), '_normalSubmitted'),
+        tabDoneNames(rowsOf(data.normalPlan)),
       );
       wireBizfitTabReset(
         overlay.querySelector('#reset-charlie-btn'),
-        anyDoneOf(rowsBySlotOf(data.charliePlan.flatMap(p => p.rows)), '_normalSubmitted'),
-        tabDoneNames(data.charliePlan.flatMap(p => p.rows)),
+        anyDoneOf(rowsBySlotOf(rowsOf(data.charliePlan)), '_normalSubmitted'),
+        tabDoneNames(rowsOf(data.charliePlan)),
       );
       wireBizfitTabReset(
         overlay.querySelector('#reset-blog-btn'),
         new Set([
-          ...anyDoneOf(rowsBySlotOf(data.deltaPlan.flatMap(p => p.rows)), '_normalSubmitted'),
-          ...anyDoneOf(rowsBySlotOf(data.navyPlan.flatMap(p => p.rows)), '_normalSubmitted'),
+          ...anyDoneOf(rowsBySlotOf(rowsOf(data.deltaPlan)), '_normalSubmitted'),
+          ...anyDoneOf(rowsBySlotOf(rowsOf(data.navyPlan)), '_normalSubmitted'),
         ]),
-        new Set([...tabDoneNames(data.deltaPlan.flatMap(p => p.rows)), ...tabDoneNames(data.navyPlan.flatMap(p => p.rows))]),
+        new Set([...tabDoneNames(rowsOf(data.deltaPlan)), ...tabDoneNames(rowsOf(data.navyPlan))]),
       );
       wireFullstackReset(overlay.querySelector('#reset-fullstack-btn'), data.fullstackRows.filter(r => r._fsSubmitted));
       VENDOR_TABS.forEach(t => wireVendorReset(t, overlay.querySelector(`#reset-${t.key}-btn`), data.vendorRows[t.key].filter(r => r._done)));
@@ -5449,10 +5432,10 @@ window.toggleProdPanel = function(e) {
         if (!requiredLegsByKey.has(r._slotKey)) requiredLegsByKey.set(r._slotKey, new Set());
         requiredLegsByKey.get(r._slotKey).add(leg);
       });
-      addRequired(data.normalPlan.flatMap(p => p.rows), 'normalKeys');
-      addRequired(data.charliePlan.flatMap(p => p.rows), 'charlieKeys');
-      addRequired(data.deltaPlan.flatMap(p => p.rows), 'deltaKeys');
-      addRequired(data.navyPlan.flatMap(p => p.rows), 'navyKeys');
+      addRequired(rowsOf(data.normalPlan), 'normalKeys');
+      addRequired(rowsOf(data.charliePlan), 'charlieKeys');
+      addRequired(rowsOf(data.deltaPlan), 'deltaKeys');
+      addRequired(rowsOf(data.navyPlan), 'navyKeys');
       addRequired(data.fullstackRows, 'fullstackKeys');
       VENDOR_TABS.forEach(t => addRequired(data.vendorRows[t.key], t.leg));
 
@@ -5504,7 +5487,7 @@ window.toggleProdPanel = function(e) {
             // normalDoneProducts는 접수 완료 이력이므로 승인 후에도 계속 보관(삭제하지 않음)
             if (keys.length) {
               const failed = await finishReadySlots(keys, this.slotMap);
-              if (failed.length) { overlay._deductFailures.push(...failed); overlay._renderDeductFailures(); }
+              addDeductFailures(overlay, failed);
             }
             renderReceipts(false);
             lockDoneButtons();
@@ -5546,7 +5529,7 @@ window.toggleProdPanel = function(e) {
         const heldReady = initialReady.filter(k => slotMapAll.get(k)?.scheduleHold || allSlots.find(x => x._key === k)?.scheduleHold);
         Promise.all([approveReadySlots(initialReady.filter(k => !heldReady.includes(k)), slotMapAll),
           heldReady.length ? releaseScheduleHold(heldReady, slotMapAll, false) : []]).then(([a, b]) => [...a, ...b]).then(pending => {
-          if (pending.length) { overlay._deductFailures.push(...pending); overlay._renderDeductFailures(); }
+          addDeductFailures(overlay, pending);
           renderReceipts(false);
           lockDoneButtons();
           // 위에서 잠근 버튼이 lockDoneButtons로도 "완료" 처리 안 됐다면(같은 탭에 아직 안 끝난
@@ -5592,7 +5575,7 @@ window.toggleProdPanel = function(e) {
         onSubmit: () => executeBlogSubmit(data.deltaPlan, data.navyPlan, overlay, gate),
       });
 
-      // 풀스택 탭 구성 — 미리보기는 열 때 자동(사이트에 접수 안 됨), 접수 신청을 눌러야 실제 접수
+      // 풀스택 탭 구성 — 접수 신청을 눌러야 실제 접수
       const fullstackResult = data.hasFullstack ? wireFullstackTab({
         rows: data.fullstackRows, bodyEl: fsubBodyEl, subEl: overlay.querySelector('#fsub-sub'),
         applyBtn: fsubApplyBtn, closeBtn: overlay.querySelector('#fsub-close-btn'), overlay, gate, onDone: refreshScheduleToggle,
@@ -5649,7 +5632,7 @@ window.toggleProdPanel = function(e) {
     // 블로그URL 미입력 슬롯만 골라 applyDeltaBlogUrls와 동일한 프록시로 자동조회해 채움(기존 값은 안 건드림).
     const bsubBulkBtn = overlay.querySelector('#bsub-bulk-blogurl-btn');
     if (bsubBulkBtn) bsubBulkBtn.onclick = async () => {
-      const rows = [...data.deltaPlan.flatMap(p => p.rows), ...data.navyPlan.flatMap(p => p.rows)];
+      const rows = [...rowsOf(data.deltaPlan), ...rowsOf(data.navyPlan)];
       const slotKeys = [...new Set(rows.filter(r => r._requiresBlogUrl && !r.블로그URL).map(r => r._slotKey))];
       if (!slotKeys.length) { alert('블로그 URL 미입력 항목이 없습니다.'); return; }
       bsubBulkBtn.disabled = true; bsubBulkBtn.textContent = '조회 중...';
@@ -5659,11 +5642,8 @@ window.toggleProdPanel = function(e) {
         // 교체하므로 allSlots.find로 고치면 target엔 반영 안 될 수 있음.
         const s = target.find(x => x._key === key);
         if (!s || !s.url) { fail++; continue; }
-        const splitProd = prods.find(p => p.id === 'delta' && p.active) || prods.find(p => p.id === 'navy' && p.active) || prods.find(p => p.id === 'delta');
-        const n = Math.max(1, parseInt(splitProd?.blogSplit, 10) || 1);
         try {
-          const res = await fetch(`${BLOG_TAG_SEARCH_PROXY}/place-blog?url=${encodeURIComponent(s.url)}&count=${n}`);
-          const d = await res.json();
+          const d = await fetchBlogUrls(s.url);
           if (!d.success || !d.urls || !d.urls.length) { fail++; continue; }
           const joined = d.urls.join(',');
           await HI.updateCampaign(key, { deltaBlogUrl: joined });
@@ -5680,11 +5660,7 @@ window.toggleProdPanel = function(e) {
     applyTabState(data.defaultTab);
     fillBody();
 
-    overlay.querySelector('#submit-close-btn').onclick = () => { if (!window.bizfitSubmitting) overlay.remove(); };
-    overlay.querySelector('#csub-close-btn').onclick = () => { if (!window.bizfitSubmitting) overlay.remove(); };
-    overlay.querySelector('#bsub-close-btn').onclick = () => { if (!window.bizfitSubmitting) overlay.remove(); };
-    overlay.querySelector('#fsub-close-btn').onclick = () => { if (!window.bizfitSubmitting) overlay.remove(); };
-    VENDOR_TABS.forEach(t => { overlay.querySelector(`#${t.pfx}-close-btn`).onclick = () => { if (!window.bizfitSubmitting) overlay.remove(); }; });
+    ALL_SUBMIT_PREFIXES.forEach(pfx => { overlay.querySelector(`#${pfx}-close-btn`).onclick = () => { if (!window.bizfitSubmitting) overlay.remove(); }; });
     overlay._data = () => data;   // 자동 접수가 행별 결과를 읽음
     return overlay;
   }
@@ -5742,7 +5718,7 @@ window.toggleProdPanel = function(e) {
   }
   // 키워드 목록을 "그룹당 개수"만큼 순서대로 잘라 그룹 배열로 반환
   function chunkKeywords(kwText, chunk) {
-    const kws = (kwText||'').split(',').map(k=>k.trim()).filter(Boolean);
+    const kws = kwSplit(kwText);
     const c = Math.max(1, parseInt(chunk)||0);
     if (!kws.length) return [];
     const groups = [];
@@ -5752,7 +5728,7 @@ window.toggleProdPanel = function(e) {
   // 그룹당 개수를 직접 받는 대신 "몇 개 그룹이 필요한지"만 받아 그룹 크기를 역산(ceil)해서 자름 —
   // 시간대 분할 편집기 키워드 분할과 동일한 자동계산 방식
   function autoChunkKeywords(kwText, neededGroups) {
-    const kws = (kwText||'').split(',').map(k=>k.trim()).filter(Boolean);
+    const kws = kwSplit(kwText);
     if (!kws.length || neededGroups <= 0) return [];
     return chunkKeywords(kwText, Math.max(1, Math.ceil(kws.length / neededGroups)));
   }
@@ -5883,7 +5859,7 @@ window.toggleProdPanel = function(e) {
 
   window.updateScheduleRow = function(gi, i, field, value) {
     scheduleRowsOf(gi)[i][field] = field === 'time' ? value : (Number(value) || 0);
-    if (field === 'pct') updateScheduleSumNote();
+    updateScheduleSumNote();
   };
 
   window.onScheduleByCatToggle = function(checked) {
@@ -5994,7 +5970,7 @@ window.toggleProdPanel = function(e) {
     const tbody = document.createElement('tbody');
     const ell = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:0';
     p.rows.forEach(r => {
-      const kwCount = (r.검색키워드||'').split(',').map(k=>k.trim()).filter(k=>k).length;
+      const kwCount = kwSplit(r.검색키워드).length;
       // 시간대 분할 예약 + 키워드 분할이 켜져 있으면 여기서 50개로 잘리지 않고 조각마다 나눠 배정되니(splitRowBySchedule)
       // "✂️50 잘림" 경고 대신 실제 전체 개수를 그대로 보여줘 확인하기 쉽게 함
       const kwTrim = kwCount > 50 && !scheduleKwSplit;
@@ -6038,7 +6014,7 @@ window.toggleProdPanel = function(e) {
   const SUBMIT_TAB_PREFIX = { normalKeys: 'submit', charlieKeys: 'csub' };
 
   // 찰리/델타/네이비는 동적 버전조회가 빈 값을 반환해 "버전체크 실패"로 거부됨(실측) — 상품 설정 ver로
-  // override. ap()(활성만)가 아니라 prods 전체에서 찾음 — 등급 자동매칭이 비활성 상품도 접수시키므로.
+  // override. ap()(활성만)가 아니라 prods 전체에서 찾음 — 가이드 상품은 비활성이어도 접수되므로.
   function productVerFor(legKey) {
     const verSourceId = legKey === 'charlieKeys' ? 'charlie' : legKey === 'deltaKeys' ? 'delta' : legKey === 'navyKeys' ? 'navy' : null;
     return verSourceId ? prods.find(p => p.id === verSourceId)?.ver : undefined;
@@ -6048,18 +6024,15 @@ window.toggleProdPanel = function(e) {
   // null, 실패하면 사유 반환. skipCap: 시간대 분할 키워드분할이 켜져 있으면 여기서 자르면 안 됨 —
   // 원본 키워드 풀을 그대로 둬야 splitRowBySchedule이 나눈 뒤 각 조각에 50개 캡을 적용함
   function truncateAndValidateRow(r, skipCap) {
-    const kwList = (r.검색키워드||'').split(',').map(k=>k.trim()).filter(k=>k);
+    const kwList = kwSplit(r.검색키워드);
     if (!skipCap && kwList.length > 50) r.검색키워드 = kwList.slice(0, 50).join(',');
-    const kwCount = (r.검색키워드||'').split(',').map(k=>k.trim()).filter(k=>k).length;
+    const kwCount = kwSplit(r.검색키워드).length;
     if (kwCount === 0) return { title: '검색키워드 미입력', label: '❌ 키워드 미입력' };
     if ((r.일목표||0) < 10) return { title: `일목표 ${r.일목표||0}개 — 10 미만`, label: '❌ 일목표 미달' };
     if (r._requiresBlogUrl && !r.블로그URL) return { title: '블로그 URL 미입력', label: '❌ URL 미입력' };
     return null;
   }
 
-  // 한 plan(대행사별 rows)을 실제로 비즈핏에 등록 — UI는 손대지 않고 결과 집계만 반환.
-  // executeSubmit(단일 탭)과 executeBlogSubmit(델타+네이비 동시 제출)이 공유. 같은 BizFit 계정은
-  // 동시 요청 시 세션 충돌 위험이 있어 grade 단위는 순차
   // 정산에 쓰는 대행사 단가(리워드·이 캠페인에 수량이 있는 유입플 업체)가 회원관리에 없는 행도 빼고 표시 — 일반·예약·풀스택 접수 공통
   function priceMissOf(slot) {
     const vp = { ...(userById.get(slot.userId)?.yupflPrices || {}), ...(slot.yupflPrices || {}) };  // 접수 때 고정한 단가 우선(HI.slotBill과 같게)
@@ -6086,6 +6059,9 @@ window.toggleProdPanel = function(e) {
     return { ok: rows, blocked };
   }
 
+  // 한 plan(대행사별 rows)을 실제로 비즈핏에 등록 — UI는 손대지 않고 결과 집계만 반환.
+  // executeSubmit(단일 탭)과 executeBlogSubmit(델타+네이비 동시 제출)이 공유. 같은 BizFit 계정은
+  // 동시 요청 시 세션 충돌 위험이 있어 grade 단위는 순차
   async function submitPlanRows(plan, overlay, gate, legKey, adrole) {
     const productVer = productVerFor(legKey);
     let okTotal = 0, failTotal = 0;
@@ -6112,7 +6088,7 @@ window.toggleProdPanel = function(e) {
           okSlots.forEach(k => approvedKeys.add(k));
         } else {
           const failed = await approveSlotsWithBizfit(okSlots, slotMap);
-          if (failed.length) { overlay._deductFailures.push(...failed); overlay._renderDeductFailures(); }
+          addDeductFailures(overlay, failed);
         }
       }
 
@@ -6342,10 +6318,7 @@ window.toggleProdPanel = function(e) {
       const deductFailures = await initScheduledBatches(slotKeyCounts, batchGroupId, holdKeys);
       // 보류 건은 이 탭은 끝난 것으로 게이트에 기록 — 풀스택이 끝나면 tryApprove가 releaseScheduleHold로 넘김
       if (gate && holdKeys.size) gate[legKey] = new Set([...(gate[legKey] || []), ...holdKeys]);
-      if (deductFailures.length && overlay) {
-        overlay._deductFailures.push(...deductFailures);
-        overlay._renderDeductFailures();
-      }
+      addDeductFailures(overlay, deductFailures);
       await Promise.all(dispatchEntries.map(saveScheduledDispatch));
       scheduledRows.forEach(r => { if (r._statusTd) r._statusTd.innerHTML = SPLIT_DONE_HTML; });
       // adlog.kr은 서버가 만든 xlsx를 거부해서(브라우저 SheetJS 파일만 통과) 서버가 나중에 처리하는
@@ -6366,18 +6339,14 @@ window.toggleProdPanel = function(e) {
   let _ssView = 'active'; // active=대기 항목 있는 캠페인, done=전부 완료된 캠페인(완료 목록), failed=실패 조각만(실패 목록)
   let _ssResplit = {}; // slotKey -> { open, loading, gradeGroups, sel:{gradeName:pct} } — 잔여 재분류 패널 상태
   // 일괄 잔여 재분류 — 여러 그룹에 같은 등급/비율 설정 하나를 한 번에 적용. 키워드는
-  // 항상 각 그룹 자신의 상세 키워드를 이 등급 비율 그대로 재분할(그룹별 개별 % 없음, 사용자 확정).
+  // 항상 각 그룹 자신의 상세 키워드를 이 등급 비율 그대로 재분할(그룹별 개별 % 없음).
   let _ssBulkSelected = new Set(); // 일괄 재분류 대상으로 체크된 그룹 gid 집합
   // sel: ckey -> 목표%, kwPct: ckey -> 키워드%(개별 패널과 동일하게 분리) — 실제 적용은 항상
   // 각 그룹 자신의 상세값으로 함(apply 시점에 새로 읽음). 미리보기 텍스트영역은 안 둠(다 못 보여줘서 의미 없음).
-  let _ssBulk = { open:false, loading:false, gradeGroups:null, sel:{}, kwMode:false, timeMode:false, timeRows:[{time:'10:00',pct:100}] };
+  const newBulk = () => ({ open:false, loading:false, gradeGroups:null, sel:{}, kwMode:false, timeMode:false, timeRows:[{time:'10:00',pct:100}] });
+  let _ssBulk = newBulk();
 
   // ── 예약 분할 현황 — schedule/dispatch·batches
-  async function batchSnapOf(slotKey) {
-    const v = await HI.getScheduleBatch(slotKey);
-    return { exists: () => v != null, val: () => v };
-  }
-
   function fmtScheduleTime(iso) {
     if (!iso) return '-';
     const d = new Date(iso);
@@ -6388,14 +6357,14 @@ window.toggleProdPanel = function(e) {
     return `${mm}.${dd} ${hh}:${mi}`;
   }
 
-  // 예약(split) 카드 전용 — 팝업의 groupScheduleEntries와 동일한 계산을 DOM 렌더 없이 반환.
-  // hi-store의 onValue 공유 캐시 구독 사용 — 매번 통째로 받으면 무관한 캠페인 변경마다
-  // 이 테이블(수백KB~1MB)을 재다운로드함
   function scheduleEntriesFrom(val) {
     const out = {};
     Object.entries(val || {}).forEach(([k, v]) => { out[k] = { ...v, _key: k }; });
     return out;
   }
+  // 예약(split) 카드 전용 — 팝업의 groupScheduleEntries와 동일한 계산을 DOM 렌더 없이 반환.
+  // hi-store의 onValue 공유 캐시 구독 사용 — 매번 통째로 받으면 무관한 캠페인 변경마다
+  // 이 테이블(수백KB~1MB)을 재다운로드함
   async function computeScheduleGroupCount() {
     const entries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce());
     // 완료(모든 조각 done)된 캠페인은 카드에서 제외 — 대기중 남은 캠페인 수만 표시
@@ -6507,7 +6476,7 @@ window.toggleProdPanel = function(e) {
   };
 
   function ssKwCountBadge(str) {
-    const list = String(str||'').split(',').map(k=>k.trim()).filter(Boolean);
+    const list = kwSplit(String(str||''));
     if (!list.length) return '<span style="color:#c0c8d4;font-size:11px;">-</span>';
     return `<span title="${escProd(list.join(', '))}" style="display:inline-block;padding:1px 7px;border-radius:100px;font-size:10px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;cursor:default;">${list.length}개</span>`;
   }
@@ -6649,9 +6618,8 @@ window.toggleProdPanel = function(e) {
 
   // 등급별 요구값(rowData) 구조 시그니처 — daysMultiplied(일수 칸=총목표) · blogUrlProduct(블로그URL 필요) 중 하나라도 다르면
   // 저장돼 있는 rowData(일목표/일수/블로그URL 등)를 그대로 못 쓰므로 등급만 바꿔치기하면 접수가 깨진다. prods에 없는 이름(일반 등급 티어)은 둘 다 false로 간주.
-  function gradeStructKey(gradeName, prodsList, adrole) {
-    const list = prodsList || prods;
-    const p = list.find(pr => pr.name === gradeName);
+  function gradeStructKey(gradeName, adrole) {
+    const p = prods.find(pr => pr.name === gradeName);
     // 총목표 방식(daysMultiplied: 찰리/델타)은 위치저장(adrole 있음) 등급에만 해당 — 트래픽에도 같은 이름의 등급(예: 트래픽 '찰리')이 있어 이름만 보면 위치저장으로 오인해 다른 트래픽 등급이 선택지에서 빠짐
     return (p?.daysMultiplied && adrole ? 'D' : '') + (p?.blogUrlProduct ? 'B' : '');
   }
@@ -6659,7 +6627,7 @@ window.toggleProdPanel = function(e) {
   // 트래픽/저장 두 계열 다 조회해 합쳐서 반환 — 하나만 조회하면 반대 계열 등급이 선택지에 안 뜸.
   // 계정 = 대행사의 현재 충전 계정(hi/bizfit_charge), 없으면 접수 때 저장된 계정. classType은 계정마다 달라
   // 재생성 항목도 이 계정(acct)으로 등록해야 함 — 각 등급에 acct를 실어 보냄.
-  async function fetchScheduleGradeGroups(sample, prodsList) {
+  async function fetchScheduleGradeGroups(sample) {
     const charge = sample.agency ? await fetchBizfitAccount(sample.agency) : null;
     const acct = charge?.id && charge?.pw ? { loginId: charge.id, pwd: charge.pw, domain: bizfitDomain(charge) } : { loginId: sample.payload?.loginId, pwd: sample.payload?.pwd, domain: sample.payload?.domain || BIZFIT_DOMAIN };
     const base = { ...acct, tab: BIZFIT_TAB, rawData: [] };
@@ -6669,7 +6637,7 @@ window.toggleProdPanel = function(e) {
     ]);
     const traffic = (giTraffic.success && giTraffic.gradeGroups) ? giTraffic.gradeGroups.map(g => ({ ...g, adrole: null,  category: '트래픽' })) : [];
     const storage = (giStorage.success && giStorage.gradeGroups) ? giStorage.gradeGroups.map(g => ({ ...g, adrole: '100', category: '저장'   })) : [];
-    return [...traffic, ...storage].map(g => ({ ...g, acct, ckey: scheduleGradeCkey(g.adrole, g.gradeName), structKey: gradeStructKey(g.gradeName, prodsList, g.adrole) }));
+    return [...traffic, ...storage].map(g => ({ ...g, acct, ckey: scheduleGradeCkey(g.adrole, g.gradeName), structKey: gradeStructKey(g.gradeName, g.adrole) }));
   }
 
   // 그룹당 하나만 존재하는 재분류 상태 — 패널 열기 전에 행 체크박스를 먼저 누를 수도 있어서
@@ -6721,8 +6689,7 @@ window.toggleProdPanel = function(e) {
       const gid = [..._ssBulkSelected][0];
       const items = gid ? Object.values(_ssEntries).filter(e => e.slotKey === gid && !isScheduleDone(e.status)) : [];
       const sample = items[0];
-      const prodsList = prods;
-      _ssBulk.gradeGroups = sample ? await fetchScheduleGradeGroups(sample, prodsList) : [];
+      _ssBulk.gradeGroups = sample ? await fetchScheduleGradeGroups(sample) : [];
       _ssBulk.loading = false;
     }
     renderSplitScheduleList();
@@ -6912,15 +6879,14 @@ window.toggleProdPanel = function(e) {
       const sample = items[0];
       const row = (sample.payload?.rowData || [])[0] || {};
       const label = `${row.업체명||gid} (${row.PID번호||gid})`;
-      const prodsList = prods;
-      const groupGrades = await fetchScheduleGradeGroups(sample, prodsList);
-      const curStructs = new Set(items.map(e => gradeStructKey(e.payload?.gradeName || '', prodsList, e.adrole)));
+      const groupGrades = await fetchScheduleGradeGroups(sample);
+      const curStructs = new Set(items.map(e => gradeStructKey(e.payload?.gradeName || '', e.adrole)));
       const applicable = v.grades.map(g => {
         const gg = groupGrades.find(x => x.ckey === g.ckey && curStructs.has(x.structKey));
         return gg ? { ckey: gg.ckey, gradeName: gg.gradeName, classType: gg.classType, gradeType: gg.gradeType, actualTab: gg.actualTab, adrole: gg.adrole, acct: gg.acct, pct: g.pct } : null;
       }).filter(Boolean);
       if (applicable.length !== v.grades.length) { failed.push(`${label} : 등급 설정 필요`); continue; }
-      ready.push({ gid, applicable });
+      ready.push({ gid, label, applicable });
     }
     if (failed.length) {
       alert(`선택한 상품에 맞는 등급이 없어 재분류하지 않았습니다.\n\n${failed.join('\n')}`);
@@ -6932,21 +6898,21 @@ window.toggleProdPanel = function(e) {
 
     let okCount = 0;
     const skipped = [];
-    for (const { gid, applicable } of ready) {
+    for (const { gid, label, applicable } of ready) {
       try {
         let kwList = null;
         if (_ssBulk.kwMode) {
           const kwText = await fetchSourceKeyword(gid);
-          kwList = kwText.split(',').map(k=>k.trim()).filter(Boolean);
+          kwList = kwSplit(kwText);
         }
         await applyScheduleResplit(gid, applicable, null, kwList, v.timeRows);
         okCount++;
-      } catch(e) { skipped.push(gid); }
+      } catch(e) { skipped.push(`${label} : ${e.message || e}`); }
     }
-    _ssBulk = { open:false, loading:false, gradeGroups:null, sel:{}, kwMode:false, timeMode:false, timeRows:[{time:'10:00',pct:100}] };
+    _ssBulk = newBulk();
     _ssBulkSelected.clear();
     await reloadScheduleEntries();
-    alert(`재분류 완료: ${okCount}개${skipped.length ? `, 건너뜀 ${skipped.length}개` : ''}`);
+    alert(`재분류 완료: ${okCount}개${skipped.length ? `, 건너뜀 ${skipped.length}개\n\n${skipped.join('\n')}` : ''}`);
   };
 
   // 행 체크박스 — 하나 이상 체크하면 그 항목들만 대상으로, 아무것도 안 체크하면(기본) 전체(잔여 전부) 대상으로
@@ -6966,10 +6932,9 @@ window.toggleProdPanel = function(e) {
       const items = Object.values(_ssEntries).filter(e => e.slotKey === slotKey && !isScheduleDone(e.status));
       const targetItems = st.selectedKeys.size ? items.filter(e => st.selectedKeys.has(e._key)) : items;
       const sample = targetItems[0] || items[0];
-      const prodsList = prods;
-      const allGroups = sample ? await fetchScheduleGradeGroups(sample, prodsList) : [];
+      const allGroups = sample ? await fetchScheduleGradeGroups(sample) : [];
       // rowData 구조가 이미 저장돼 있어 되돌릴 수 없으므로, 지금 대상들이 쓰는 등급과 요구값 구조(daysMultiplied/blogUrlProduct)가 같은 등급으로만 재분류를 제한한다
-      const curStructs = new Set((targetItems.length ? targetItems : items).map(e => gradeStructKey(e.payload?.gradeName || '', prodsList, e.adrole)));
+      const curStructs = new Set((targetItems.length ? targetItems : items).map(e => gradeStructKey(e.payload?.gradeName || '', e.adrole)));
       st.gradeGroups = allGroups.filter(g => curStructs.has(g.structKey));
       st.loading = false;
       // 시작점 제공 — 대상(선택했으면 선택분, 아니면 전체)이 지금 쓰고 있는 등급들을 기본 체크해두고
@@ -7165,7 +7130,7 @@ window.toggleProdPanel = function(e) {
     const timeSumEl = document.getElementById(`ss-resplit-timesum-${slotKey}`);
     if (timeSumEl && v.timePctSum != null) { timeSumEl.textContent = v.timePctSum; timeSumEl.style.color = v.timePctSum===100 ? 'var(--accent)' : 'var(--danger)'; }
     const kwCountEl = document.getElementById(`ss-resplit-kwcount-${slotKey}`);
-    const kwList0 = st && st.kwMode ? (st.kwText||'').split(',').map(k=>k.trim()).filter(Boolean) : [];
+    const kwList0 = st && st.kwMode ? kwSplit(st.kwText) : [];
     if (kwCountEl) kwCountEl.textContent = kwList0.length;
     const warnEl = document.getElementById(`ss-resplit-warn-${slotKey}`);
     if (warnEl) {
@@ -7220,7 +7185,7 @@ window.toggleProdPanel = function(e) {
         ${st.kwMode ? (st.kwLoading ? '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">상세 키워드 불러오는 중...</div>' : `
         <div style="padding:8px 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;margin-bottom:8px;">
           <div style="font-size:11px;color:var(--text2);margin-bottom:6px;">※ OFF - 원본 키워드를 복제, ON - [등급 수×남은 일수]만큼 자동으로 나눠 배정</div>
-          <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">📋 상세에 저장된 키워드 <span id="ss-resplit-kwcount-${slotKey}" style="color:#1d4ed8;font-weight:700;">${(st.kwText||'').split(',').map(k=>k.trim()).filter(Boolean).length}</span>개</div>
+          <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">📋 상세에 저장된 키워드 <span id="ss-resplit-kwcount-${slotKey}" style="color:#1d4ed8;font-weight:700;">${kwSplit(st.kwText).length}</span>개</div>
           <textarea id="ss-resplit-kwtext-${slotKey}" oninput="onScheduleResplitKwTextInput('${slotKey}',this.value)"
             style="width:100%;height:44px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;resize:vertical;box-sizing:border-box;background:#f8fafc;">${escProd(st.kwText)}</textarea>
         </div>`) : ''}
@@ -7270,7 +7235,7 @@ window.toggleProdPanel = function(e) {
     const v = computeResplitValidity(slotKey);
     if (!v || v.blocked) return; // 적용 버튼이 이미 막혀있어 정상 흐름에서 도달 안 함 — 방어적으로만 남겨둠(팝업 없음)
     const st = _ssResplit[slotKey];
-    const kwList = st?.kwMode ? (st.kwText||'').split(',').map(k=>k.trim()).filter(Boolean) : [];
+    const kwList = st?.kwMode ? kwSplit(st.kwText) : [];
     const scopeLabel = v.targetKeys ? `선택한 ${v.targetKeys.size}건` : '남은 예약 항목';
     const extra = [st?.kwMode && '키워드도 재분할', st?.timeMode && '시각도 재설정'].filter(Boolean).join(', ');
     if (!confirm(`${scopeLabel}을 다시 나눕니다${extra ? ` (${extra})` : ''}. 계속할까요?`)) return;
@@ -7341,8 +7306,7 @@ window.toggleProdPanel = function(e) {
       });
     });
 
-    const batchSnap = await batchSnapOf(slotKey);
-    const batch = batchSnap.exists() ? batchSnap.val() : { total: 0 };
+    const batch = await HI.getScheduleBatch(slotKey) || { total: 0 };
     patch[`batches/${slotKey}/total`] = Math.max(0, (batch.total||0) - removed + created);
 
     await HI.updateSchedule(patch); // 예약 항목 추가·삭제 + 조각 수를 한 번에(원자적)
@@ -7359,9 +7323,9 @@ window.toggleProdPanel = function(e) {
     return { created, removed };
   }
 
-  // 대기중 일괄취소 — 전송 전이라 비즈핏 API 없이 예약 항목만 삭제, scheduled_batches/total도 같이
+  // 대기중 일괄취소 — 전송 전이라 비즈핏 API 없이 예약 항목만 삭제, schedule/batches total도 같이
   // 줄여야 서버가 그룹 완료를 정확히 판정. 실제로 나간 날짜만 인정해 일수/종료일 축소.
-  // ✕는 항상 그 그룹의 대기중 전체를 취소(체크박스 선택과 무관 — 부분취소는 불필요하다는 사용자 판단).
+  // ✕는 항상 그 그룹의 대기중 전체를 취소(체크박스 선택과 무관).
   // 대기 조각 전부 취소 + 캠페인 종료(종료일만 재계산) — 예약 현황 ✕(cancelSplit)이 씀. _ssEntries가 최신이어야 함
   async function endSplitPending(slotKey) {
     const targets = Object.values(_ssEntries).filter(e => e.slotKey === slotKey && !isScheduleDone(e.status));
@@ -7369,11 +7333,8 @@ window.toggleProdPanel = function(e) {
     const pre = await HI.readScheduled(slotKey); // 못 읽으면 여기서 중단(아무것도 취소 안 됨)
     const patch = {};
     targets.forEach(e => { patch[`dispatch/${e._key}`] = null; });
-    const batchSnap = await batchSnapOf(slotKey);
-    if (batchSnap.exists()) {
-      const batch = batchSnap.val();
-      patch[`batches/${slotKey}/total`] = Math.max(0, (batch.total||0) - targets.length);
-    }
+    const batch = await HI.getScheduleBatch(slotKey);
+    if (batch) patch[`batches/${slotKey}/total`] = Math.max(0, (batch.total||0) - targets.length);
     await HI.updateSchedule(patch);
     targets.forEach(e => { delete _ssEntries[e._key]; });
 
@@ -7425,7 +7386,7 @@ window.toggleProdPanel = function(e) {
         <div style="font-weight:700;font-size:15px;margin-bottom:10px;">↻ 실패 ${items.length}건 재접수</div>
         <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">${reasons.map(r => `· 실패 사유: ${escProd(r)}`).join('<br>')}<br>· 보낼 날짜·시각</div>
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-          <input type="date" id="ssr-date" value="${scheduleLocalDate()}" style="${sel}">
+          <input type="date" id="ssr-date" value="${scheduleLocalDate(now)}" style="${sel}">
           <select id="ssr-hh" style="${sel}">${scheduleTimeSelectOptions(24, hh)}</select> :
           <select id="ssr-mm" style="${sel}">${scheduleTimeSelectOptions(60, mm)}</select>
         </div>
@@ -7568,7 +7529,7 @@ window.toggleProdPanel = function(e) {
     if (!row || isScheduleDone(entry.status)) { inputEl.disabled = true; return; }
     const val = Math.floor(Number(inputEl.value));
     if (val === row.일목표) return;
-    const dm = gradeStructKey(entry.payload?.gradeName || row.상품등급명, prods, entry.adrole).includes('D');
+    const dm = gradeStructKey(entry.payload?.gradeName || row.상품등급명, entry.adrole).includes('D');
     const min = dm ? 100 : 10;
     if (!(val >= min)) { alert(`일 목표는 ${min} 이상이어야 합니다.`); inputEl.value = row.일목표 || 0; return; }
     const patch = dm ? { 일목표: val, 일수: val } : { 일목표: val };
@@ -7594,8 +7555,7 @@ window.toggleProdPanel = function(e) {
     const cell = document.getElementById(`ss-grade-${key}`);
     if (!e || !cell || isScheduleDone(e.status)) return; // 완료 항목은 수정 불가
     cell.innerHTML = '<span style="font-size:11px;color:var(--muted);">불러오는 중...</span>';
-    const prodsList = prods;
-    const groups = await fetchScheduleGradeGroups(e, prodsList);
+    const groups = await fetchScheduleGradeGroups(e);
     if (!groups.length) {
       cell.innerHTML = '<span style="color:var(--danger);font-size:11px;">등급 조회 실패</span>';
       return;
@@ -7603,7 +7563,7 @@ window.toggleProdPanel = function(e) {
     const curName = e.payload?.gradeName || '';
     const curCkey = scheduleGradeCkey(e.adrole, curName);
     // rowData(일목표/일수/블로그URL 등)는 그대로 두고 등급 메타만 바꾸므로, 요구값 구조(daysMultiplied/blogUrlProduct)가 다른 등급은 고를 수 없게 막는다
-    const curStruct = gradeStructKey(curName, prodsList, e.adrole);
+    const curStruct = gradeStructKey(curName, e.adrole);
     const compatGroups = groups.filter(g => g.structKey === curStruct);
     const categories = [...new Set(compatGroups.map(g => g.category))];
     cell.innerHTML = `<select style="font-size:12px;font-family:inherit;padding:3px 6px;border:1px solid var(--border);border-radius:5px;max-width:100%;">
@@ -7682,14 +7642,19 @@ window.toggleProdPanel = function(e) {
     });
   }
 
-  async function executeSubmit(plan, overlay, gate=null, legKey='normalKeys', adrole=null) {
-    const btnPrefix = SUBMIT_TAB_PREFIX[legKey] || 'submit';
+  // 접수 시작 — 이 탭 버튼과 다른 탭을 잠금
+  function beginSubmit(overlay, btnPrefix) {
     const applyBtn = overlay.querySelector(`#${btnPrefix}-apply-btn`);
     const closeBtn = overlay.querySelector(`#${btnPrefix}-close-btn`);
     window.bizfitSubmitting = true;
     applyBtn.disabled = true; applyBtn.textContent = '⏳ 처리 중...'; applyBtn.style.background = '#6b7280';
     closeBtn.disabled = true;
     const { otherBtns } = lockOtherSubmitTabs(overlay, btnPrefix);
+    return { applyBtn, closeBtn, otherBtns };
+  }
+
+  async function executeSubmit(plan, overlay, gate=null, legKey='normalKeys', adrole=null) {
+    const { applyBtn, closeBtn, otherBtns } = beginSubmit(overlay, SUBMIT_TAB_PREFIX[legKey] || 'submit');
 
     if (scheduleConfig && scheduleConfig.length) {
       const { scheduledCount, failTotal } = await submitPlanRowsScheduled(plan, overlay, legKey, adrole, scheduleConfig, gate);
@@ -7705,13 +7670,7 @@ window.toggleProdPanel = function(e) {
   // 블로그 탭 제출 — 델타(NP 위치저장, adrole=100)와 네이비(NP트래픽, adrole 없음)는 등급 체계가 달라
   // grade-info/register를 한 번에 묶어 부를 수 없다 — 각자 submitPlanRows로 따로 접수하고 결과만 합쳐 보여준다.
   async function executeBlogSubmit(deltaPlan, navyPlan, overlay, gate=null) {
-    const btnPrefix = 'bsub';
-    const applyBtn = overlay.querySelector(`#${btnPrefix}-apply-btn`);
-    const closeBtn = overlay.querySelector(`#${btnPrefix}-close-btn`);
-    window.bizfitSubmitting = true;
-    applyBtn.disabled = true; applyBtn.textContent = '⏳ 처리 중...'; applyBtn.style.background = '#6b7280';
-    closeBtn.disabled = true;
-    const { otherBtns } = lockOtherSubmitTabs(overlay, btnPrefix);
+    const { applyBtn, closeBtn, otherBtns } = beginSubmit(overlay, 'bsub');
 
     if (scheduleConfig && scheduleConfig.length) {
       const [d, n] = await Promise.all([
@@ -8027,7 +7986,7 @@ window.toggleProdPanel = function(e) {
 
 
   // 최초 로드
-  renderReceipts(false).then(attachSlotsLiveSync);
+  renderReceipts(false).then(() => { _liveSyncOn = true; });
   (async () => {
     await loadProdSettings();
     if (!document.getElementById('receipt-page')) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단

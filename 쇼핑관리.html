@@ -93,7 +93,7 @@
   #shop-page .tg { color:var(--muted); font-size:11px; font-weight:600; }
 
   #shop-page .empty-row td { height:140px; color:var(--muted); }
-  #shop-page .mid { color:var(--info); font-weight:600; } #shop-page .st-g { color:#059669; font-weight:600; } #shop-page .st-n { color:#64748b; font-weight:600; } #shop-page .st-r { color:var(--danger); font-weight:600; } #shop-page .muted { color:#cbd5e1; }
+  #shop-page .mid { color:var(--info); font-weight:600; } #shop-page .muted { color:#cbd5e1; }
   #shop-page .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; }
   #shop-page .p-g { background:#ecfdf5; color:#059669; } #shop-page .p-n { background:#f1f5f9; color:#64748b; } #shop-page .p-w { background:#fffbeb; color:#b45309; } #shop-page .p-r { background:#fef2f2; color:var(--danger); } #shop-page .p-rd { background:var(--danger); color:#fff; } #shop-page .p-b { background:#eff6ff; color:#1d4ed8; } #shop-page .p-i { background:#eef2ff; color:#4f46e5; }
   #shop-page .act { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; font-family:inherit; }
@@ -711,8 +711,8 @@
   const orderKey = x => `${issueAt(x)}|${String(x.no).padStart(9, '0')}`;
   const newestFirst = (a, b) => orderKey(b).localeCompare(orderKey(a));
   // 화면 번호 = 전체 캠페인 1번부터 접수 순서(광고주 사이트는 영업점마다 따로 1번부터)
-  // ponytail: 행마다 전체를 세는 O(n²) — 캠페인이 수천 개를 넘으면 번호표 캐시로
-  const seqNo = x => { const k = orderKey(x); return SLOTS.filter(y => orderKey(y) <= k).length; };
+  let SEQ = new Map();  // orderKey → 번호 — 데이터가 올 때마다 다시 만듦(onShopChange). 표에 없는 옛 객체는 직접 셈
+  const seqNo = x => { const k = orderKey(x); return SEQ.get(k) ?? SLOTS.filter(y => orderKey(y) <= k).length; };
   // 접수번호 표시 '#n' — 3개 이상 이어지는 번호는 '#n~m'으로 묶음(정산·변경 이력 같은 표기)
   const noLabel = nos => {
     nos = [...new Set(nos)].sort((a, b) => a - b);
@@ -732,8 +732,7 @@
     return (!uid || x.userId === uid) && (!q || (x.kw || '').includes(q) || (x.mid || '').includes(q))
       && !(noEnd && closedState(slotState(x))) && (!fst || slotState(x) === fst);
   }
-  // 확장(키워드 추출·캠페인 등록) 업로드용 — 쇼핑 접수 가이드 양식. 선택한 슬롯, 없으면 화면에 보이는 접수·진행중 슬롯
-  // 확장 업로드용 엑셀 — URL 머리글은 '상품URL'(확장 업로드 파서가 읽는 이름) · 영업점 = 대행사 업체명 그대로(광고주는 총판) · 등급 스모키 · 일수·일목표 = 캠페인 값(없는 옛 건 7·100)
+  // 확장(키워드 추출·캠페인 등록) 업로드용 엑셀(쇼핑 접수 가이드 양식) — 선택한 슬롯, 없으면 화면에 보이는 접수·진행중 슬롯. URL 머리글은 '상품URL'(확장 업로드 파서가 읽는 이름) · 영업점 = 대행사 업체명 그대로(광고주는 총판) · 등급 스모키 · 일수·일목표 = 캠페인 값(없는 옛 건 7·100)
   // 비즈핏 영업점 이름 = 대행사 업체명 + '[SR]'(매크로가 영업점[SR]로 등록) — 광고주는 총판, 그 밖은 본인 업체명. 이미 [SR]로 끝나면 그대로
   // 쓰는 곳: 환불(비즈핏 캠페인 조회) · 충전 입금완료 확정. 화면·엑셀은 업체명 그대로
   // 공백 없이 붙여 씀(코로나[SR]) — 업체명 끝 공백·이미 붙은 '[SR]'/' [SR]'은 떼고 다시 붙임
@@ -954,15 +953,15 @@
       Object.keys(byMonth).sort().reverse().map(m => amtRow(m, byMonth[m])), 1000);
   };
   // 입금 확인·취소(정산 묶음 '입금' 버튼, 정산관리처럼 확인 창 없이 토글) — 광고주 발급 건은 총판이 하이어에 낸 돈(distPaid)
-  function paidMany(list, on, label, btn, done) {
+  function paidMany(list, on, btn) {
     const todo = list.filter(is => !!is.paidAt !== on);
     if (!todo.length) return alert(on ? '입금 확인할 건이 없습니다.' : '입금 취소할 건이 없습니다.');
-    const who = staffName(), at = on ? kstNow().toISOString().slice(0, 16).replace('T', ' ') : null, upd = {};
+    const who = staffName(), at = on ? nowStr() : null, upd = {};
     // 총판 입금(distPaid)은 shop/dist_bills — 광고주가 못 읽는 경로
     todo.forEach(is => { const [base, f] = is.dist ? ['dist_bills', 'distPaid'] : ['issues', 'paid']; upd[`${base}/${is.userId}/i${is.no}/${f}At`] = at; upd[`${base}/${is.userId}/i${is.no}/${f}By`] = on ? who : null; });
-    busy(btn, async () => { await HI.shopUpdate(upd); done?.(); });
+    busy(btn, () => HI.shopUpdate(upd));
   }
-  window.shopPaidGroup = (k, on, btn) => { const g = GROUPS[k]; if (g) paidMany(g.list, on, `${userOf(g.payer).company} ${g.date} `, btn); };
+  window.shopPaidGroup = (k, on, btn) => { const g = GROUPS[k]; if (g) paidMany(g.list, on, btn); };
 
   /* ── 충전·메모·환불·환불 등록(정산관리와 같은 구성) ──
      정산 묶음 = 입금할 쪽(광고주 발급 건은 총판) + 발급일. 충전·메모는 shop/settle/{입금할 쪽}__{발급일}(직원 전용)에 기록
@@ -1366,7 +1365,7 @@
 
   // 비즈핏 대조 업데이트 시각 — 마지막으로 돌았어야 할 09시(09:10 전이면 어제)보다 옛것이면 빨간 글씨
   function drawBfSync(d) {
-    const now = new Date(Date.now() + 9 * 3600e3), due = new Date(now); due.setUTCHours(9, 0, 0, 0);
+    const now = kstNow(), due = new Date(now); due.setUTCHours(9, 0, 0, 0);
     if (now.getUTCHours() * 60 + now.getUTCMinutes() < 9 * 60 + 10) due.setUTCDate(due.getUTCDate() - 1);
     const dueStr = due.toISOString().slice(0, 16).replace('T', ' '), late = !d?.at || d.at < dueStr;
     $('sh-bfsync').style.color = late ? 'var(--danger)' : '';
@@ -1414,11 +1413,12 @@
     // 총판 쪽 금액(distUnit·distPrice·distRefund·distPaid*, 슬롯 distRefundAmt)은 shop/dist_bills/{광고주}/i{no}·s{no}에 따로 있어 합쳐 씀
     const DB = v.dist_bills || {};
     ISSUES = Object.entries(v.issues || {}).flatMap(([uid, o]) => Object.values(o || {}).map(x => ({ ...x, ...DB[uid]?.[`i${x.no}`] })).map(x => ({ ...x, userId: uid,
-      subPrice: x.price, price: x.dist ? x.distPrice : x.price, refund: (x.dist ? x.distRefund : x.refund) || 0, paidAt: x.dist ? x.distPaidAt || '' : x.paidAt || '',
+      price: x.dist ? x.distPrice : x.price, refund: (x.dist ? x.distRefund : x.refund) || 0, paidAt: x.dist ? x.distPaidAt || '' : x.paidAt || '',
       paidBy: x.dist ? x.distPaidBy : x.paidBy, unitShown: x.dist ? x.distUnit : x.unit })));
     PRICE_LOG = v.price_log || {}; SETTLE = v.settle || {}; PENDING = v.pending_refunds || {}; CHARGE = v.charge_accts || {}; MACRO_CFG = v.macro_cfg || {}; PENDING_DRAW?.();
     RANKS = Object.fromEntries(Object.entries(v.ranks || {}).flatMap(([uid, o]) => Object.entries(o || {}).map(([k, r]) => [`${uid}|${k.slice(1)}`, r])));
     SLOTS = Object.entries(v.slots || {}).flatMap(([uid, o]) => Object.values(o || {}).map(x => ({ ...x, ...DB[uid]?.[`s${x.no}`], userId: uid })));
+    SEQ = new Map(SLOTS.map(orderKey).sort().map((k, i) => [k, i + 1]));
     ORDER_CFG = v.order_cfg || {};
     drawBfSync(v.bfsync_done);
     loaded = true;

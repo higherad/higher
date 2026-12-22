@@ -27,7 +27,6 @@
   .btn-refund   { background:rgba(239,68,68,.1); color:var(--danger); padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; margin-right:4px; }
   .action-btn  { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; }
   .btn-toggle { transition: box-shadow .25s ease, background-color .25s ease, color .25s ease; }
-  .btn-confirm { background:var(--accent); color:#fff; }
   .empty-row td { height:200px; text-align:center; color:var(--muted); font-size:13px; }
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
   .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:#fff;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
@@ -159,7 +158,7 @@
   // 정산 부가 데이터(입금·충전여부/환불액/스냅샷, 전부 작은 노드)만 실시간 구독해 병합
   let _settleLiveWired=false;
   // hi-store 공유 캐시 값을 그대로 쓰면 이 페이지의 로컬 수정(snapshotMap[sk]=… 등)이 다른 화면 캐시까지 바꿈 — 복사해서 씀
-  // 메뉴를 떠나면(페이지 DOM 없음) 구독 해제 — 메뉴 재방문마다 스크립트가 다시 돌아 콜백이 쌓이던 것 방지
+  // 메뉴를 떠나면(페이지 DOM 없음) 구독 해제 — 메뉴 재방문마다 스크립트가 다시 돌아 콜백이 쌓이지 않게
   const _unsubs = [];
   function pageGone(){
     if (document.getElementById('settle-page')) return false;
@@ -205,15 +204,12 @@
   // 정산 대상 — 재접수·휴지통 제외, split(시간대 분할 예약)은 비즈핏 캐시 차감이 예약 시점에 이미 실행돼 포함.
   // 사이드바 배지·텔레그램 봇과 같은 기준이어야 해서 hi-store 한 곳에 둠
   const isBillableSlot = HI.isBillable;
-  // 저장소가 한 벌이라 쓰기 분기 없음(userId 인자는 호출부 모양 맞춤용)
-  async function dispatchSaveSnapshot(sk, userId, data, force) { return HI.saveSettleSnapshot(sk,data,force); }
-  async function dispatchDeleteSnapshot(sk, userId) { return HI.deleteSettleSnapshot(sk); }
-  async function dispatchSetRefund(key, userId, amount) { return HI.setRefundAmount(key,amount); }
-  async function dispatchSetPaid(key, userId, val) { return HI.setPaid(key,val); }
   // 차감·유입플·차감수량 열은 모든 직원에게 노출(계정별 노출 제한 없음)
   // ponytail: 항상 true인 플래그를 남겨 둠(조건부 열 26곳). 다시 제한할 일이 없으면 조건부 분기째 정리
   const SHOW_DEDUCT=true;
 
+  // 스냅샷·충전 선점(charge_claims) 키 — RTDB 금지 문자 치환. 환불 키(refundKey)는 '/'를 치환하지 않아 서로 바꿔 쓰지 말 것
+  const snapKeyOf=(t,a,u)=>`${t}__${a}__${u}`.replace(/[.#$[\]/]/g,'_');
   function refundKey(timeKey,agencyId,userId){const safe=s=>s.replace(/[.#$\[\]]/g,'_');return `${safe(timeKey)}__${safe(agencyId)}__${safe(userId)}`;}
   function getRefund(timeKey,agencyId,userId){return refundMap[refundKey(timeKey,agencyId,userId)]||0;}
   function getPrice(userId){const u=allUsers.find(u=>u.username===userId);return u?(u.unitPrice||0):0;}
@@ -528,7 +524,7 @@
 
   window.renderSettle=async function(resetPage = true, forceReload = false){
     if (resetPage) { sPage = 1; }
-    selectedSnapKeys.clear(); updateExportBtn();
+    selectedSnapKeys.clear();
     if (!_settleLoaded || forceReload) {
       document.getElementById('settle-body').innerHTML='<tr><td colspan="16"><div class="loading-wrap"><div class="spinner"></div> 불러오는 중...</div></td></tr>';
       // 과거 날짜 정산 금액에 종료 30일+ 이전 캠페인도 필요 — 종료 전체까지(세션당 1회)
@@ -554,18 +550,15 @@
     if (!document.getElementById('settle-page')) return;
 
     // 과거 날짜 그룹 스냅샷 저장(미저장 그룹) + 차감/유입플이 실제 슬롯과 어긋난 기존 스냅샷 재동기화
-    // (totalTarget/amount/refund는 고정 유지, 차감/유입플만 대상). 캐시된 allSlots로 대상 그룹 유무를
-    // 먼저 싸게 확인해 렌더마다 전체 slots 재조회하는 비용을 피함.
-    const safe2=s=>s.replace(/[.#$[\]/]/g,'_');
+    // (totalTarget/amount/refund는 고정 유지, 차감/유입플만 대상)
     const pastGroups = (slots) => groupByTimeAgency(slots.filter(isBillableSlot))
       .filter(g => g.timeKey.slice(0,10) < todayStr);
-    // 금액 0 그룹은 아래에서 저장을 건너뛰므로(!a) 대상에서 빼야 함 — 안 빼면 영원히 "미저장"으로 남아 렌더마다
-    // 전체 재조회(23.8MB)가 반복됨. 나중에 단가가 생겨 금액이 0이 아니게 되면 그때 대상에 들어와 고정됨
+    // 금액 0 그룹은 아래에서 저장을 건너뛰므로(!a) 대상에서 빼야 함 — 안 빼면 영원히 "미저장"으로 남음. 나중에 단가가 생겨 금액이 0이 아니게 되면 그때 대상에 들어와 고정됨
     const findNewGroups = (slots) => pastGroups(slots)
-      .filter(g => !snapshotMap[`${safe2(g.timeKey)}__${safe2(g.agencyId)}__${safe2(g.userId)}`])
+      .filter(g => !snapshotMap[snapKeyOf(g.timeKey,g.agencyId,g.userId)])
       .filter(g => calcGroup(g).amt);
     const findStaleDeductGroups = (slots) => pastGroups(slots).filter(g => {
-      const snap = snapshotMap[`${safe2(g.timeKey)}__${safe2(g.agencyId)}__${safe2(g.userId)}`];
+      const snap = snapshotMap[snapKeyOf(g.timeKey,g.agencyId,g.userId)];
       if (!snap) return false;
       const {ded,dtg,yup} = calcGroup(g);
       return ded !== (snap.deductAmt||0) || dtg !== (snap.deductTgt||0) || yup !== (snap.yupflAmt||0);
@@ -577,23 +570,22 @@
       // 진행 중·최근 30일 종료·환불은 실시간 구독이라 최신이고, 고정 대상(어제 이전 접수)이 바뀌는 건
       // 이 구독 범위 안에서 일어남 — 재조회 없음
       const freshSlots = allSlots;
-      const freshRefund = (timeKey,agencyId,userId) => (refundMap)[refundKey(timeKey,agencyId,userId)]||0;
       for (const g of findNewGroups(freshSlots)) {
-        const sk=`${safe2(g.timeKey)}__${safe2(g.agencyId)}__${safe2(g.userId)}`;
+        const sk=snapKeyOf(g.timeKey,g.agencyId,g.userId);
         const {tot:t,amt:a,ded:d,dtg:dt,yup:y}=calcGroup(g);
         if(!a) continue; // 금액 없으면 스킵
-        const r=freshRefund(g.timeKey,g.agencyId,g.userId);
+        const r=getRefund(g.timeKey,g.agencyId,g.userId);
         const snap={timeKey:g.timeKey,agencyId:g.agencyId,userId:g.userId,
           slotCount:g.slots.length,totalTarget:t,amount:a-r,refund:r,deductAmt:d,deductTgt:dt,yupflAmt:y,
           unitPrice:getSlotPrice(g.slots[0])};
-        await dispatchSaveSnapshot(sk,g.userId,snap,false); // 최초 1회만 저장
+        await HI.saveSettleSnapshot(sk,snap,false); // 최초 1회만 저장
         snapshotMap[sk]=snap;
       }
       for (const g of findStaleDeductGroups(freshSlots)) {
-        const sk=`${safe2(g.timeKey)}__${safe2(g.agencyId)}__${safe2(g.userId)}`;
+        const sk=snapKeyOf(g.timeKey,g.agencyId,g.userId);
         const {ded:d,dtg:dt,yup:y}=calcGroup(g);
         const updated={...snapshotMap[sk], deductAmt:d, deductTgt:dt, yupflAmt:y};
-        await dispatchSaveSnapshot(sk, g.userId, updated, true); // 차감/유입플만 최신화, amount/refund 등은 그대로 보존
+        await HI.saveSettleSnapshot(sk,updated,true); // 차감/유입플만 최신화, amount/refund 등은 그대로 보존
         snapshotMap[sk]=updated;
       }
       })().finally(() => { _freezeRun = null; });
@@ -604,19 +596,18 @@
     let rows=groupByTimeAgency(getFiltered());
     if(document.getElementById('sf-paid').value==='uncharged'){
       rows=rows.filter(g=>{
-        const safe=s=>s.replace(/[.#$[\]/]/g,'_');
-        const sk=`${safe(g.timeKey)}__${safe(g.agencyId)}__${safe(g.userId)}`;
+        const sk=snapKeyOf(g.timeKey,g.agencyId,g.userId);
         return !snapshotMap[sk]?.chargeConfirmedByName;
       });
     }
     filteredRows=rows;
+    sPage=Math.min(sPage,Math.ceil(rows.length/PER)||1); // 줄어든 목록에 없는 페이지면 마지막 페이지로
     const start=(sPage-1)*PER;
     const list=rows.slice(start,start+PER);
     const body=document.getElementById('settle-body');
-    if(!list.length){body.innerHTML='<tr class="empty-row"><td colspan="16">데이터가 없습니다.</td></tr>';return;}
+    if(!list.length){body.innerHTML='<tr class="empty-row"><td colspan="16">데이터가 없습니다.</td></tr>';document.getElementById('settle-pagination').innerHTML='';return;}
     body.innerHTML=list.map(g=>{
-      const safe=s=>s.replace(/[.#$[\]/]/g,'_');
-      const snapKey=`${safe(g.timeKey)}__${safe(g.agencyId)}__${safe(g.userId)}`;
+      const snapKey=snapKeyOf(g.timeKey,g.agencyId,g.userId);
       const savedSnap=snapshotMap[snapKey];
       const groupDate=g.timeKey.slice(0,10);
       // 과거 날짜는 스냅샷, 오늘은 실시간
@@ -684,7 +675,6 @@
     }).join('');
     const allChkAll=document.getElementById('settle-chk-all');
     if(allChkAll){const allChks=[...document.querySelectorAll('.settle-chk')];allChkAll.checked=allChks.length>0&&allChks.every(c=>c.checked);allChkAll.indeterminate=allChks.some(c=>c.checked)&&!allChks.every(c=>c.checked);}
-    updateExportBtn();
     const pages=Math.ceil(rows.length/PER)||1;
     const pg=document.getElementById('settle-pagination');
     let ph=`<button class="pg-btn" onclick="goSP(1)">&laquo;</button><button class="pg-btn" onclick="goSP(${Math.max(1,sPage-1)})">&lsaquo;</button>`;
@@ -698,17 +688,12 @@
 
   window.goSP=n=>{sPage=n;renderSettle(false);};
 
-  function updateExportBtn(){
-    // 버튼이 filter-bar 위로 이동했으므로 별도 업데이트 없음
-  }
-
   window.onSettleChkChange=function(cb){
     if(cb.checked)selectedSnapKeys.add(cb.dataset.snapkey);
     else selectedSnapKeys.delete(cb.dataset.snapkey);
     const allChks=[...document.querySelectorAll('.settle-chk')];
     const chkAll=document.getElementById('settle-chk-all');
     if(chkAll){chkAll.checked=allChks.every(c=>c.checked);chkAll.indeterminate=allChks.some(c=>c.checked)&&!allChks.every(c=>c.checked);}
-    updateExportBtn();
   };
 
   window.toggleAllSettle=function(cb){
@@ -717,7 +702,6 @@
       if(cb.checked)selectedSnapKeys.add(c.dataset.snapkey);
       else selectedSnapKeys.delete(c.dataset.snapkey);
     });
-    updateExportBtn();
   };
 
   window.setRefund=async function(timeKey,agencyId,userId){
@@ -763,16 +747,15 @@
 
   async function saveGroupRefund(timeKey,agencyId,userId,val){
     const key=refundKey(timeKey,agencyId,userId);
-    await dispatchSetRefund(key,userId,val);
+    await HI.setRefundAmount(key,val);
     refundMap[key]=val;
     // 스냅샷의 refund/amount도 즉시 업데이트
-    const safe2=s=>s.replace(/[.#$[\]/]/g,'_');
-    const sk=`${safe2(timeKey)}__${safe2(agencyId)}__${safe2(userId)}`;
+    const sk=snapKeyOf(timeKey,agencyId,userId);
     if(snapshotMap[sk]){
       const oldAmt = snapshotMap[sk].amount + (snapshotMap[sk].refund||0);
       snapshotMap[sk].refund = val;
       snapshotMap[sk].amount = oldAmt - val;
-      await dispatchSaveSnapshot(sk, userId, snapshotMap[sk], true);
+      await HI.saveSettleSnapshot(sk,snapshotMap[sk],true);
     }
   }
 
@@ -784,14 +767,13 @@
     if(!_applyRun) _applyRun=(async()=>{
       const list=Object.entries(pendingRefunds).filter(([,p])=>p.remaining>0).sort((a,b)=>a[1].createdAt.localeCompare(b[1].createdAt));
       if(!list.length) return;
-      const safe2=s=>s.replace(/[.#$[\]/]/g,'_');
       const groups=groupByTimeAgency(allSlots.filter(isBillableSlot)).reverse(); // 오래된 묶음부터
       for(const [id,p] of list){
         for(const g of groups){
           if(g.agencyId!==p.agencyId) continue;
           if(g.timeKey.slice(0,10) <= new Date(p.createdAt).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})) continue;
           if(g.slots.some(s=>paidSet.has(s._key))) continue;
-          const sk=`${safe2(g.timeKey)}__${safe2(g.agencyId)}__${safe2(g.userId)}`;
+          const sk=snapKeyOf(g.timeKey,g.agencyId,g.userId);
           if(p.applied?.[sk]!=null) continue;
           const snap=snapshotMap[sk];
           if(snap?.chargeConfirmedByName) continue; // 이미 충전된 묶음 — 환불을 넣어도 충전 금액엔 반영 안 되니 다음 묶음으로 이월
@@ -927,10 +909,10 @@
       const snap=snapshotMap[snapKey];
       if(snap){
         snap.memo=val;
-        await dispatchSaveSnapshot(snapKey,userId,snap,true);
+        await HI.saveSettleSnapshot(snapKey,snap,true);
       } else {
         const newSnap={...buildSnapshot(timeKey,agencyId,userId),memo:val};
-        await dispatchSaveSnapshot(snapKey,userId,newSnap,true);
+        await HI.saveSettleSnapshot(snapKey,newSnap,true);
         snapshotMap[snapKey]=newSnap;
       }
       modal.remove();
@@ -980,8 +962,9 @@
   }
 
   // 그 접수 시각(분)·대행사·유저 묶음의 정산 스냅샷 값 계산(저장 안 함)
+  const groupSlots=(timeKey,agencyId,userId)=>allSlots.filter(s=>isBillableSlot(s)&&getMinuteKey(s.createdAt)===timeKey&&s.agencyId===agencyId&&s.userId===userId);
   function buildSnapshot(timeKey,agencyId,userId){
-    const slots=allSlots.filter(s=>getMinuteKey(s.createdAt)===timeKey&&s.agencyId===agencyId&&s.userId===userId);
+    const slots=groupSlots(timeKey,agencyId,userId);
     const tot=slots.reduce((a,s)=>a+(s.dailyTarget||0)*(s.days||0),0);
     const amt=slots.reduce((a,s)=>a+slotAmount(s),0);
     const ded=slots.reduce((a,s)=>a+(s.deductAmount||0),0);
@@ -992,8 +975,7 @@
   }
 
   function ensureSnapshot(timeKey,agencyId,userId){
-    const safe=s=>s.replace(/[.#$[\]/]/g,'_');
-    const snapKey=`${safe(timeKey)}__${safe(agencyId)}__${safe(userId)}`;
+    const snapKey=snapKeyOf(timeKey,agencyId,userId);
     if(snapshotMap[snapKey]) return snapshotMap[snapKey];
     const newSnap=buildSnapshot(timeKey,agencyId,userId);
     snapshotMap[snapKey]=newSnap;
@@ -1007,11 +989,9 @@
     const staffId=currentUser?currentUser.username:'-';
     Object.assign(snap,{chargeConfirmedAt:new Date().toISOString(),chargeConfirmedBy:staffId,chargeConfirmedByName:staffName},extra||{});
     snapshotMap[snapKey]=snap;
-    await dispatchSaveSnapshot(snapKey,userId,snap,true);
+    await HI.saveSettleSnapshot(snapKey,snap,true);
   }
 
-  // 충전 선점 키(charge_claims) — 정산 행(접수 분 단위 시각+대행사+유저) 단위, RTDB 키 금지 문자 치환
-  const chargeKey=(t,a,u)=>`${t}__${a}__${u}`.replace(/[.#$[\]/]/g,'_');
   const chargeStaffName=()=>{const u=HI.getCurrentUser?.();return u?(u.name||u.username||''):'';};
 
   window.openChargeAmountModal=function(timeKey,agencyId,userId,snapKey,snap){
@@ -1058,7 +1038,7 @@
       input.disabled=true;confirmBtn.disabled=true;doneBtn.disabled=true;cancelBtn.disabled=true;
       confirmBtn.textContent='처리 중...';statusEl.style.display='none';
       // 다른 직원이 같은 행을 충전 중이면 중단(두 번 충전 방지)
-      const claimKeys=[chargeKey(timeKey,agencyId,userId)];
+      const claimKeys=[snapKeyOf(timeKey,agencyId,userId)];
       const claim=await HI.claimCharge(claimKeys,chargeStaffName());
       if(!claim.ok){
         statusEl.style.display='block';statusEl.textContent=`${claim.by||'다른 직원'}님이 이 항목을 충전 중입니다.`;
@@ -1095,8 +1075,7 @@
   };
 
   window.chargeConfirm=async function(timeKey,agencyId,userId){
-    const safe=s=>s.replace(/[.#$[\]/]/g,'_');
-    const snapKey=`${safe(timeKey)}__${safe(agencyId)}__${safe(userId)}`;
+    const snapKey=snapKeyOf(timeKey,agencyId,userId);
     const snap=snapshotMap[snapKey];
     const isCharged=!!snap?.chargeConfirmedByName;
     if(isCharged){
@@ -1104,7 +1083,7 @@
       delete snap.chargeConfirmedAt;
       delete snap.chargeConfirmedBy;
       delete snap.chargeConfirmedByName;
-      await dispatchSaveSnapshot(snapKey,userId,snap,true);
+      await HI.saveSettleSnapshot(snapKey,snap,true);
       renderSettle(false);
       return;
     }
@@ -1115,28 +1094,20 @@
   };
 
   window.bulkRow=async function(timeKey,agencyId,userId){
-    const keys=allSlots.filter(s=>getMinuteKey(s.createdAt)===timeKey&&s.agencyId===agencyId&&s.userId===userId).map(s=>s._key);
+    const keys=groupSlots(timeKey,agencyId,userId).map(s=>s._key);
+    if(!keys.length) return;
     const allP=keys.every(k=>paidSet.has(k));
     const nowPaid=!allP;
     const currentUser=HI.getCurrentUser?HI.getCurrentUser():null;
     const staffName=currentUser?(currentUser.name||currentUser.username):'알 수 없음';
     const staffId=currentUser?currentUser.username:'-';
-    const safe=s=>s.replace(/[.#$[\]/]/g,'_');
-    const snapKey=`${safe(timeKey)}__${safe(agencyId)}__${safe(userId)}`;
+    const snapKey=snapKeyOf(timeKey,agencyId,userId);
     if(nowPaid){
-      const slots=allSlots.filter(s=>getMinuteKey(s.createdAt)===timeKey&&s.agencyId===agencyId&&s.userId===userId);
-      const p=getSlotPrice(slots[0]);
-      const tot=slots.reduce((a,s)=>a+(s.dailyTarget||0)*(s.days||0),0);
-      const amt=slots.reduce((a,s)=>a+slotAmount(s),0);
-      const ded=slots.reduce((a,s)=>a+(s.deductAmount||0),0);
-      const dtg=slots.reduce((a,s)=>a+(s.deductTarget||0),0);
-      const yup=slots.reduce((a,s)=>a+slotYup(s),0);
-      const refund=getRefund(timeKey,agencyId,userId);
       // 기존 스냅샷 보존(충전 담당자 등) 후 입금 필드만 덮어쓰기
       const existing=snapshotMap[snapKey]||{};
-      const snap={...existing,slotCount:slots.length,totalTarget:tot,amount:amt-refund,deductAmt:ded,deductTgt:dtg,yupflAmt:yup,unitPrice:p,refund,agencyId,userId,timeKey,
+      const snap={...existing,...buildSnapshot(timeKey,agencyId,userId),
         confirmedAt:new Date().toISOString(),confirmedBy:staffId,confirmedByName:staffName};
-      await dispatchSaveSnapshot(snapKey,userId,snap,true);
+      await HI.saveSettleSnapshot(snapKey,snap,true);
       snapshotMap[snapKey]=snap;
     } else {
       const existing=snapshotMap[snapKey];
@@ -1145,18 +1116,17 @@
         delete existing.confirmedAt;
         delete existing.confirmedBy;
         delete existing.confirmedByName;
-        await dispatchSaveSnapshot(snapKey,userId,existing,true);
+        await HI.saveSettleSnapshot(snapKey,existing,true);
       } else {
-        try{await dispatchDeleteSnapshot(snapKey,userId);}catch(e){}
+        try{await HI.deleteSettleSnapshot(snapKey);}catch(e){}
         delete snapshotMap[snapKey];
       }
     }
-    await Promise.all(keys.map(k=>dispatchSetPaid(k,userId,nowPaid)));
+    await Promise.all(keys.map(k=>HI.setPaid(k,nowPaid)));
     keys.forEach(k=>{ if(nowPaid) paidSet.add(k); else paidSet.delete(k); });
     renderSettle(false);
   };
 
-  // 단가 클릭 — 그 대행사의 리워드 단가 + 유입플 업체별 단가(설정은 회원관리)
   // 유입플 금액 클릭 — 그 묶음의 업체별 유입플 금액(HI.slotBill byVendor). 지난 날짜 고정 금액과 다르면 고정 금액도 같이 표시
   window.openYupflPopup=function(timeKey,agencyId,userId){
     const g=groupByTimeAgency(allSlots.filter(isBillableSlot)).find(x=>x.timeKey===timeKey&&x.agencyId===agencyId&&x.userId===userId);
@@ -1164,8 +1134,7 @@
     const by={},miss=new Set();
     g.slots.forEach(s=>{const b=HI.slotBill(s,userOf(s));Object.entries(b.byVendor).forEach(([v,a])=>{by[v]=(by[v]||0)+a;});b.missing.forEach(m=>miss.add(m));});
     const sum=Object.values(by).reduce((a,v)=>a+v,0);
-    const safe=s=>s.replace(/[.#$[\]/]/g,'_');
-    const snap=snapshotMap[`${safe(timeKey)}__${safe(agencyId)}__${safe(userId)}`];
+    const snap=snapshotMap[snapKeyOf(timeKey,agencyId,userId)];
     const frozen=timeKey.slice(0,10)<todayStr&&snap&&(snap.yupflAmt||0)!==sum?snap.yupflAmt||0:null;
     const row=(k,v,need)=>`<tr><td style="text-align:left">${escProd(k)}</td><td style="text-align:right;font-weight:700;color:var(--text)">${need?'<span style="color:var(--danger)">단가 설정 필요</span>':v.toLocaleString()+'원'}</td></tr>`;
     const ov=document.createElement('div');
@@ -1181,6 +1150,7 @@
     ov.onclick=e=>{if(e.target===ov)ov.remove();};
     document.body.appendChild(ov);
   };
+  // 단가 클릭 — 그 대행사의 리워드 단가 + 유입플 업체별 단가(설정은 회원관리)
   window.openPricePopup=async function(userId){
     const u=allUsers.find(x=>x.username===userId)||{};
     const vl=(await HI.getGuideItems().catch(()=>null))?.vendors;
@@ -1318,8 +1288,7 @@
     let rows;
     if(selectedSnapKeys.size>0){
       rows=filteredRows.filter(g=>{
-        const safe=s=>s.replace(/[.#$[\]/]/g,'_');
-        const sk=`${safe(g.timeKey)}__${safe(g.agencyId)}__${safe(g.userId)}`;
+        const sk=snapKeyOf(g.timeKey,g.agencyId,g.userId);
         return selectedSnapKeys.has(sk);
       });
     } else {
@@ -1333,12 +1302,11 @@
       const wb=XLSX.utils.book_new();
       const header=['접수일시','대행사','단가(원)','캠페인 수','전체 목표 합산','정산 금액(VAT 별도)','입금액(VAT 포함)','리워드','유입플','차감','환불 금액','정산상태'];
       const dataRows=rows.map(g=>{
-        const safe=s=>s.replace(/[.#$[\]/]/g,'_');
-        const snapKey=`${safe(g.timeKey)}__${safe(g.agencyId)}__${safe(g.userId)}`;
+        const snapKey=snapKeyOf(g.timeKey,g.agencyId,g.userId);
         const savedSnap=snapshotMap[snapKey];
         const gDate=g.timeKey.slice(0,10);
         const useSnap=gDate<todayStr&&savedSnap;
-        const tot=g.slots.reduce((a,s)=>a+(s.dailyTarget||0)*(s.days||0),0);
+        const tot=useSnap?(savedSnap.totalTarget||0):g.slots.reduce((a,s)=>a+(s.dailyTarget||0)*(s.days||0),0);
         const grossAmt=useSnap?(savedSnap.amount+(savedSnap.refund||0)):g.slots.reduce((ac,s)=>ac+slotAmount(s),0);
         const refund=useSnap?(savedSnap.refund||0):getRefund(g.timeKey,g.agencyId,g.userId);
         const netAmt=grossAmt-refund;
@@ -1347,7 +1315,7 @@
         const yup=useSnap?(savedSnap.yupflAmt||0):g.slots.reduce((ac,s)=>ac+slotYup(s),0);
         const pc=g.slots.filter(s=>paidSet.has(s._key)).length;
         const status=pc===g.slots.length?'정산완료':'미정산';
-        return [g.timeKey,g.agencyId,p,g.slots.length,tot,netAmt,HI.vat(netAmt),groupReward(g.slots,ded),yup,ded,refund,status];
+        return [g.timeKey,g.agencyId,p,useSnap?(savedSnap.slotCount||g.slots.length):g.slots.length,tot,netAmt,HI.vat(netAmt),groupReward(g.slots,ded),yup,ded,refund,status];
       });
       const ws=XLSX.utils.aoa_to_sheet([header,...dataRows]);
       ws['!cols']=[{wch:18},{wch:16},{wch:12},{wch:10},{wch:14},{wch:20},{wch:20},{wch:14},{wch:14},{wch:14},{wch:12},{wch:10}];
@@ -1368,17 +1336,16 @@
   };
 
   window.openSettleRegModal=function(){
-    const safe=s=>s.replace(/[.#$[\]/]/g,'_');
     // 체크한 묶음만 — 체크 없이 누르면 전체를 불러오지 않고 안내
     if(!selectedSnapKeys.size) return alert('정산할 항목을 먼저 체크해 주세요.');
-    const rows=filteredRows.filter(g=>selectedSnapKeys.has(`${safe(g.timeKey)}__${safe(g.agencyId)}__${safe(g.userId)}`));
+    const rows=filteredRows.filter(g=>selectedSnapKeys.has(snapKeyOf(g.timeKey,g.agencyId,g.userId)));
     if(!rows.length) return alert('체크한 항목이 지금 목록에 없습니다.');
     const regBody=document.getElementById('settle-reg-body');
     const regSub=document.getElementById('settle-reg-sub');
     const regOverlay=document.getElementById('settle-reg-overlay');
 
     const agencyRows=rows.map(g=>{
-      const snapKey=`${safe(g.timeKey)}__${safe(g.agencyId)}__${safe(g.userId)}`;
+      const snapKey=snapKeyOf(g.timeKey,g.agencyId,g.userId);
       const savedSnap=snapshotMap[snapKey];
       const groupDate=g.timeKey.slice(0,10);
       const useSnap=groupDate<todayStr&&savedSnap;
@@ -1447,7 +1414,7 @@
 
     const cBtn=document.getElementById('settle-charge-btn');
     if(!window.settleCharging){
-      const allCharged=rows.every(r=>snapshotMap[refundKey(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName);
+      const allCharged=rows.every(r=>snapshotMap[snapKeyOf(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName);
       if(allCharged){cBtn.disabled=true;cBtn.textContent='충전 완료';cBtn.style.background='#475569';cBtn.style.cursor='default';}
       else{cBtn.disabled=false;cBtn.textContent='충전 신청';cBtn.style.background='#4f46e5';cBtn.style.cursor='pointer';}
     }
@@ -1467,16 +1434,16 @@
       const amount=parseInt(cell.dataset.amount);
       const rowsData=JSON.parse(cell.closest('.agency-block').dataset.rows||'[]');
       // 담당자 도장(chargeConfirmedByName) 유무로 판정 — 건별 충전 버튼으로 이미 충전·확인된 항목도 여기서 다시 잡아낸다
-      if(rowsData.every(r=>snapshotMap[refundKey(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName)){
+      if(rowsData.every(r=>snapshotMap[snapKeyOf(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName)){
         cell.innerHTML=badge('#f0fdf4','#166534','이미 충전 완료');
         continue;
       }
-      if(rowsData.some(r=>snapshotMap[refundKey(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName)){
+      if(rowsData.some(r=>snapshotMap[snapKeyOf(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName)){
         cell.innerHTML=badge('#fee2e2','#991b1b','일부 항목 이미 충전됨 (충전 담당자 확인 필요)');
         continue;
       }
       // 다른 직원이 같은 대행사 행을 충전 중이면 건너뜀(두 번 충전 방지)
-      const claimKeys=rowsData.map(r=>chargeKey(r.timeKey,r.agencyId,r.userId));
+      const claimKeys=rowsData.map(r=>snapKeyOf(r.timeKey,r.agencyId,r.userId));
       const claim=await HI.claimCharge(claimKeys,chargeStaffName());
       if(!claim.ok){
         cell.innerHTML=badge('#fee2e2','#991b1b',`${claim.by||'다른 직원'}님이 충전 중`);
@@ -1493,8 +1460,8 @@
         ?badge('#dcfce7','#166534',`충전+입금완료 · ${amount.toLocaleString()}원`)
         :badge('#fef9c3','#854d0e',`충전은 완료됐으나 입금완료 자동처리 실패(${amount.toLocaleString()}원) — 비즈핏에서 수동 확인 필요: ${confirmMsg}`);
       await Promise.all(rowsData
-        .filter(r=>!snapshotMap[refundKey(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName)
-        .map(r=>stampCharge(refundKey(r.timeKey,r.agencyId,r.userId),r.userId,ensureSnapshot(r.timeKey,r.agencyId,r.userId),{chargeApiDone:true})));
+        .filter(r=>!snapshotMap[snapKeyOf(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName)
+        .map(r=>stampCharge(snapKeyOf(r.timeKey,r.agencyId,r.userId),r.userId,ensureSnapshot(r.timeKey,r.agencyId,r.userId),{chargeApiDone:true})));
     }
     window.settleCharging=false;
     btn.textContent='충전 완료';btn.style.background='#475569';
