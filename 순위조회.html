@@ -21,7 +21,7 @@
   #rank-page .rk-g td { color:var(--text); font-weight:700; }
   #rank-page .rk-g small { font-weight:500; color:#475569; margin-left:10px; font-size:12px; }
 
-  /* PC 표 — 업체·오늘·비교 열과 머리글·대행사 줄 고정 */
+  /* PC 표 — 업체·오늘·비교 열과 머리글 고정, 대행사 줄은 이름이 있는 왼쪽 칸만 고정 */
   @media (min-width:769px) {
     #rank-page .tbl-wrap { background:#fff; border:1px solid var(--border); border-radius:10px; overflow:auto; max-height:calc(100vh - 170px); }
     #rank-page table { table-layout:fixed; border-collapse:separate; border-spacing:0; font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -34,8 +34,8 @@
     #rank-page .rk-t { left:270px; width:84px; }
     #rank-page td.rk-t { font-size:17px; font-weight:700; color:#0f172a; }
     #rank-page .rk-d { left:354px; width:84px; font-weight:700; border-right:1px solid #cbd5e1; }
-    #rank-page .rk-g td { position:sticky; top:38px; z-index:3; background:#e8edf3; text-align:left; padding:7px 10px; }
-    #rank-page .rk-g span.rk-gl { position:sticky; left:10px; }
+    #rank-page .rk-g td { background:#e8edf3; }
+    #rank-page .rk-g td:first-child { position:sticky; top:38px; left:0; z-index:3; text-align:left; padding:7px 10px; border-right:1px solid #cbd5e1; }
   }
   @media (hover:hover) and (min-width:769px) { #rank-page tbody tr:not(.rk-g):hover td:not(.big-up, .big-down) { background:#f8fafc; } }   /* 마우스 있는 기기만 */
 
@@ -47,7 +47,9 @@
   /* 휴대폰: 카드 첫 줄 오른쪽에 오늘 순위·비교만, 누르면 날짜별 순위 팝업 */
   @media (max-width:768px) {
     #rank-page .rk-sum { margin-left:0; flex:1 1 100%; }
-    #rank-page .rk-bar select { flex:1; min-width:0; }
+    #rank-page .rk-seg { flex:1 1 100%; }
+    #rank-page .rk-seg button { flex:1; padding:6px 0; }
+    #rank-page .rk-bar select { flex:1 1 100%; min-width:0; }
     #rank-page #rk-tbody td.dc { display:none; }
     #rank-page #rk-tbody :is(td.rk-t, td.rk-d) { flex:none; order:3; align-self:center; text-align:center !important; min-width:48px; font-weight:700; }
     #rank-page #rk-tbody tr { cursor:pointer; }
@@ -237,7 +239,7 @@
           const list = order.filter(i => (active[i].agencyId || '-') === a);
           if (!list.length) return '';
           const c = count(list);
-          return `<tr class="rk-g"><td colspan="${3 + cols.length}"><span class="rk-gl">${esc(a)}<small>${list.length}곳 · <span class="up">상승 ${c.up}</span> · <span class="down">하락 ${c.down}</span> · 유지 ${c.same}</small></span></td></tr>`
+          return `<tr class="rk-g"><td colspan="3">${esc(a)}<small>${list.length}곳 · <span class="up">상승 ${c.up}</span> · <span class="down">하락 ${c.down}</span> · 유지 ${c.same}</small></td><td colspan="${cols.length}"></td></tr>`
             + list.map(rowHtml).join('');
         }).join('');
       }
