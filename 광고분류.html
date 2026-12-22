@@ -247,8 +247,16 @@
   };
 
   /* ── 구분 설정 기준 분류 계산 (실시간 조회용 — 일별 자동 저장은 Cloud Run이 담당) ── */
+  // 구분 설정에 없는 하이어애드 영업점을 자동으로 넣음 — '[단독]…'은 '단독', 나머지는 '직광고주'(설정은 안 바꿈, 대행사는 설정에 직접). traffic_job.add_new_stores와 같게
+  const autoGroup=raw=>(raw||'').trim().startsWith('[단독]')?'단독':'직광고주';
+  function withNew(rows){
+    const known=new Set(_groups.flatMap(g=>(g.stores||[]).map(norm)));
+    const add=[...new Map(rows.filter(r=>!known.has(r.storeN)).map(r=>[r.storeN,r.raw])).values()];
+    return _groups.map(g=>({...g,stores:[...(g.stores||[]),...add.filter(raw=>autoGroup(raw)===g.name)]}));
+  }
   function classify(acData){
-    const groupSums=_groups.map(g=>({
+    const groups=withNew(acData);
+    const groupSums=groups.map(g=>({
       name:g.name,
       stores:(g.stores||[]).map(sName=>{
         const key=norm(sName);
@@ -266,8 +274,8 @@
         return{name:sName.replace(/주식회사|\(주\)/g,'').trim(),raw:sName,ns,np,nps,na,vm,kko,sum:ns+np+nps+na+vm+kko};
       }),
     })).map(g=>({...g,stores:g.stores.filter(r=>r.sum>0),gSum:g.stores.filter(r=>r.sum>0).reduce((a,r)=>a+r.sum,0)}));
-    // 구분 설정에 없는 업체 → '미등록'(합계에서 빠지지 않게) — traffic_job.compute_classification과 같게
-    const known=new Set(_groups.flatMap(g=>(g.stores||[]).map(norm)));
+    // '단독'·'직광고주' 구분이 설정에서 없어진 경우만 남음 → '미등록'(합계에서 빠지지 않게) — traffic_job.compute_classification과 같게
+    const known=new Set(groups.flatMap(g=>(g.stores||[]).map(norm)));
     const etc=rawStores(acData.filter(r=>!known.has(r.storeN)));
     if(etc.length) groupSums.push({name:'미등록',stores:etc,gSum:etc.reduce((a,s)=>a+s.sum,0)});
     const total=computeTotal(groupSums);
@@ -290,7 +298,8 @@
     return (name,raw)=>{
       if(['SR','플레이스 SR','유입플'].includes(name)) return name;
       const now=idx[norm(raw)];
-      return !now||now.includes(name)?name:now[0];
+      if(!now) return name==='미등록'||autoGroup(raw)==='단독'?autoGroup(raw):name;
+      return now.includes(name)?name:now[0];
     };
   }
 
