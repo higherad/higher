@@ -647,7 +647,7 @@
     PICKED.clear(); $('sh-cb-all').checked = false; pickedN();
     if (r.skipped) alert(`${r.changed}개를 바꿨습니다.${r.skipped ? `\n이미 처리된 ${r.skipped}개는 건너뜀` : ''}`);
   });
-  // 환불 요청 슬롯 중단 — 영업점(업체명[SR], 광고주는 총판)·MID로 비즈핏 진행 캠페인을 찾아 강제종료, 재접수는 만들지 않음
+  // 환불 요청 슬롯 중단 — 영업점(업체명[SR], 광고주는 총판)·MID로 비즈핏 진행 캠페인을 찾아 강제종료
   // 찾은 캠페인 수가 슬롯 수와 다르면 어느 캠페인인지 정할 수 없어 자동 종료하지 않음(직원이 비즈핏에서 직접 종료 후 슬롯만 중단 가능)
   const BIZFIT_STOP_SERVER = 'https://higherad-bizfit-stop-938928195180.asia-northeast3.run.app', STOP_CHUNK = 3;
   async function bizPost(path, body) {
@@ -682,7 +682,7 @@
         } else {
           const results = [];
           for (let i = 0; i < active.length; i += STOP_CHUNK)
-            results.push(...(await bizPost('/process', { entries: active.slice(i, i + STOP_CHUNK).map(pcode => ({ mid: g.mid, pcode, agency: g.agency, do_pause: false, do_force: true })) })).results);
+            results.push(...(await bizPost('/process', { entries: active.slice(i, i + STOP_CHUNK).map(pcode => ({ mid: g.mid, pcode, agency: g.agency, do_force: true })) })).results);
           // 같은 영업점·MID 슬롯끼리는 구분이 없으므로 성공한 수만큼 중단 처리(남은 슬롯은 다시 실행하면 남은 캠페인과 수가 맞음)
           const okN = results.filter(r => r.success).length;
           ok = g.slots.slice(0, okN);

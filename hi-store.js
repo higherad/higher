@@ -98,7 +98,7 @@ const P = {
 };
 
 const CLOSED_STATUSES   = new Set(['expired', 'deleted']);
-// force_stopped: 강제종료돼도 원 캠페인 금액은 그대로 정산(남은 기간은 정산 제외인 재접수 캠페인으로 이어감)
+// force_stopped: 강제종료돼도 원 캠페인 금액은 그대로 정산
 const BILLABLE_STATUSES = new Set(['active', 'accepted', 'expired', 'pending', 'split', 'force_stopped']);
 // 캠페인 필드명 → campaign_keywords 필드명 (페이지는 왼쪽 필드명으로 읽고 씀)
 // searchKeywordA·B·C = 상세 팝업 A급·B급·C급 칸 원문(searchKeyword는 A+B 합친 값 — 배분·등록은 이것만 씀, C급은 풀스택 전용)
@@ -592,10 +592,9 @@ const HI = {
       if (!userId) userId = u?.username || '';
       if (!yupflPrices) yupflPrices = u?.yupflPrices;
     }
-    const category = kwCategoryOf(data.rankKeyword, (await get(ref(db, P.kwCategories))).val());
+    const category = data.category || kwCategoryOf(data.rankKeyword, (await get(ref(db, P.kwCategories))).val());
     const rec = {
-      status: data.isRequeue ? 'requeue' : 'pending',
-      ...(data.isRequeue ? { isRequeue: true } : {}),
+      status: 'pending',
       // 엑셀 일괄접수는 병렬 전송이라 도착순≠행순 — 호출부가 행 인덱스로 어긋낸 createdAt을 그대로 신뢰(위조 이득 없음)
       createdAt: data.createdAt || nowIso(),
       agencyId: data.agencyId || '', userId,
@@ -740,40 +739,14 @@ const HI = {
   },
 
   // 비즈핏 강제종료 성공 후 같은 MID의 진행 중(승인) 캠페인 처리 — 상태 force_stopped + 원래 종료일·강제종료일 기록
-  // (일수·금액은 안 바꿈, 다음 날 자동 종료). 남은 기간(내일~원래 종료일)이 1일 이상이면 재접수 캠페인을 1회만 만듦 —
-  // 정산 제외(isRequeue), 상태 'requeue'로 목록에 올라가 직원이 기존 접수 흐름으로 비즈핏에 다시 등록
+  // (일수·금액은 안 바꿈, 다음 날 자동 종료)
   async forceStopMid(mid, today = ymd(new Date())) {
-    const tmr = new Date(`${today}T00:00:00`); tmr.setDate(tmr.getDate() + 1);
-    const tomorrow = ymd(tmr);
     const camps = (await HI.getByMid(mid)).filter(s => s.mid === mid && s.status === 'active' && !(s.startDate > today));
-    const result = { stopped: 0, requeued: 0 };
-    for (const s of camps) {
-      const origEnd = s.endDate || '';
-      const patch = { status: 'force_stopped', origEndDate: origEnd, forceStoppedAt: today };
-      const remain = origEnd ? Math.round((new Date(`${origEnd}T00:00:00`) - tmr) / 86400000) + 1 : 0;
-      if (remain >= 1 && !s.requeueCreated && await HI.claimFlag(`requeue/${s._key}`)) {
-        const kw = await HI.getKeywords(s._key);
-        await HI.addCampaign({
-          agencyId: s.agencyId, userId: s.userId, storeName: s.storeName, url: s.url, mid: s.mid,
-          rankKeyword: s.rankKeyword, searchKeyword: kw.search || '', memo: s.memo,
-          dailyTarget: s.dailyTarget, days: remain, startDate: tomorrow, endDate: origEnd,
-          unitPrice: s.unitPrice, yupflPrices: s.yupflPrices, isRequeue: true,
-        });
-        patch.requeueCreated = true;
-        result.requeued++;
-      }
-      await writeCampaign(s._key, patch);
-      result.stopped++;
-    }
-    return result;
+    for (const s of camps) await writeCampaign(s._key, { status: 'force_stopped', origEndDate: s.endDate || '', forceStoppedAt: today });
+    return { stopped: camps.length };
   },
 
   // ── 원자적 선점 ───────────────────────────────────────────
-  // 비어 있을 때만 true로 세움 — 처음 성공한 호출만 true(여러 창이 같은 후속작업을 동시에 하지 않게)
-  async claimFlag(name) {
-    await authReady;
-    return (await runTransaction(ref(db, `${P.claims}/flags/${name}`), cur => cur ? undefined : true)).committed;
-  },
   // 비즈핏 캐시 차감 선점 — 서버 /bizfit-refund는 받은 요청을 전부 실제 차감. force = 사람이 '재시도'(결과 불명 선점 덮어씀)
   async claimBizfitDeduct(keys, force = false) {
     await authReady;
@@ -836,6 +809,8 @@ const HI = {
   notifySingle(slot) {
     return sendTelegram(receiptMessage('📄', [slot]));
   },
+  // 일반 글자 알림(텔레그램 + 카톡 '새 캠페인 접수' 받는 곳) — 자동 접수 결과
+  notifyText(text) { return sendTelegram(String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')); },
   notifyExcelBatch(slots) {
     if (!slots.length) return;
     return sendTelegram(receiptMessage('📚', slots));
@@ -1010,7 +985,7 @@ const HI = {
   refundGroupKey(slot) {
     return groupKeyParts(slot).map(v => v.replace(/[.#$[\]]/g, '_')).join('__');
   },
-  // 정산 대상 — 재접수(isRequeue)·휴지통 제외. 정산관리·사이드바 배지·텔레그램 봇이 같은 기준을 써야 함
+  // 정산 대상 — 옛 재접수 기록(isRequeue)·휴지통 제외. 정산관리·사이드바 배지·텔레그램 봇이 같은 기준을 써야 함
   isBillable(slot) {
     if (slot.isRequeue) return false; // 재접수는 기존 배분을 이어받을 뿐 새 결제 건이 아님
     return BILLABLE_STATUSES.has(slot.status);
