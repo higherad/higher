@@ -650,12 +650,16 @@ const HI = {
   // 일 목표 칸 아래 리워드/유입플(/차감) 분할 표시(유입플 0이면 리워드만) — 승인·예약 때 캠페인에 고정한 값(yupflTarget, 리워드만이면 0)이 있을 때만(접수관리·진행현황 공용)
   // 엑셀 비고 비율 배지(yupflRatio) — 업체명·'리워드'(옛 섞인 기록은 '리워드%:유입플%')(접수관리·진행현황 공용)
   // 색: 업체는 캠페인 타입 배지(접수관리 VENDOR_BADGE)와 같게 풀스택 청록·그 밖(부산 등·여러 업체) 보라 · 리워드 파랑 · 비율 노랑
-  ratioBadgeHtml(r) {
+  // s = 캠페인: 리워드로 접수했다가 풀스택에 이어 넣은 건(fsRevived)은 '풀스택'으로 표시 — 저장값은 정산·재승인이 원래 비율을 쓰므로 안 바꿈
+  ratioBadgeHtml(r, s) {
     if (!r) return '<span style="color:#cbd5e1">-</span>';
-    const label = r.vendor || (!r.yupfl ? '리워드' : `${r.reward}:${r.yupfl}`);
+    const orig = r.vendor || (!r.yupfl ? '리워드' : `${r.reward}:${r.yupfl}`);
+    const label = s?.fsRevived ? '풀스택' : orig;
+    const since = s?.fullstackOrder?.start ? `\n· ${s.fullstackOrder.start.slice(5).replace('-', '/')}부터 풀스택 진행` : '';
+    const title = label !== orig ? `${orig} → ${label}${since}` : orig.includes(':') ? `리워드 ${r.reward}% · 유입플 ${r.yupfl}%` : '';
     const color = { 리워드: 'background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe', 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' }[label]
-      || (r.vendor ? 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe' : 'background:#fef3c7;color:#b45309;border:1px solid #fde68a');
-    return `<span title="리워드:유입플 (${r.auto ? '승인 때 나뉜 일 목표' : '엑셀 비고'})" style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap;${color}">${label}</span>`;
+      || (!label.includes(':') ? 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe' : 'background:#fef3c7;color:#b45309;border:1px solid #fde68a');
+    return `<span${title ? ` title="${HI.esc(title)}"` : ''} style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap;${color}">${label}</span>`;
   },
   // 일 목표 상품별 수량 [{name, n, kind}] — kind reward(리워드 상품, 이름 = 캠페인 타입) · yupfl(유입플 업체 상품) · ded(차감)
   //   풀스택 = 서버가 09~21시 매시 사이트 진행 주문에서 받은 상품별 일 수량(fullstackDaily) → 없으면 풀스택 고정 비율(fullstackFix) → 없으면 업체 상품 이름에 업체 수량

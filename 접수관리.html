@@ -250,14 +250,14 @@
 </style>
 
 <style>
-  /* 상단 카드 — 가운데 정렬 8칸 */
-  #receipt-stat-bar { display:grid; grid-template-columns:repeat(8,1fr); gap:10px; margin-bottom:16px; }
+  /* 상단 카드 — 가운데 정렬 5칸 */
+  #receipt-stat-bar { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px; }
   #receipt-stat-bar .rc-stat { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
   #receipt-stat-bar .rc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #receipt-stat-bar .rc-val { font-size:22px; font-weight:800; line-height:1; }
   #receipt-stat-bar .rc-stat[onclick] { cursor:pointer; }
   #receipt-stat-bar .rc-stat[onclick]:hover { border-color:#cbd5e1; background:#f8fafc; }
-  @media (max-width:1100px) { #receipt-stat-bar { grid-template-columns:repeat(4,1fr); } }
+  @media (max-width:768px) { #receipt-stat-bar { gap:6px; } #receipt-stat-bar .rc-stat { padding:12px 2px; } }
 </style>
 <div id="receipt-stat-bar">
   <div class="rc-stat" onclick="filterByCard('pending')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">대기</div><div class="rc-val" id="stat-pending" style="color:#b45309">-</div></div>
@@ -338,15 +338,12 @@
     <button id="start-date-pick-btn" onclick="document.getElementById('filter-start-date').showPicker?document.getElementById('filter-start-date').showPicker():document.getElementById('filter-start-date').focus()" style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-size:12px;font-family:inherit;color:var(--text2);white-space:nowrap;">
       📅 <span id="start-date-label">시작일</span>
     </button>
-    <input type="date" id="filter-start-date" style="position:absolute;opacity:0;pointer-events:none;width:0;height:0;" onchange="onStartDateChange()">
+    <input type="date" id="filter-start-date" style="position:absolute;right:0;opacity:0;pointer-events:none;width:0;height:0;" onchange="onStartDateChange()">
     <button id="start-date-clear-btn" onclick="clearStartDateFilter()" style="display:none;margin-left:4px;border:none;background:none;cursor:pointer;color:var(--muted);font-size:13px;padding:2px 4px;" title="날짜 초기화">✕</button>
   </div>
   <div style="margin-left:auto;display:flex;gap:6px;">
     <select id="filter-split" onchange="renderReceipts()">
       <option value="">전체 분할</option>
-      <option value="normal">일반</option>
-      <option value="mixed">5:5</option>
-      <option value="yupfl">유입플</option>
     </select>
     <input type="text" id="receipt-search" placeholder="대행사/ID/플레이스명/MID (콤마 구분)" style="width:240px;" onkeydown="if(event.key==='Enter') renderReceipts()">
     <button class="action-btn" style="background:#475569;color:#fff;padding:6px 14px;" onclick="renderReceipts()">검색</button>
@@ -642,13 +639,16 @@ window.toggleProdPanel = function(e) {
     if (s) Object.assign(s, fields);
   }
 
+  // 등급 필터용 상품 — 유입플 몫이 0인 리워드 캠페인은 유입플 상품을 뺌(같은 MID의 풀스택 주문이 fullstackShown으로 붙어 와서 검색에 섞임)
+  // 풀스택에 이어 넣은 건(fsRevived)은 반대로 리워드가 끝났으므로 유입플 상품만
+  const gradeLabelsOf = s => s.fsRevived ? yupflProductLabels(s) : [...typeLabels(s), ...(s.yupflTarget === 0 ? [] : yupflProductLabels(s))];
   function buildGradeFilter(slots) {
     const sel = document.getElementById('filter-slot-type');
     if (!sel) return;
     const currentVal = sel.value;
     // 리워드·유입플 묶음마다 '전체' 항목 + 개별 상품
     const labels = new Set();
-    slots.forEach(s => { if (s.status !== 'deleted') [...typeLabels(s), ...yupflProductLabels(s)].forEach(l => labels.add(l)); });
+    slots.forEach(s => { if (s.status !== 'deleted') gradeLabelsOf(s).forEach(l => labels.add(l)); });
     const group = (title, value, list) => list.length
       ? `<optgroup label="${title}"><option value="${value}">${title} 전체</option>${list.sort().map(l => `<option value="${escProd(l)}">${escProd(l)}</option>`).join('')}</optgroup>` : '';
     sel.innerHTML = '<option value="">전체 등급</option>'
@@ -661,17 +661,21 @@ window.toggleProdPanel = function(e) {
   const GRADE_REWARD = '__reward', GRADE_YUPFL = '__yupfl';
   const isRewardLabel = l => prods.some(p => p.name === l);
   function matchGrade(s, g) {
-    const labels = [...typeLabels(s), ...yupflProductLabels(s)];
+    const labels = gradeLabelsOf(s);
     if (g === GRADE_REWARD) return labels.some(isRewardLabel);
     if (g === GRADE_YUPFL) return labels.some(l => !isRewardLabel(l));
     return labels.includes(g);
   }
 
-  // 일 목표 분할 종류 — 승인·예약 때 고정한 유입플 몫(yupflTarget) 기준: 일반만 / 섞임 / 유입플만, 안 나뉜 건 ''
-  function splitKindOf(s) {
-    if (s.yupflTarget == null) return '';
-    const yup = s.yupflTarget || 0, normal = (s.dailyTarget || 0) - yup - Math.round((s.deductTarget || 0) / (s.days || 1));
-    return !yup ? 'normal' : normal > 0 ? 'mixed' : 'yupfl';
+  // 분할 필터 = 비율 열 배지와 같은 이름(hi-store ratioBadgeHtml 라벨과 같게), 목록에 있는 것만
+  const ratioLabelOf = s => { const r = s.yupflRatio; return !r ? '' : s.fsRevived ? '풀스택' : r.vendor || (!r.yupfl ? '리워드' : `${r.reward}:${r.yupfl}`); };
+  function buildSplitFilter(slots) {
+    const sel = document.getElementById('filter-split');
+    const cur = sel.value, rank = l => l === '리워드' ? 0 : l.includes(':') ? 2 : 1;
+    const labels = [...new Set(slots.filter(s => s.status !== 'deleted').map(ratioLabelOf).filter(Boolean))]
+      .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, 'ko'));
+    sel.innerHTML = '<option value="">전체 분할</option>' + labels.map(l => `<option value="${escProd(l)}">${escProd(l)}</option>`).join('');
+    if (labels.includes(cur)) sel.value = cur;
   }
   function getFiltered() {
     const status   = document.getElementById('filter-status').value;
@@ -685,7 +689,7 @@ window.toggleProdPanel = function(e) {
       if (s.status === 'deleted') return false;
       if (status && s.status !== status) return false;
       if (gradeFilter && !matchGrade(s, gradeFilter)) return false;
-      if (splitFilter && splitKindOf(s) !== splitFilter) return false;
+      if (splitFilter && ratioLabelOf(s) !== splitFilter) return false;
       if (kwTerms.length && !kwTerms.some(t => [s.agencyId,s.userId,s.storeName,s.mid].some(v=>(v||'').toLowerCase().includes(t)))) return false;
       const slotDate = s.createdAt ? ymd(new Date(s.createdAt)) : '';
       if (dateFrom && slotDate !== dateFrom) return false;
@@ -794,7 +798,7 @@ window.toggleProdPanel = function(e) {
           <td><input type="checkbox" class="row-check" data-key="${s._key}"></td>
           <td style="color:var(--text2)">${s.createdAt ? ymd(new Date(s.createdAt)) : '-'}</td>
           <td style="font-weight:600">${escProd(s.agencyId||'-')}</td>
-          <td>${HI.ratioBadgeHtml(s.yupflRatio)}</td>
+          <td>${HI.ratioBadgeHtml(s.yupflRatio, s)}</td>
           <td>${s.url ? `<a href="${escProd(s.url)}" target="_blank" style="color:var(--accent);font-weight:500;text-decoration:none;">${escProd(s.storeName||'-')}</a>` : `<span style="font-weight:500">${escProd(s.storeName||'-')}</span>`}${s.adlogSubmitted ? '<span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#2563eb;margin-left:4px;vertical-align:1px;" title="애드로그 등록 완료"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>' : ''}</td>
           <td style="color:var(--text2);font-size:11px">${escProd(s.mid||'-')}</td>
           <td style="color:var(--text2)">${s.rankKeyword ? `<a href="https://m.search.naver.com/search.naver?where=m&query=${encodeURIComponent(s.rankKeyword)}" target="_blank" style="color:var(--text2);text-decoration:none;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text2)'">${escProd(s.rankKeyword)}</a>` : '-'}</td>
@@ -828,6 +832,7 @@ window.toggleProdPanel = function(e) {
     if (chkAll) { chkAll.checked = false; chkAll.indeterminate = false; }
     if (window.lucide) lucide.createIcons();
     buildGradeFilter(allSlots);
+    buildSplitFilter(allSlots);
   };
 
   // ── 접수 목록 실시간 반영 ──────────────────────────────────────

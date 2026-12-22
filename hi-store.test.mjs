@@ -254,4 +254,14 @@ assert.equal(HI.esc('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;
   assert.equal(txt({ yupflTarget: 50, yupflByVendor: { 풀스택: 50 } }), '리워드 50 · 풀스택 50');
   assert.equal(txt({ yupflTarget: 100, yupflByVendor: { 풀스택: 100 }, fullstackFix: [{ name: '알림받기(XN-F)', ratio: 0.6 }, { name: '테스트A(XU)', ratio: 0.4 }] }), '알림받기 60 · 테스트A 40', '사이트 코드 뗌');
 }
+// 비율 배지 — 풀스택에 이어 넣은 리워드 건은 '풀스택' + 바뀐 내역, 그 밖은 설명 없음
+{
+  const rw = { reward: 100, yupfl: 0 }, title = h => h.match(/title="([^"]*)"/)?.[1], label = h => h.replace(/<[^>]+>/g, '');
+  const moved = HI.ratioBadgeHtml(rw, { fsRevived: true, fullstackOrder: { start: '2026-12-21' } });
+  assert.equal(label(moved), '풀스택');
+  assert.equal(title(moved), '리워드 → 풀스택\n· 12/21부터 풀스택 진행');
+  assert.equal(label(HI.ratioBadgeHtml(rw, {})), '리워드');
+  assert.equal(title(HI.ratioBadgeHtml(rw, {})), undefined);
+  assert.equal(title(HI.ratioBadgeHtml({ reward: 0, yupfl: 100, vendor: '부산' })), undefined);
+}
 console.log('hi-store 자가검사 통과');
