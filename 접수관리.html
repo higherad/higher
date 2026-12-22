@@ -3030,7 +3030,7 @@ window.toggleProdPanel = function(e) {
     return t.includes(q) || rexToChoseong(t).includes(q);
   }
 
-  window.openReceiptExcelModal = async function(auto = false) {
+  window.openReceiptExcelModal = async function() {
     rexUsers = await HI.getUsers();
     rexSelected = null;
     rexRows = [];
@@ -3069,6 +3069,7 @@ window.toggleProdPanel = function(e) {
         <div class="rex-tab-bar">
           <button class="rex-tab-btn" id="rex-tab-single"><i data-lucide="file-plus" size="14"></i> 개별 신청</button>
           <button class="rex-tab-btn active" id="rex-tab-excel"><i data-lucide="table" size="14"></i> 엑셀 일괄 업로드</button>
+          <button class="rex-tab-btn" id="rex-tab-auto"><i data-lucide="zap" size="14"></i> 자동 접수</button>
         </div>
 
         <div id="rex-mode-single" class="rex-card" style="display:none">
@@ -3130,18 +3131,20 @@ window.toggleProdPanel = function(e) {
         </div>
       </div>`;
     document.body.appendChild(overlay);
-    overlay._auto = auto;   // 자동 접수 — 엑셀만, 오류 행은 빼고 다음 단계로
-    if (auto) { overlay.querySelector('.rex-tab-bar').style.display = 'none'; overlay.querySelector('#rex-mode-excel .rex-card-title').textContent = '자동 접수'; }
     lucide.createIcons();
 
     const closeModal = () => overlay.remove();
     overlay.querySelector('#rex-close-btn').onclick = closeModal;
     overlay.querySelector('#rex-tab-single').onclick = () => rexSwitchTab(overlay, 'single');
     overlay.querySelector('#rex-tab-excel').onclick  = () => rexSwitchTab(overlay, 'excel');
+    overlay.querySelector('#rex-tab-auto').onclick   = () => rexSwitchTab(overlay, 'auto');
     overlay.querySelector('#rex-s-submit-btn').onclick = () => rexSubmitSingle(overlay);
     overlay.querySelector('#rex-tmpl-btn').onclick     = () => downloadRexTemplate();
     overlay.querySelector('#rex-e-reset-btn').onclick  = () => rexResetExcel(overlay);
-    overlay.querySelector('#rex-e-submit-btn').onclick = () => auto ? autoPrepare(overlay) : rexSubmitExcel(overlay);
+    overlay.querySelector('#rex-e-submit-btn').onclick = async () => {
+      overlay._busy = true;   // 처리 중 탭을 바꾸면 버튼이 다시 켜져 두 번 접수됨
+      try { await (overlay._auto ? autoPrepare(overlay) : rexSubmitExcel(overlay)); } finally { overlay._busy = false; }
+    };
     overlay.querySelector('#rex-file').onchange = function() { if (this.files[0]) rexProcessExcel(overlay, this.files[0]); };
 
     const todayStr = rexFmt(new Date());
@@ -3248,11 +3251,16 @@ window.toggleProdPanel = function(e) {
   };
 
   function rexSwitchTab(overlay, mode) {
+    if (overlay._busy) return;
     const single = mode === 'single';
+    overlay._auto = mode === 'auto';   // 자동 접수 — 엑셀 화면을 같이 쓰고, 오류 행은 빼고 다음 단계로
     overlay.querySelector('#rex-mode-single').style.display = single ? 'block' : 'none';
     overlay.querySelector('#rex-mode-excel').style.display  = single ? 'none'  : 'block';
     overlay.querySelector('#rex-tab-single').classList.toggle('active', single);
-    overlay.querySelector('#rex-tab-excel').classList.toggle('active', !single);
+    overlay.querySelector('#rex-tab-excel').classList.toggle('active', mode === 'excel');
+    overlay.querySelector('#rex-tab-auto').classList.toggle('active', overlay._auto);
+    overlay.querySelector('#rex-mode-excel .rex-card-title').textContent = overlay._auto ? '자동 접수' : '엑셀 일괄 업로드';
+    if (!single && rexRows.length) rexRenderPreview(overlay);   // 올려 둔 엑셀은 그대로, 아래 버튼만 탭에 맞게
   }
 
   window.rexOnUrlInput = function() {
@@ -3515,12 +3523,8 @@ window.toggleProdPanel = function(e) {
   const AUTO_KW_TRIES = 3, AUTO_REG_TRIES = 3, AUTO_REG_WAIT = 180000;   // 풀스택 새 플레이스는 사이트 등록에 1~3분
   const autoLeave = e => { e.preventDefault(); e.returnValue = ''; };
 
-  window.openAutoReceiptModal = function() {
-    if (kfRun || window.reacceptRunning || window.bizfitSubmitting) { alert('진행 중인 작업이 끝난 뒤 다시 눌러 주세요.'); return; }
-    return openReceiptExcelModal(true);
-  };
-
   async function autoPrepare(rexOverlay) {
+    if (kfRun || window.reacceptRunning || window.bizfitSubmitting) { alert('진행 중인 작업이 끝난 뒤 다시 눌러 주세요.'); return; }
     if (!rexSelected) { alert('영업점을 먼저 선택해주세요.'); return; }
     const btn = rexOverlay.querySelector('#rex-e-submit-btn');
     btn.disabled = true;
