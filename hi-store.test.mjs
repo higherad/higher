@@ -219,6 +219,9 @@ assert.deepEqual(HI.yupflDaily([
     { ...day, mid: '2', fullstackDaily: false, yupflByVendor: { 풀스택: 999 } },
     { ...day, mid: '3', yupflByVendor: { 풀스택: 30 } },
   ], '2026-10-15'), { 부산: 100, 풀스택: 150 }, '풀스택 = 사이트 수량, 같은 MID 한 번(작은 쪽), false = 0, 동기화 전 = 배분값');
+  const c = [{ ...day, mid: '1', yupflByVendor: { 풀스택: 30, 부산: 20 } }];
+  assert.deepEqual(HI.yupflDaily(c, '2026-10-15', { 풀스택: 700 }), { 풀스택: 700, 부산: 20 }, '사이트 수량이 있는 업체는 그 값');
+  assert.deepEqual(HI.yupflDaily(c, '2026-10-15', { 부산: 0 }), { 풀스택: 30 }, '사이트에 없으면 빠짐');
 }
 
 // 지출 고정은 없는 키만 — 이미 고정된 묶음은 덮지 않음

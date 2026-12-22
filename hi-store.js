@@ -919,6 +919,8 @@ const HI = {
   savePlaceKeywords(body) { return callServer('/place-keywords', body); },
   // 풀스택(유입플 업체) 사이트 중계(higherad-auto /fullstack, 직원만) — action: preview·order·targets·cancel·ping
   fullstack(action, body = {}) { return callServer('/fullstack', { action, ...body }); },
+  // 업체 사이트(풀스택·부산·쇼핑 3곳)에서 오늘 돌아가는 일 수량 즉석 조회(higherad-auto /site-running, 직원만) — {vendors: {업체: 합}, errors}
+  siteRunning() { return callServer('/site-running'); },
   kwCategoryOf,
   async getKwCategories() { return Object.values((await get(ref(db, P.kwCategories))).val() || {}); },
   saveKwCategories(list) { return set(ref(db, P.kwCategories), list); },
@@ -1039,7 +1041,8 @@ const HI = {
   //   동기화 전(null)이면 배분값, false(사이트 진행 주문 없음)면 0
   // shortcut: 캠페인 기간 안의 내일 이후 시작 주문도 동기화 값에 섞임, 이어 넣기 예약이 잦아지면 동기화에서 오늘 수량을 따로 저장
   // higherad-jobs traffic_job.py yupfl_daily_by_vendor와 같은 규칙
-  yupflDaily(campaigns, day) {
+  // siteVendors = 업체 사이트 오늘 수량 {업체: 합}(siteRunning) — 있는 업체는 캠페인 계산 대신 이 값
+  yupflDaily(campaigns, day, siteVendors) {
     const out = {}, site = {}, share = {};
     campaigns.filter(c => ['active', 'split'].includes(c.status) && (c.startDate || '') <= day && day <= (c.endDate || '')).forEach(c => {
       const n = Object.values(c.fullstackDaily || {}).reduce((a, d) => a + (Number(d?.n) || 0), 0);
@@ -1051,7 +1054,7 @@ const HI = {
     });
     const full = Object.values({ ...share, ...site }).reduce((a, n) => a + n, 0);
     if (full > 0) out['풀스택'] = full;
-    return out;
+    return Object.fromEntries(Object.entries({ ...out, ...siteVendors }).filter(([, n]) => n > 0));
   },
   // 캠페인 지출(원가) — 정산관리와 같은 수량: 리워드 = 전체 − 유입플 − 차감 수량 × 리워드 원가(costs.reward 1개),
   // 유입플 = 업체별 수량(yupflByVendor, 업체 분류 전 승인 건은 yupflTarget 전부 풀스택) × 업체 원가. 차감 = 정산 차감 금액(수입).

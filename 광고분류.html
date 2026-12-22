@@ -18,18 +18,27 @@
     .ac-tbl-scroll{overflow-x:auto;border-radius:14px;border:1px solid var(--border);margin-bottom:6px}
     .ac-tbl-wrap{background:#fff;border-radius:14px}
     /* 캡처 중엔 브라우저 창 폭과 상관없이 글자가 안 꺾이는 넓이로(좁은 창에서 업체명·구분이 세로로 꺾여 이미지가 세로로 길어짐) */
-    .ac-capturing .ac-tbl{width:max-content;min-width:1000px}
-    .ac-capturing .ac-tbl th,.ac-capturing .ac-tbl td{white-space:nowrap}
-    .ac-tbl{width:100%;border-collapse:collapse;font-size:13px}
-    .ac-tbl thead th{background:#f8fafc;padding:11px 13px;text-align:center;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);white-space:nowrap}
-    .ac-tbl thead th:nth-child(2){text-align:center}
-    .ac-tbl tbody td{padding:9px 13px;border-bottom:1px solid #f1f5f9;text-align:center;color:var(--text);transition:background .12s;vertical-align:middle}
-    .ac-tbl tbody tr:last-child td{border-bottom:none}
-    .ac-total-row td{background:#e2e8f0!important;font-weight:800;border-top:2px solid #94a3b8;color:var(--text)}
-    .ac-bg-agency{background:rgba(34,197,94,.05)}.ac-bg-direct{background:rgba(245,158,11,.05)}.ac-bg-solo{background:rgba(59,130,246,.05)}
-    .ac-bg-agency:hover td{background:rgba(34,197,94,.1)!important}.ac-bg-direct:hover td{background:rgba(245,158,11,.1)!important}.ac-bg-solo:hover td{background:rgba(59,130,246,.1)!important}
-    .ac-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px}
-    .ac-badge-agency{background:rgba(34,197,94,.15);color:#16a34a}.ac-badge-direct{background:rgba(245,158,11,.15);color:#d97706}.ac-badge-youpfl{background:rgba(168,85,247,.15);color:#9333ea}.ac-badge-solo{background:rgba(59,130,246,.15);color:#2563eb}.ac-badge-sr{background:rgba(225,29,72,.13);color:#e11d48}.ac-badge-srp{background:rgba(13,148,136,.13);color:#0d9488}.ac-badge-etc{background:rgba(100,116,139,.15);color:#475569}
+    .ac-capturing .ac-tbl{width:max-content;min-width:1000px;border-collapse:collapse}
+    .ac-capturing .ac-tbl th,.ac-capturing .ac-tbl td{font-variant-numeric:normal} /* html2canvas가 고정폭 숫자를 못 그려 오른쪽 끝이 어긋남 */
+    .ac-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+    .ac-tbl th,.ac-tbl td{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+    .ac-tbl thead th{background:#f8fafc;padding:11px 16px;font-size:12px;font-weight:700;color:#475569;border-bottom:1px solid #cbd5e1;position:sticky;top:0}
+    .ac-tbl tbody td{padding:9px 16px;border-bottom:1px solid #f1f5f9;color:var(--text);transition:background .12s}
+    .ac-tbl th:first-child,.ac-tbl td:first-child{text-align:left}
+    .ac-tbl .z{color:#cbd5e1;font-weight:400}
+    .ac-tbl .sum{font-weight:700}
+    .ac-tbl .mon{border-left:1px solid #cbd5e1;background:#f8fafc;color:#475569}
+    .ac-tbl .mon.z{color:#cbd5e1}
+    .ac-store:hover td,.ac-date-row:hover td{background:#f0fdf9!important}
+    .ac-store td:first-child{padding-left:34px}
+    /* 구분 소계 줄 — --g = 구분 색(COLORS) */
+    .ac-tbl .ac-group td{background:rgba(var(--g),.12);border-bottom:1px solid rgba(var(--g),.35);font-weight:800}
+    .ac-tbl .ac-group td:first-child{border-left:5px solid rgb(var(--g))}
+    .ac-tbl .ac-group .z{color:#94a3b8;font-weight:400}
+    .ac-group small{font-size:12px;font-weight:500;color:var(--text2);margin-left:6px}
+    .ac-tbl .ac-total td{background:#1e293b;color:#fff;font-size:15px;font-weight:700;padding:13px 16px;border-bottom:none}
+    .ac-tbl .ac-avg td{background:#334155;color:#e2e8f0;font-weight:600;border-bottom:none}
+    .ac-tbl .ac-total .z,.ac-tbl .ac-avg .z{color:#94a3b8}
     .ac-highlight{background:#fef08a;border-radius:3px;padding:0 1px}
     .ac-no-result{padding:48px;text-align:center;color:var(--muted);font-size:13px;background:#fff;border-radius:14px;border:1px solid var(--border)}
     .ac-save-status{font-size:11px;color:var(--muted);text-align:right;min-height:16px;margin-bottom:16px}
@@ -74,8 +83,6 @@
     .ac-month-cnt{font-size:11px;font-weight:700;padding:1px 7px;border-radius:8px;background:rgba(255,255,255,.25)}
     .ac-month-btn:not(.active) .ac-month-cnt{background:var(--bg);color:var(--text2)}
     /* 날짜별 리스트 */
-    .ac-date-row td{padding:10px 13px}
-    .ac-date-row:nth-child(even) td{background:var(--bg)}
     .ac-date-label{font-weight:700;color:var(--text2);letter-spacing:.5px;white-space:nowrap}
     .ac-date-total{font-weight:800;color:var(--text)}
 </style>
@@ -130,9 +137,11 @@
   const norm =s=>String(s||'').toLowerCase().replace(/\s+/g,'').replace(/[^\w가-힣]/g,'').trim();
   const normT=s=>String(s||'').toLowerCase().replace(/\s+/g,'').trim();
   const fmt  =n=>n?Number(n).toLocaleString():'';
-  const gcls =n=>({대행사:'agency',직광고주:'direct',유입플:'youpfl',SR:'sr','플레이스 SR':'srp',기타:'etc'})[n]||'solo';
-  const COLORS={agency:'34,197,94',direct:'245,158,11',youpfl:'168,85,247',solo:'59,130,246',sr:'225,29,72',srp:'13,148,136',etc:'100,116,139'};
+  const gcls =n=>({대행사:'agency',직광고주:'direct',유입플:'youpfl',SR:'sr','플레이스 SR':'srp',기타:'etc',미등록:'none'})[n]||'solo';
+  const COLORS={agency:'34,197,94',direct:'245,158,11',youpfl:'168,85,247',solo:'59,130,246',sr:'225,29,72',srp:'13,148,136',etc:'100,116,139',none:'234,88,12'};
   const glbl =n=>n==='SR'?'쇼핑 SR':n; // 저장 데이터의 그룹명은 'SR' 그대로, 표시만 변경
+  const num  =(n,cls='')=>`<td class="${cls}${n?'':' z'}">${fmt(n)||'–'}</td>`;
+  const KEYS =['ns','np','nps','na','vm','kko'];
   const esc  =s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 
   function toast(msg,type='ok'){
@@ -257,13 +266,38 @@
         return{name:sName.replace(/주식회사|\(주\)/g,'').trim(),raw:sName,ns,np,nps,na,vm,kko,sum:ns+np+nps+na+vm+kko};
       }),
     })).map(g=>({...g,stores:g.stores.filter(r=>r.sum>0),gSum:g.stores.filter(r=>r.sum>0).reduce((a,r)=>a+r.sum,0)}));
+    // 구분 설정에 없는 업체 → '미등록'(합계에서 빠지지 않게) — traffic_job.compute_classification과 같게
+    const known=new Set(_groups.flatMap(g=>(g.stores||[]).map(norm)));
+    const etc=rawStores(acData.filter(r=>!known.has(r.storeN)));
+    if(etc.length) groupSums.push({name:'미등록',stores:etc,gSum:etc.reduce((a,s)=>a+s.sum,0)});
     const total=computeTotal(groupSums);
     return{groupSums,total,ts:new Date().toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})};
   }
 
-  /* ── '유입플' 구분 = 접수관리 진행 중 캠페인의 업체별(풀스택·부산 등) 유입플 일 수량, NP트래픽 칸에 담음(비즈핏엔 없는 물량) ── */
+  // 구분 설정과 무관하게 업체 이름 그대로 합산
+  function rawStores(rows){
+    const by={};
+    rows.forEach(r=>{
+      const k=[['ns트래픽','ns'],['np트래픽','np'],['np저장','nps'],['n자동완성','na'],['방문미션','vm'],['kko상품찜','kko']].find(([t])=>r.typeN.startsWith(t));
+      if(k) (by[r.raw]=by[r.raw]||{ns:0,np:0,nps:0,na:0,vm:0,kko:0})[k[1]]+=r.goal;
+    });
+    return Object.entries(by).map(([raw,a])=>({name:raw.replace(/주식회사|\(주\)/g,'').trim(),raw,...a,sum:KEYS.reduce((t,k)=>t+a[k],0)})).filter(s=>s.sum>0);
+  }
+  // 저장된 기록의 업체를 지금 구분 설정 기준 구분으로 — 자동 생성 구분(SR·유입플)과 설정에 없는 업체는 저장된 구분 그대로
+  function groupResolver(){
+    const idx={};
+    _groups.forEach(g=>(g.stores||[]).forEach(s=>(idx[norm(s)]=idx[norm(s)]||[]).push(g.name)));
+    return (name,raw)=>{
+      if(['SR','플레이스 SR','유입플'].includes(name)) return name;
+      const now=idx[norm(raw)];
+      return !now||now.includes(name)?name:now[0];
+    };
+  }
+
+  /* ── '유입플' 구분 = 업체 사이트의 오늘 진행 수량, 사이트 값이 없는 업체는 접수관리 캠페인 기준(쇼핑 업체는 캠페인이 없어 빠짐). 비즈핏엔 없는 물량 ── */
   function injectYupfl(result, byVendor){
-    const stores=Object.entries(byVendor).map(([v,n])=>({name:v,raw:v,ns:0,np:n,nps:0,na:0,vm:0,kko:0,sum:n}));
+    const shop=v=>['쇼핑(부산)','그리스','스마트플러스'].includes(v); // 쇼핑 유입플은 NS트래픽 칸 — traffic_job.SHOP_VENDORS와 같게
+    const stores=Object.entries(byVendor).map(([v,n])=>({name:v,raw:v,ns:shop(v)?n:0,np:shop(v)?0:n,nps:0,na:0,vm:0,kko:0,sum:n}));
     result.groupSums=result.groupSums.filter(g=>g.name!=='유입플');
     if(stores.length) result.groupSums.push({name:'유입플',stores,gSum:stores.reduce((a,s)=>a+s.sum,0)});
     result.total=computeTotal(result.groupSums);
@@ -321,13 +355,17 @@
     showEmpty('BizFit에서 실시간 데이터를 조회하는 중...');
     setStatus('');
     try{
-      const {rows,srRows}=await fetchLiveData();
+      // 서로 무관한 조회라 동시에 — 업체 사이트 조회가 실패하면 접수관리 캠페인 기준으로 대신함
+      const [{rows,srRows},camps,site]=await Promise.all([fetchLiveData(),HI.getLive(),
+        (async()=>await HI.siteRunning?.())().catch(e=>({errors:{'업체 사이트':e.message}}))]);
+      const siteFail=Object.keys(site?.errors||{}).join('·');
+      if(siteFail) toast(`${siteFail} 조회 실패 — 오늘 마지막 값이나 접수관리 기준으로 집계했습니다`,'err');
       const toAc=rr=>rr.map(r=>{
         const raw=String(r[2]||'').split(',').pop().trim();
         return {raw,storeN:norm(raw),typeN:normT(r[9]),goal:Number(r[15])||0};
       }).filter(r=>r.storeN);
       const today=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
-      const result=injectYupfl(injectSr(classify(toAc(rows)),toAc(srRows)),HI.yupflDaily(await HI.getLive(),today));
+      const result=injectYupfl(injectSr(classify(toAc(rows)),toAc(srRows)),HI.yupflDaily(camps,today,site?.vendors));
       window._acRealtimeResult=result;
       fbSaveRealtime(result);
       if(!window._acDailyAll){
@@ -336,7 +374,7 @@
         window._acMonthData=buildMonthData(daily);
       }
       renderRealtimeResult(result,'');
-      const doneAt='실시간 조회 완료 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+      const doneAt='실시간 조회 완료 · '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})+(siteFail?` · ${siteFail} 조회 실패`:'');
       setStatus(doneAt+' · 텔레그램 전송 중...');
       sendRealtimeTelegram().then(()=>setStatus(doneAt+' · 텔레그램 전송 완료'))
         .catch(e=>{ setStatus(doneAt); toast('텔레그램 전송 실패: '+e.message,'err'); });
@@ -391,11 +429,11 @@
     }
   }
 
-  // 날짜 레코드의 '유입플' 그룹 합계 — NP트래픽 값에 섞여 저장돼 있어 분리해 표시
+  // 날짜 레코드의 '유입플' 그룹 — NP트래픽(쇼핑 업체는 NS트래픽) 값에 섞여 저장돼 있어 분리해 표시. {ns, np, sum}
   function getYoupflSum(day){
-    if(!day||!day.groupSums) return 0;
-    const yg=day.groupSums.find(g=>g.name==='유입플');
-    return yg?(yg.gSum||0):0;
+    const t={ns:0,np:0,sum:0};
+    ((day&&day.groupSums)||[]).filter(g=>g.name==='유입플').forEach(g=>(g.stores||[]).forEach(s=>{t.ns+=s.ns||0;t.np+=s.np||0;t.sum+=s.sum||0;}));
+    return t;
   }
 
   window.acSelectDateMonth=function(yyMM){
@@ -414,37 +452,20 @@
     const rows=keys.map(k=>{
       const day=daily[k];
       const t=(day&&day.total)||{};
-      const yp=getYoupflSum(day);
-      const np=(t.np||0)-yp;
-      tot.ns+=t.ns||0; tot.np+=np; tot.nps+=t.nps||0;
+      const y=getYoupflSum(day), yp=y.sum, ns=(t.ns||0)-y.ns;
+      const np=(t.np||0)-y.np;
+      tot.ns+=ns; tot.np+=np; tot.nps+=t.nps||0;
       tot.na+=t.na||0; tot.vm+=t.vm||0; tot.kko+=t.kko||0; tot.yp+=yp; tot.sum+=t.sum||0;
       const dd=k.slice(4,6);
       return `<tr class="ac-date-row">
         <td class="ac-date-label">${yyMM.slice(2)}.${dd}</td>
-        <td>${fmt(t.ns)}</td>
-        <td>${fmt(np)}</td>
-        <td>${fmt(t.nps)}</td>
-        <td>${fmt(t.na)}</td>
-        <td>${fmt(t.vm)}</td>
-        <td>${fmt(t.kko)}</td>
-        <td>${fmt(yp)}</td>
-        <td class="ac-date-total">${fmt(t.sum)}</td>
+        ${[ns,np,t.nps,t.na,t.vm,t.kko,yp].map(v=>num(v)).join('')}
+        ${num(t.sum,'ac-date-total')}
       </tr>`;
     }).join('');
 
-    const td0=`background:#1e293b;color:#fff;font-weight:800;text-align:center;padding:11px 13px;border-top:2px solid #0f172a`;
-    const td1=`background:#1e293b;color:#fff;font-weight:700;text-align:center;padding:11px 13px;border-top:2px solid #0f172a`;
-    const totalRow=`<tr id="ac-date-total-row">
-      <td style="${td0}">총합</td>
-      <td style="${td1}">${fmt(tot.ns)}</td>
-      <td style="${td1}">${fmt(tot.np)}</td>
-      <td style="${td1}">${fmt(tot.nps)}</td>
-      <td style="${td1}">${fmt(tot.na)}</td>
-      <td style="${td1}">${fmt(tot.vm)}</td>
-      <td style="${td1}">${fmt(tot.kko)}</td>
-      <td style="${td1}">${fmt(tot.yp)}</td>
-      <td style="${td0}">${fmt(tot.sum)}</td>
-    </tr>`;
+    const cols=t=>[...KEYS,'yp','sum'].map(k=>num(t[k])).join('');
+    const totalRow=`<tr id="ac-date-total-row" class="ac-total"><td>총합</td>${cols(tot)}</tr>`;
 
     const n=keys.length;
     const avg={
@@ -457,19 +478,7 @@
       yp:n?Math.round(tot.yp/n):0,
       sum:n?Math.round(tot.sum/n):0
     };
-    const tdA0=`background:#0c4a6e;color:#bae6fd;font-weight:800;text-align:center;padding:11px 13px;border-top:1px solid #0369a1`;
-    const tdA1=`background:#0c4a6e;color:#bae6fd;font-weight:600;text-align:center;padding:11px 13px;border-top:1px solid #0369a1`;
-    const avgRow=`<tr id="ac-date-avg-row">
-      <td style="${tdA0}">평균</td>
-      <td style="${tdA1}">${fmt(avg.ns)}</td>
-      <td style="${tdA1}">${fmt(avg.np)}</td>
-      <td style="${tdA1}">${fmt(avg.nps)}</td>
-      <td style="${tdA1}">${fmt(avg.na)}</td>
-      <td style="${tdA1}">${fmt(avg.vm)}</td>
-      <td style="${tdA1}">${fmt(avg.kko)}</td>
-      <td style="${tdA1}">${fmt(avg.yp)}</td>
-      <td style="${tdA0}">${fmt(avg.sum)}</td>
-    </tr>`;
+    const avgRow=`<tr id="ac-date-avg-row" class="ac-avg"><td>평균</td>${cols(avg)}</tr>`;
 
     const m=Number(yyMM.slice(2));
     const monthLabel=`${yyMM.slice(0,2)}년 ${m}월 날짜별`;
@@ -568,13 +577,15 @@
 
     // 저장된 일별 데이터를 순회하며 raw 또는 name으로 매칭해 누적
     // (과거 유입플 기록처럼 구분 설정에 없는 그룹은 동적 추가)
+    const groupNow=groupResolver();
     monthKeys.forEach(k=>{
       const day=daily[k];
       if(!day||!day.groupSums) return;
       day.groupSums.forEach(dg=>{
-        let bg=base.groupSums.find(g=>g.name===dg.name);
-        if(!bg){ bg={name:dg.name,stores:[],gSum:0}; base.groupSums.push(bg); }
         (dg.stores||[]).forEach(dr=>{  // 업체 0개 구분은 RTDB가 빈 배열을 안 저장해 stores 없음
+          const gn=groupNow(dg.name,dr.raw||dr.name);
+          let bg=base.groupSums.find(g=>g.name===gn);
+          if(!bg){ bg={name:gn,stores:[],gSum:0}; base.groupSums.push(bg); }
           let bs=bg.stores.find(s=>s.raw===dr.raw||s.name===dr.name);
           if(!bs){
             bs={name:dr.name,raw:dr.raw||dr.name,ns:0,np:0,nps:0,na:0,vm:0,kko:0,sum:0};
@@ -590,7 +601,8 @@
       g.stores=g.stores.filter(r=>r.sum>0);
       g.gSum=g.stores.reduce((a,r)=>a+r.sum,0);
     });
-    base.groupSums.sort((a,b)=>(a.name==='유입플')-(b.name==='유입플')); // SR이 생기기 전 날짜 때문에 순서가 섞이지 않게 유입플은 맨 뒤
+    const last=['미등록','SR','플레이스 SR','유입플']; // 날짜마다 자동 생성 구분이 달라도 순서 고정(설정 구분 → 이 순서)
+    base.groupSums.sort((a,b)=>last.indexOf(a.name)-last.indexOf(b.name));
     base.total=computeTotal(base.groupSums);
 
     const y='20'+yyMM.slice(0,2), m=Number(yyMM.slice(2));
@@ -626,18 +638,18 @@
     const monthKeys=Object.keys(daily).filter(k=>k.startsWith(curYYMM)).sort();
     if(!monthKeys.length) return null;
 
-    // 업체별 합산 맵 { storeName → monthSum }
+    // 업체별 합산 맵 { '구분|업체' → monthSum } — SR·플레이스 SR에 같은 업체가 있어 구분까지 키로
     // 그룹별 합산 맵 { groupName → monthGSum }
-    const storeMap={}, groupMap={};
+    const storeMap={}, groupMap={}, groupNow=groupResolver();
     monthKeys.forEach(k=>{
       const day=daily[k];
       if(!day||!day.groupSums) return;
       day.groupSums.forEach(g=>{
         (g.stores||[]).forEach(s=>{
-          const key=s.raw||s.name;
+          const gn=groupNow(g.name,s.raw||s.name), key=gn+'|'+(s.raw||s.name);
           storeMap[key]=(storeMap[key]||0)+(s.sum||0);
+          groupMap[gn]=(groupMap[gn]||0)+(s.sum||0);
         });
-        groupMap[g.name]=(groupMap[g.name]||0)+(g.gSum||0);
       });
     });
 
@@ -656,91 +668,28 @@
     const isMonthly=mode==='monthly';
     const md=(!isMonthly&&monthData)?monthData:null; // 전일·실시간 탭에서만 월별 컬럼 표시
 
-    // 월별 전체 합산
-    let mTotal=0;
-    if(md) Object.values(md.storeMap).forEach(v=>mTotal+=v);
-
+    const head=(label,rows,opt)=>`<tr class="${opt.cls}"${opt.style||''}><td>${label}</td>${[...KEYS,'sum'].map(k=>num(rows.reduce((a,r)=>a+(r[k]||0),0))).join('')}${md?num(opt.month):''}</tr>`; // 구분 소계·총합 줄 공용
+    const monthOf=(g,r)=>md?(md.storeMap[g.name+'|'+(r.raw||r.name)]||0):0;
     let tbody='', visible=0;
     groupSums.forEach(g=>{
-      if(!(g.stores||[]).length)return;
-      const cls=gcls(g.name);
-      const stores=kw?g.stores.filter(r=>r.name.toLowerCase().includes(kw)||(r.raw||'').toLowerCase().includes(kw)):g.stores;
+      const all=g.stores||[];
+      const stores=(kw?all.filter(r=>r.name.toLowerCase().includes(kw)||(r.raw||'').toLowerCase().includes(kw)):[...all]).sort((a,b)=>b.sum-a.sum);
       if(!stores.length)return;
       visible+=stores.length;
-
-      const c=COLORS[cls];
-      const bgDeep=`rgba(${c},.13)`,bgLight=`rgba(${c},.05)`,border=`rgba(${c},.3)`;
-
-      stores.forEach((r,i)=>{
-        const hl=txt=>kw&&txt.toLowerCase().includes(kw)
-          ?txt.replace(new RegExp(esc(kw),'gi'),m=>`<mark class="ac-highlight">${m}</mark>`)
-          :txt;
-        const isFirst=i===0, isLast=i===stores.length-1;
-        const topB=isFirst?`border-top:2px solid ${border};`:'';
-        const botB=isLast ?`border-bottom:2px solid ${border};`:'';
-
-        // 구분 셀
-        const groupCell=isFirst
-          ?`<td rowspan="${stores.length}" style="background:${bgDeep};${topB}border-bottom:2px solid ${border};font-weight:800;text-align:center;vertical-align:middle;color:#1e293b">${glbl(g.name)}</td>`
-          :'';
-        // 총합계 셀
-        const totalCell=isFirst
-          ?`<td rowspan="${stores.length}" style="background:${bgDeep};${topB}border-bottom:2px solid ${border};font-weight:800;text-align:center;vertical-align:middle;white-space:nowrap;color:#1e293b">${fmt(g.gSum)}<span class="ac-badge ac-badge-${cls}">${glbl(g.name)}</span></td>`
-          :'';
-
-        // 월별 합계 셀 (업체별)
-        const mSum=md?(md.storeMap[r.raw]||md.storeMap[r.name]||0):null;
-        const mStoreCell=md
-          ?`<td style="background:#f1f5f9;border-left:3px solid #334155;${topB}${botB}font-weight:600;color:#1e293b">${mSum?fmt(mSum):''}</td>`
-          :'';
-        // 월별 총합계 셀 (그룹별 rowspan)
-        const mGSum=md?(md.groupMap[g.name]||0):null;
-        const mGroupCell=md&&isFirst
-          ?`<td rowspan="${stores.length}" style="background:#e2e8f0;${topB}border-bottom:2px solid ${border};font-weight:800;text-align:center;vertical-align:middle;color:#0f172a">${fmt(mGSum)}</td>`
-          :'';
-
-        tbody+=`<tr style="background:${bgLight}">
-          ${groupCell}
-          <td style="${topB}${botB}font-weight:500">${hl(r.name)}</td>
-          <td style="${topB}${botB}">${fmt(r.ns)}</td>
-          <td style="${topB}${botB}">${fmt(r.np)}</td>
-          <td style="${topB}${botB}">${fmt(r.nps)}</td>
-          <td style="${topB}${botB}">${fmt(r.na)}</td>
-          <td style="${topB}${botB}">${fmt(r.vm)}</td>
-          <td style="${topB}${botB}">${fmt(r.kko)}</td>
-          <td style="${topB}${botB}font-weight:700">${fmt(r.sum)}</td>
-          ${totalCell}
-          ${mStoreCell}
-          ${mGroupCell}
-        </tr>`;
+      const hl=txt=>kw&&txt.toLowerCase().includes(kw)
+        ?txt.replace(new RegExp(esc(kw),'gi'),m=>`<mark class="ac-highlight">${m}</mark>`)
+        :txt;
+      const note=g.name==='미등록'?`${stores.length}곳 · 구분 설정에 추가하세요`:`${stores.length}곳`;
+      // 검색 중엔 보이는 업체만의 소계, 아니면 이번 달 누적은 오늘 물량 없는 업체까지 포함한 구분 전체
+      tbody+=head(`${glbl(g.name)}<small>${note}</small>`,stores,{cls:'ac-group',style:` style="--g:${COLORS[gcls(g.name)]}"`,
+        month:md?(kw?stores.reduce((a,r)=>a+monthOf(g,r),0):md.groupMap[g.name]||0):0});
+      stores.forEach(r=>{
+        tbody+=`<tr class="ac-store"><td>${hl(r.name)}</td>${KEYS.map(k=>num(r[k])).join('')}${num(r.sum,'sum')}${md?num(monthOf(g,r),'mon'):''}</tr>`;
       });
-
     });
 
     if(kw&&!visible) return `<div class="ac-no-result">"<b>${keyword}</b>" 검색 결과가 없습니다.</div>`;
-
-    const td0=`background:#1e293b;color:#fff;font-weight:800;text-align:center;padding:11px 13px;border-top:2px solid #0f172a`;
-    const td1=`background:#1e293b;color:#fff;font-weight:700;text-align:center;padding:11px 13px;border-top:2px solid #0f172a`;
-    if(!kw){
-      tbody+=`<tr>
-        <td colspan="2" style="${td0}">총합</td>
-        <td style="${td1}">${fmt(total.ns)}</td>
-        <td style="${td1}">${fmt(total.np)}</td>
-        <td style="${td1}">${fmt(total.nps)}</td>
-        <td style="${td1}">${fmt(total.na)}</td>
-        <td style="${td1}">${fmt(total.vm)}</td>
-        <td style="${td1}">${fmt(total.kko)}</td>
-        <td style="${td0}">${fmt(total.sum)}</td>
-        <td style="${td1}"></td>
-        ${md?`<td style="background:#0f172a;color:#fff;font-weight:800;text-align:center;padding:11px 13px;border-top:2px solid #0f172a;border-left:3px solid #475569">${fmt(mTotal)}</td><td style="background:#0f172a;color:#fff;padding:11px 13px;border-top:2px solid #0f172a"></td>`:''}
-      </tr>`;
-    }
-
-    // 월별 컬럼 헤더
-    const mLabel=md?md.monthLabel:'';
-    const mColHeaders=md
-      ?`<th style="background:#334155;color:#e2e8f0;border-left:3px solid #1e293b">${mLabel} 합계</th><th style="background:#334155;color:#e2e8f0">${mLabel} 총합계</th>`
-      :'';
+    if(!kw) tbody+=head('총합',[total],{cls:'ac-total',month:md?Object.values(md.groupMap).reduce((a,v)=>a+v,0):0});
 
     const exportFn={daily:'acExport',monthly:'acExportMonthly',realtime:'acExportRealtime'}[mode]||'acExport';
     const exportBtn=`<button class="ac-export-btn" onclick="${exportFn}()">CSV</button>`;
@@ -763,10 +712,10 @@
         <div class="ac-tbl-wrap">
         <table class="ac-tbl">
           <thead><tr>
-            <th>구분</th><th>업체명</th>
+            <th>구분 / 업체명</th>
             <th>NS트래픽</th><th>NP트래픽</th><th>NP저장</th>
-            <th>N자동완성</th><th>방문미션</th><th>KKO상품찜</th><th>합계</th><th>총합계</th>
-            ${mColHeaders}
+            <th>N자동완성</th><th>방문미션</th><th>KKO상품찜</th><th>합계</th>
+            ${md?`<th class="mon">${md.monthLabel} 누적</th>`:''}
           </tr></thead>
           <tbody>${tbody}</tbody>
         </table>
@@ -819,11 +768,11 @@
     keys.forEach(k=>{
       const day=daily[k];
       const t=(day&&day.total)||{};
-      const yp=getYoupflSum(day);
-      const np=(t.np||0)-yp;
+      const y=getYoupflSum(day), yp=y.sum, ns=(t.ns||0)-y.ns;
+      const np=(t.np||0)-y.np;
       const mm=k.slice(2,4), dd=k.slice(4,6);
-      csv+=`${mm}.${dd},${t.ns||''},${np||''},${t.nps||''},${t.na||''},${t.vm||''},${t.kko||''},${yp||''},${t.sum||''}\n`;
-      tot.ns+=t.ns||0; tot.np+=np; tot.nps+=t.nps||0;
+      csv+=`${mm}.${dd},${ns||''},${np||''},${t.nps||''},${t.na||''},${t.vm||''},${t.kko||''},${yp||''},${t.sum||''}\n`;
+      tot.ns+=ns; tot.np+=np; tot.nps+=t.nps||0;
       tot.na+=t.na||0; tot.vm+=t.vm||0; tot.kko+=t.kko||0; tot.yp+=yp; tot.sum+=t.sum||0;
     });
     csv+=`총합,${tot.ns||''},${tot.np||''},${tot.nps||''},${tot.na||''},${tot.vm||''},${tot.kko||''},${tot.yp||''},${tot.sum||''}\n`;
@@ -905,7 +854,7 @@
       const title  = document.querySelector('.ac-result-title');
       const titleTxt = title ? title.innerText.replace(/\s+/g,' ').trim() : '광고 분류 결과';
 
-      const pad=24, headerH=56;
+      const pad=24, headerH=92;
       const out = document.createElement('canvas');
       out.width  = canvas.width;
       out.height = canvas.height + headerH;
@@ -919,12 +868,12 @@
       ctx.fillStyle='#ffffff';
       ctx.font=`bold ${28}px Pretendard, sans-serif`;
       ctx.textBaseline='middle';
-      ctx.fillText(titleTxt, pad, headerH*0.45);
+      ctx.fillText(titleTxt, pad, headerH*0.36);
 
       // 날짜 텍스트
       ctx.fillStyle='#94a3b8';
       ctx.font=`${22}px Pretendard, sans-serif`;
-      ctx.fillText(label, pad, headerH*0.78);
+      ctx.fillText(label, pad, headerH*0.74);
 
       // 테이블 이미지 붙이기
       ctx.drawImage(canvas, 0, headerH);
