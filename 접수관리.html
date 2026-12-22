@@ -3580,6 +3580,14 @@ window.toggleProdPanel = function(e) {
   }
 
   function autoOpen(st) {
+    // 열 때 가이드_접수 기본, 닫으면 목록 화면의 원래 설정(가이드_접수·상품 그룹)으로 되돌림
+    const guide0 = guideModeOn, group0 = activeProdGroupId;
+    const setGuide = on => {   // 가이드는 autoPrepare가 이미 불러옴 — 기다림 없이 바꿔야 꺼진 채로 시작을 못 누름
+      if (on && activeProdGroupId) deactivateProdGroup();
+      guideModeOn = on;
+      if (!on && group0 && activeProdGroupId !== group0) applyProdGroup(group0); else renderPS();
+    };
+    const close = () => { ov.remove(); setGuide(guide0); };
     const ov = document.createElement('div');
     ov.className = 'modal-overlay';
     ov.id = 'auto-modal';
@@ -3614,7 +3622,7 @@ window.toggleProdPanel = function(e) {
     document.body.appendChild(ov);
     const $ = id => ov.querySelector('#' + id);
     const inpS = 'padding:3px 6px;border:1.5px solid #f59e0b;border-radius:5px;font-size:12px;font-family:inherit;background:#fffbeb;max-width:130px;';
-    const prodNames = [...new Set([...guideRules.flatMap(r => r.reward.map(p => p.name)), ...prods.filter(p => !p.fixedAlloc && !FIXED_PROD_IDS.has(p.id)).map(p => p.name)])];
+    const prodNames = () => [...new Set([...guideRules.flatMap(r => r.reward.map(p => p.name)), ...prods.filter(p => !p.fixedAlloc && !FIXED_PROD_IDS.has(p.id)).map(p => p.name)])];
     const opts = (list, v, label) => `<option value="">${label}</option>` + list.map(n => `<option${n === v ? ' selected' : ''}>${escProd(n)}</option>`).join('');
     const prodText = it => {
       const v = noteRatio(it.slot)?.vendor;
@@ -3634,9 +3642,9 @@ window.toggleProdPanel = function(e) {
           <td><input type="checkbox" data-on="${i}" aria-label="접수 대상" ${it.on && !c.err ? 'checked' : ''} ${check && !c.err ? '' : 'disabled'}></td>
           <td style="font-weight:600;">${escProd(r.storeName) || '-'}</td><td>${escProd(r.mid) || '-'}</td><td>${escProd(r.rankKeyword) || '-'}</td>
           <td>${r.dailyTarget ?? '-'}</td><td>${r.days ?? '-'}</td><td>${escProd(r.startDate || '-')}</td><td>${escProd(r.note) || '-'}</td>
-          <td>${check && r.valid && it.askCat ? `<select data-cat="${i}" aria-label="분류" style="${inpS}">${opts(guideCats.map(x => x.name), it.slot.category, '분류 고르기')}</select>` : escProd(it.slot.category) || '-'}</td>
+          <td>${check && r.valid ? `<select data-cat="${i}" aria-label="분류" style="${inpS}${it.askCat ? '' : 'border-color:var(--border);background:#fff;'}">${opts(guideCats.map(x => x.name), it.slot.category, '분류 고르기')}</select>` : escProd(it.slot.category) || '-'}</td>
           <td>${!check || !r.valid || !it.lack ? escProd(prodText(it)) : it.lack === '미션' ? `<input type="number" min="0" data-pick="${i}" aria-label="미션 번호" placeholder="미션 번호" value="${escProd(it.pick || '')}" style="${inpS}width:90px;">`
-            : `<select data-pick="${i}" aria-label="상품" style="${inpS}">${opts(prodNames, it.pick, '상품 고르기')}</select>`}</td>
+            : `<select data-pick="${i}" aria-label="상품" style="${inpS}">${opts(prodNames(), it.pick, '상품 고르기')}</select>`}</td>
           <td style="color:${color};font-weight:600;">${escProd(text)}</td></tr>`;
       }).join('');
       $('auto-opts').style.display = check ? '' : 'none';
@@ -3670,18 +3678,18 @@ window.toggleProdPanel = function(e) {
       else if (t.id === 'auto-adlog') st.adlog = t.checked;
       else if (t.id === 'auto-remember') st.remember = t.checked;
       else if (t.id === 'auto-bycat') onScheduleByCatToggle(t.checked);
-      else if (t.id === 'auto-guide' && !!t.value !== guideModeOn) await toggleGuidePreset();
+      else if (t.id === 'auto-guide') setGuide(!!t.value);
       st.paint();
     };
     $('auto-times').addEventListener('click', () => setTimeout(() => { if (st.stage === 'check') st.paint(); }));   // 시간 추가·삭제 뒤 다시 검사
-    $('auto-x').onclick = () => ov.remove();
+    $('auto-x').onclick = close;
     const start = items => {
       const same = items.filter(it => it.row.sameCount).length;
       if (!confirm(`${items.length}건을 접수까지 진행할까요?\n· 비즈핏·업체 사이트에 실제 등록\n· 예상 비즈핏 캐시 차감: ${autoCash(items).toLocaleString()}원\n· 시간대 분할 ${st.split ? '켜짐' : '꺼짐'} · 애드로그 ${st.adlog ? '켜짐' : '꺼짐'}${same ? `\n· 완전히 같은 행 ${same}건은 각각 접수` : ''}`)) return;
       autoRun(st, items);
     };
     $('auto-go').onclick = () => {
-      if (st.stage === 'done') return ov.remove();
+      if (st.stage === 'done') return close();
       if (st.stage === 'run') return kfStop();
       st.paint();   // 화면을 열어 둔 사이 지난 시각 다시 검사
       if ($('auto-go').disabled) return;
@@ -3689,6 +3697,7 @@ window.toggleProdPanel = function(e) {
       start(st.ready);
     };
     $('auto-retry').onclick = () => start(st.items.filter(autoLeft));
+    if (!guideModeOn) setGuide(true);
     renderScheduleRows();
     st.paint();
   }
