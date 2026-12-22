@@ -259,7 +259,7 @@ assert.equal(HI.esc('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;
   const rw = { reward: 100, yupfl: 0 }, title = h => h.match(/title="([^"]*)"/)?.[1], label = h => h.replace(/<[^>]+>/g, '');
   const moved = HI.ratioBadgeHtml(rw, { fsRevived: true, fullstackOrder: { start: '2026-12-21' } });
   assert.equal(label(moved), '풀스택');
-  assert.ok(moved.includes('border-color:#f97316') && !HI.ratioBadgeHtml(rw, {}).includes('#f97316'), '바뀐 건만 주황 테두리');
+  assert.ok(moved.includes('background:#fff;border-color:#14b8a6') && !HI.ratioBadgeHtml(rw, {}).includes('#14b8a6'), '바뀐 건만 흰 배경+청록 테두리');
   assert.equal(title(moved), '리워드 → 풀스택\n· 12/21부터 풀스택 진행');
   assert.equal(label(HI.ratioBadgeHtml(rw, {})), '리워드');
   assert.equal(title(HI.ratioBadgeHtml(rw, {})), undefined);

@@ -659,7 +659,7 @@ const HI = {
     const title = label !== orig ? `${orig} → ${label}${since}` : orig.includes(':') ? `리워드 ${r.reward}% · 유입플 ${r.yupfl}%` : '';
     const color = { 리워드: 'background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe', 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' }[label]
       || (!label.includes(':') ? 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe' : 'background:#fef3c7;color:#b45309;border:1px solid #fde68a');
-    return `<span${title ? ` title="${HI.esc(title)}"` : ''} style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap;${color}${label !== orig ? ';border-color:#f97316' : ''}">${label}</span>`;
+    return `<span${title ? ` title="${HI.esc(title)}"` : ''} style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap;${color}${label !== orig ? ';background:#fff;border-color:#14b8a6' : ''}">${label}</span>`;
   },
   // 일 목표 상품별 수량 [{name, n, kind}] — kind reward(리워드 상품, 이름 = 캠페인 타입) · yupfl(유입플 업체 상품) · ded(차감)
   //   풀스택 = 서버가 09~21시 매시 사이트 진행 주문에서 받은 상품별 일 수량(fullstackDaily) → 없으면 풀스택 고정 비율(fullstackFix) → 없으면 업체 상품 이름에 업체 수량
