@@ -1034,11 +1034,23 @@ const HI = {
       missing: vend.filter(([v]) => !(Number(vp[v]) > 0)).map(([v]) => v), byVendor };
   },
   // 그날(YYYY-MM-DD) 진행 중(active·split, 시작일~종료일) 캠페인의 업체별 유입플 일 수량 — 광고분류 '유입플' 구분.
-  // higherad-jobs BizFit_Traffic_auto.py yupfl_daily_by_vendor와 같은 규칙
+  // 풀스택 = 사이트 진행 수량(fullstackDaily, 매시 동기화) — 배분 없이 사이트에 직접 넣은 주문도 포함. 같은 MID 캠페인엔 같은 주문이 붙어 와서
+  //   MID당 한 번만, 값이 다르면 작은 쪽(오늘 진행 중인 캠페인엔 오늘 주문이 모두 붙으므로 큰 쪽은 다른 날짜 주문이 섞인 것).
+  //   동기화 전(null)이면 배분값, false(사이트 진행 주문 없음)면 0
+  // shortcut: 캠페인 기간 안의 내일 이후 시작 주문도 동기화 값에 섞임, 이어 넣기 예약이 잦아지면 동기화에서 오늘 수량을 따로 저장
+  // higherad-jobs traffic_job.py yupfl_daily_by_vendor와 같은 규칙
   yupflDaily(campaigns, day) {
-    const out = {};
-    campaigns.filter(c => ['active', 'split'].includes(c.status) && (c.startDate || '') <= day && day <= (c.endDate || ''))
-      .forEach(c => vendorQty(c).forEach(([v, n]) => { out[v] = (out[v] || 0) + n; }));
+    const out = {}, site = {}, share = {};
+    campaigns.filter(c => ['active', 'split'].includes(c.status) && (c.startDate || '') <= day && day <= (c.endDate || '')).forEach(c => {
+      const n = Object.values(c.fullstackDaily || {}).reduce((a, d) => a + (Number(d?.n) || 0), 0);
+      if (n > 0) site[c.mid] = Math.min(site[c.mid] ?? n, n);
+      vendorQty(c).forEach(([v, q]) => {
+        if (v !== '풀스택') out[v] = (out[v] || 0) + q;
+        else if (c.fullstackDaily == null) share[c.mid] = (share[c.mid] || 0) + q;
+      });
+    });
+    const full = Object.values({ ...share, ...site }).reduce((a, n) => a + n, 0);
+    if (full > 0) out['풀스택'] = full;
     return out;
   },
   // 캠페인 지출(원가) — 정산관리와 같은 수량: 리워드 = 전체 − 유입플 − 차감 수량 × 리워드 원가(costs.reward 1개),
