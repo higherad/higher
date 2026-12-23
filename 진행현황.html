@@ -136,7 +136,6 @@
   function isRunning(s) { return s.status === 'active' || s.status === 'split'; }
   // 옛 재접수 기록(isRequeue)은 한 배지에 '재접수 | 상태'(색은 그 상태 색)
   function statusBadge(s, todayStr) {
-    if (s.autoFail && (s.status === 'pending' || s.status === 'accepted')) return `<span class="status-badge" style="background:#fee2e2;color:#b91c1c;" title="${HI.esc(s.autoFail)}">실패</span>`;   // 접수관리 isFailed와 같은 기준
     const html = isReserved(s, todayStr) ? '<span class="status-badge s-reserved">예약</span>' : (stLabel[s.status] || s.status);
     return s.isRequeue && html.startsWith('<span') ? html.replace(/>([^<]+)<\/span>$/, '>재접수 | $1</span>') : html;
   }

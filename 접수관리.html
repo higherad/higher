@@ -1556,7 +1556,7 @@ window.toggleProdPanel = function(e) {
     const a = document.getElementById('detail-keyword-input'), b = document.getElementById('detail-keyword-b-input');
     return a ? joinAB(a.value, b?.value) : null;
   }
-  // 상세 팝업 A급·B급 칸 초기값 — 저장된 A·B가 지금 searchKeyword와 맞을 때만(재접수 등 다른 경로로 키워드가 바뀌었으면 전부 A급으로)
+  // 상세 팝업 A급·B급 칸 초기값 — 저장된 A·B가 지금 searchKeyword와 맞을 때만(키워드 찾기 등 다른 경로로 키워드가 바뀌었으면 전부 A급으로)
   function detailKwAB(s) {
     const a = s.searchKeywordA || '', b = s.searchKeywordB || '';
     return (a || b) && joinAB(a, b) === (s.searchKeyword || '') ? { a, b } : { a: s.searchKeyword || '', b: '' };
@@ -2694,7 +2694,7 @@ window.toggleProdPanel = function(e) {
   const KF_MAX = 50;
   const kfTabsHtml = tab => `<div class="rx-tabs">${[['kf', '키워드 찾기'], ['auto', '자동 접수']].map(([t, name]) => `<button type="button" class="rx-tab${t === tab ? ' on' : ''}" data-tab="${t}">${name}</button>`).join('')}</div>`;
   // keys = 자동 접수 탭에서 처음 체크할 캠페인(없으면 목록에서 체크한 것)
-  window.openReacceptModal = function(tab = 'kf', keys = getCheckedKeys()) {
+  window.openKeywordModal = function(tab = 'kf', keys = getCheckedKeys()) {
     const auto = tab === 'auto';
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
@@ -2726,7 +2726,7 @@ window.toggleProdPanel = function(e) {
       </div>`;
     document.body.appendChild(overlay);
     overlay.querySelector('.rx-close').onclick = () => { if (!kfRun) overlay.remove(); };
-    overlay.querySelectorAll('.rx-tab').forEach(b => b.onclick = () => { if (kfRun || b.dataset.tab === tab) return; overlay.remove(); openReacceptModal(b.dataset.tab, keys); });
+    overlay.querySelectorAll('.rx-tab').forEach(b => b.onclick = () => { if (kfRun || b.dataset.tab === tab) return; overlay.remove(); openKeywordModal(b.dataset.tab, keys); });
     kfInit(overlay, auto, new Set(keys));
   };
 
@@ -3716,7 +3716,7 @@ window.toggleProdPanel = function(e) {
     $('auto-edit').onclick = () => { st.edit = !st.edit; st.paint(); };
     if (!st.full) $('auto-times').addEventListener('click', () => setTimeout(() => { if (st.stage === 'check') st.paint(); }));   // 시간 추가·삭제 뒤 다시 검사
     $('auto-x').onclick = close;
-    const back = tab => { close(); openReacceptModal(tab, st.items.map(it => it.key)); };
+    const back = tab => { close(); openKeywordModal(tab, st.items.map(it => it.key)); };
     $('auto-back').onclick = () => back('auto');
     ov.querySelectorAll('.rx-tab').forEach(b => b.onclick = () => back(b.dataset.tab));
     const start = items => {
