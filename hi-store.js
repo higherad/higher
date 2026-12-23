@@ -410,6 +410,8 @@ const FS_FORM_TUNE = [['세부조정(언제 오나)', ['방식대로', '사람�
   ['세부조정(시작 시각)', FS_HOURS, 10], ['세부조정(끝 시각)', FS_HOURS, 10],
   ['세부조정(얼마나 머무나)', ['방식대로', '잠깐 (3초쯤)', '보통 (5초쯤)', '오래 (9초쯤)'], 16],
   ['세부조정(건수를 어디에 쓰나)', ['방식대로', '키워드마다 고르게', '롱테일 키워드로 넓게', '필터 검색어로'], 20]];
+// 양식 상품 선택지 — 로그인 가능한 상품은 O/X를 골라야 함(이름에 '로그인O'가 없으면 로그인 안 함 — fullstackVariants)
+const FS_PROD_NAMES = FULL_PRODS.flatMap(([k, , login, code]) => login ? [`${k}(로그인O)`, `${k}(로그인X)`] : [code ? `${k}(${code})` : k]);
 export function downloadFullstackTemplate() {
   // 하루 키워드 수는 비고 다음 — 헤더 인식의 '키워드'(순위키워드 열 찾기)는 앞 열부터 찾아서 순위키워드보다 뒤면 됨
   const head = ['업체명','URL','MID','순위키워드','일 수','시작일','일 목표','비고','하루 키워드 수'];
@@ -423,13 +425,11 @@ export function downloadFullstackTemplate() {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '접수');
   const col = i => XLSX.utils.encode_col(i), rng = i => `${col(i)}2:${col(i)}${FS_FORM_ROWS}`;
-  // 로그인 가능한 상품은 O/X를 골라야 함(이름에 '로그인O'가 없으면 로그인 안 함 — fullstackVariants)
-  const names = FULL_PRODS.flatMap(([k, , login, code]) => login ? [`${k}(로그인O)`, `${k}(로그인X)`] : [code ? `${k}(${code})` : k]);
   // 비고는 다른 업체명도 쓸 수 있게 경고만, 상품은 목록 밖이면 막음
   const dv = (sqref, list, strict) => `<dataValidation type="list" allowBlank="1" showErrorMessage="1"${strict ? '' : ' errorStyle="warning"'} sqref="${sqref}"><formula1>"${list.join(',')}"</formula1></dataValidation>`;
   const whole = (sqref, msg = '1 이상 정수(일 수량)') => `<dataValidation type="whole" operator="greaterThan" allowBlank="1" showErrorMessage="1" error="${msg}" sqref="${sqref}"><formula1>0</formula1></dataValidation>`;
   const rules = [dv(rng(7), ['리워드', '풀스택', '부산', '프리미엄'], false), whole(rng(8), '1 이상 정수(하루에 쓸 키워드 수)'),
-    ...Array(FS_FORM_PAIRS).fill(0).flatMap((_, i) => [dv(rng(9 + i * 2), names, true), whole(rng(10 + i * 2))]),
+    ...Array(FS_FORM_PAIRS).fill(0).flatMap((_, i) => [dv(rng(9 + i * 2), FS_PROD_NAMES, true), whole(rng(10 + i * 2))]),
     ...FS_FORM_TUNE.map(([, list], i) => dv(rng(tune0 + i), list, true))];
   // SheetJS(무료판)는 데이터 유효성을 못 써서 만든 xlsx(zip)의 시트 XML에 직접 넣음
   const zip = XLSX.CFB.read(new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })), { type: 'buffer' });
@@ -443,7 +443,7 @@ export function downloadFullstackTemplate() {
 }
 
 const HI = {
-  FULL_PRODS, downloadFullstackTemplate,
+  FULL_PRODS, FS_PROD_NAMES, FS_FORM_TUNE, downloadFullstackTemplate,
   vat: vatOf,
   // 입금 안내 복사 문구(정산관리·쇼핑관리, 도구모음 단가 계산기와 같은 형식)
   // parts = 단가별 {goal, unit, gross(환불 전 금액)}, refund = 환불 합계, dep = 입금액(묶음별 올림 합)
