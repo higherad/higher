@@ -183,7 +183,7 @@
   .rx-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;}
   .rx-tab{border:none;background:none;padding:8px 14px;font-size:14px;font-weight:700;color:var(--text2);cursor:pointer;font-family:inherit;border-bottom:2px solid transparent;margin-bottom:-1px;}
   .rx-tab.on{color:#7c3aed;border-bottom-color:#7c3aed;}
-  .rx-tab:disabled{opacity:.45;cursor:not-allowed;}
+  .rx-tab:disabled,#kf-set-btn:disabled{opacity:.45;cursor:not-allowed;}
   .rex-card{background:#fff;border:1px solid var(--border);border-radius:20px;padding:32px;box-shadow:0 4px 24px rgba(0,0,0,.04);}
   .rex-card-title{font-size:18px;font-weight:800;margin-bottom:6px;}
   .rex-form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
@@ -2694,7 +2694,8 @@ window.toggleProdPanel = function(e) {
   // 키워드 찾기 탭: 대기(pending)·MID 있는 캠페인을 MID 단위로 차례로 찾아 검색량 있음 = A급, 없음 = B급으로 채우고 접수 전환(같은 MID 대기 캠페인 전부)
   //   KF_MAX = 권장 개수(기본 체크·안내만, 제한 없음). 규칙은 저장 설정(hi/np_rules), 없으면 등록툴 설정. 유효키워드 0개면 전환 안 함. 다른 사람이 쓰는 중이면 30초마다 다시 시도
   const KF_MAX = 50;
-  const kfTabsHtml = tab => `<div class="rx-tabs">${[['kf', '키워드 찾기'], ['auto', '자동 접수']].map(([t, name]) => `<button type="button" class="rx-tab${t === tab ? ' on' : ''}" data-tab="${t}">${name}</button>`).join('')}</div>`;
+  const kfTabsHtml = tab => `<div class="rx-tabs">${[['kf', '키워드 찾기'], ['auto', '자동 접수']].map(([t, name]) => `<button type="button" class="rx-tab${t === tab ? ' on' : ''}" data-tab="${t}">${name}</button>`).join('')}
+    <button type="button" id="kf-set-btn" class="np-tb" style="margin-left:auto;align-self:center;font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-family:inherit;">⚙ 키워드 설정</button></div>`;
   // keys = 자동 접수 탭에서 처음 체크할 캠페인(없으면 목록에서 체크한 것)
   window.openKeywordModal = function(tab = 'kf', keys = getCheckedKeys()) {
     const auto = tab === 'auto';
@@ -2708,7 +2709,6 @@ window.toggleProdPanel = function(e) {
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <span style="font-size:12px;font-weight:600;"><span id="kf-sum"></span></span>
-          ${auto ? '' : '<button type="button" id="kf-set-btn" class="np-tb" style="font-size:11px;padding:4px 9px;border:1px solid var(--border);border-radius:5px;background:#fff;cursor:pointer;font-family:inherit;">⚙ 설정</button>'}
         </div>
         <input id="kf-q" placeholder="MID 검색 (콤마로 여러 개)" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;margin-bottom:6px;">
         <div style="max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:7px;">
@@ -2723,7 +2723,7 @@ window.toggleProdPanel = function(e) {
         </div>
         <style>
           #kf-rows td { padding:5px 6px; border-top:1px solid var(--border); }
-          .rx-close:disabled, #kf-set-btn:disabled, #kf-run-btn:disabled { opacity:.45; cursor:not-allowed; }
+          .rx-close:disabled, #kf-run-btn:disabled { opacity:.45; cursor:not-allowed; }
         </style>
       </div>`;
     document.body.appendChild(overlay);
@@ -2773,14 +2773,13 @@ window.toggleProdPanel = function(e) {
     };
     all.onchange = () => { const vis = visible(); list.forEach(x => x.on = false); if (all.checked) vis.forEach(x => x.on = true); paint(); };
     runBtn.onclick = () => auto ? autoPrepare(ov, list.filter(x => x.on).map(x => x.slots[0])) : kfRun ? kfStop() : kfStart(list, paint, runBtn);
-    const setBtn = ov.querySelector('#kf-set-btn');
-    if (setBtn) setBtn.onclick = () => { if (!kfRun) kfOpenSettings(ov); };
+    ov.querySelector('#kf-set-btn').onclick = () => { if (!kfRun) kfOpenSettings(ov); };
     paint();
   }
   // 키워드 찾기 설정 — 저장하면 hi/np_rules(직원 공용)에 남아 상세 패널·일괄 둘 다 그 값으로 시작, 등록툴 기본값과 같으면 지움(null).
   // 제목 옆 ↻ = 칸을 등록툴 기본값으로(저장은 '저장'을 눌러야). 가이드_접수 켜짐이면 실행 때 캠페인 분류의 가이드 가능 키워드를 그 위에 덮음
   // 설정창 = 일괄 팝업 오른쪽에 나란히(상세 키워드 찾기 패널과 같은 방식 — 같은 오버레이에 modal-box 하나 더). 다시 누르면 닫힘
-  async function kfOpenSettings(ov) {
+  async function kfOpenSettings(ov, onClose) {
     const old = ov.querySelector('#kf-set-box');
     if (old) { old.remove(); ov.style.gap = ''; return; }
     const so = document.createElement('div');
@@ -2789,7 +2788,7 @@ window.toggleProdPanel = function(e) {
     so.style.cssText = 'width:min(96vw,560px);padding:20px 22px;';   // 상세 키워드 찾기 패널과 같은 크기
     so.innerHTML = `<div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-          <div class="modal-title" style="margin:0;display:flex;align-items:center;gap:6px;">일괄 키워드 찾기 설정
+          <div class="modal-title" style="margin:0;display:flex;align-items:center;gap:6px;">키워드 찾기 설정<span class="ha-info" tabindex="0" aria-label="키워드 찾기 설정 설명" data-tip="· 키워드 찾기·자동 접수에 같이 적용, 직원 공용&#10;· 가이드_접수면 업체명 제외·꼬리키워드는 가이드 기준"></span>
             ${npResetBtn('kf-set-reset')}
           </div>
           <button type="button" id="kf-set-cancel" aria-label="닫기" style="border:none;background:none;font-size:18px;cursor:pointer;color:var(--text2);">✕</button>
@@ -2802,7 +2801,7 @@ window.toggleProdPanel = function(e) {
       </div>`;
     ov.style.gap = '16px';
     ov.appendChild(so);
-    const close = () => { so.remove(); ov.style.gap = ''; };
+    const close = () => { so.remove(); ov.style.gap = ''; onClose?.(); };
     const msg = so.querySelector('#kf-set-msg');
     const fail = t => { msg.textContent = t; msg.style.display = 'block'; };
     let defaults = null;
@@ -2810,8 +2809,8 @@ window.toggleProdPanel = function(e) {
     defaults = j?.rules || null;
     if (saved || defaults) npFillRules(so, saved || defaults);
     so.querySelector('#kf-set-cancel').onclick = close;
-    // 가이드_접수 켜짐이면 실행 때 가이드 규칙이 덮여 저장값이 안 쓰임 — 상세 패널과 같이 저장 막음
-    const sv = so.querySelector('#kf-set-save'); sv.disabled = guideModeOn; sv.className = guideModeOn ? 'btn-cancel' : 'btn-save np-save'; sv.title = guideModeOn ? '가이드_접수가 켜져 있어 가이드 규칙으로 찾는 중 — 끄면 저장할 수 있어요' : '';
+    // 칸은 저장값 그대로(가이드 규칙을 안 덮음)라 가이드_접수가 켜져 있어도 저장 가능 — 실행 때 가이드가 위에 덮임. 설정을 못 불러왔으면 빈칸 저장 막음
+    const sv = so.querySelector('#kf-set-save'); sv.disabled = !(saved || defaults); sv.className = sv.disabled ? 'btn-cancel' : 'btn-save np-save';
     so.querySelector('#kf-set-reset').onclick = () => { if (defaults) npFillRules(so, defaults); };
     so.querySelector('#kf-set-save').onclick = async () => {
       const r = npReadRules(so);
@@ -3600,7 +3599,7 @@ window.toggleProdPanel = function(e) {
       $('auto-table').classList.toggle('no-pick', !full && !pick);
       $('auto-table').style.minWidth = full ? '1070px' : '860px';
       $('auto-head').innerHTML = `<tr>${heads().map(([h, w]) => `<th style="width:${w}px;padding:9px 6px;">${h}</th>`).join('')}</tr>`;
-      ov.querySelectorAll('.rx-tab').forEach(b => { b.disabled = busy; });
+      ov.querySelectorAll('.rx-tab, #kf-set-btn').forEach(b => { b.disabled = busy; });
       $('auto-rows').innerHTML = st.items.map((it, i) => {
         if (autoKind(it) !== st.tab) return '';
         const r = it.slot, ok = !it.err, fs = r.fsRaw ? fsCells(it, i, edit && ok) : null;
@@ -3733,6 +3732,12 @@ window.toggleProdPanel = function(e) {
     const back = tab => { close(); openKeywordModal(tab, st.items.map(it => it.key)); };
     $('auto-back').onclick = () => back('auto');
     ov.querySelectorAll('.rx-tab').forEach(b => b.onclick = () => back(b.dataset.tab));
+    $('kf-set-btn').onclick = () => {   // 창이 넓어 옆에 안 들어감 — 위에 겹쳐 띄움
+      const over = document.createElement('div');
+      over.className = 'modal-overlay';
+      document.body.appendChild(over);
+      kfOpenSettings(over, () => over.remove());
+    };
     const start = items => {
       const same = items.filter(it => it.slot.sameCount).length, sites = [...new Set(items.map(it => noteRatio(it.slot)?.vendor || '비즈핏'))];
       const time = !sites.includes('비즈핏') ? '' : `\n· 시간대 ${!st.split ? '분할 안 함' : scheduleByCatDraft ? '분류별' : '직접 설정'}`;
