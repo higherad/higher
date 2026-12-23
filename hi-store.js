@@ -295,6 +295,7 @@ async function readCampaign(key) {
 //           실제로 겹치면 runTransaction(캠페인 단위)로 교체.
 async function writeCampaign(key, patch, cur = null) {
   const { kw, rest } = splitKw(patch);
+  if ('status' in rest && rest.autoFail === undefined) rest.autoFail = null;   // 상태가 바뀌면 '실패' 표시(접수관리 isFailed)는 지움
   const updates = {};
   if (Object.keys(rest).length) {
     const found = cur || await readCampaign(key);

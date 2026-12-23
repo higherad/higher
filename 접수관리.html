@@ -179,8 +179,11 @@
   .rex-tab-bar{display:flex;gap:8px;margin-bottom:20px;}
   .rex-tab-btn{padding:10px 24px;border-radius:10px;border:1.5px solid var(--border);background:#fff;color:var(--text2);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.2s;display:flex;align-items:center;gap:6px;}
   .rex-tab-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 4px 12px rgba(16,185,129,.25);}
-  #rex-tab-auto{margin-left:auto;}  /* 접수까지 한 번에 하는 탭이라 등록만 하는 두 탭과 떼어 오른쪽 끝에 */
-  #rex-tab-auto:not(.active){border-color:var(--accent);color:var(--accent);}
+  /* 키워드 찾기 창 탭(키워드 찾기·자동 접수) */
+  .rx-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;}
+  .rx-tab{border:none;background:none;padding:8px 14px;font-size:14px;font-weight:700;color:var(--text2);cursor:pointer;font-family:inherit;border-bottom:2px solid transparent;margin-bottom:-1px;}
+  .rx-tab.on{color:#7c3aed;border-bottom-color:#7c3aed;}
+  .rx-tab:disabled{opacity:.45;cursor:not-allowed;}
   .rex-card{background:#fff;border:1px solid var(--border);border-radius:20px;padding:32px;box-shadow:0 4px 24px rgba(0,0,0,.04);}
   .rex-card-title{font-size:18px;font-weight:800;margin-bottom:6px;}
   .rex-form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
@@ -235,8 +238,8 @@
 </style>
 
 <style>
-  /* 상단 카드 — 가운데 정렬 5칸 */
-  #receipt-stat-bar { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px; }
+  /* 상단 카드 — 가운데 정렬 6칸 */
+  #receipt-stat-bar { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-bottom:16px; }
   #receipt-stat-bar .rc-stat { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
   #receipt-stat-bar .rc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #receipt-stat-bar .rc-val { font-size:22px; font-weight:800; line-height:1; }
@@ -246,6 +249,7 @@
 </style>
 <div id="receipt-stat-bar">
   <div class="rc-stat" onclick="filterByCard('pending')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">대기</div><div class="rc-val" id="stat-pending" style="color:#b45309">-</div></div>
+  <div class="rc-stat" onclick="filterByCard('failed')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">실패</div><div class="rc-val" id="stat-failed" style="color:#dc2626">-</div></div>
   <div class="rc-stat" onclick="filterByCard('accepted')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">접수</div><div class="rc-val" id="stat-accepted" style="color:#1d4ed8">-</div></div>
   <div class="rc-stat" onclick="filterByCard('active')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">승인</div><div class="rc-val" id="stat-active" style="color:var(--accent)">-</div></div>
   <div class="rc-stat" onclick="openSplitScheduleModal()" title="클릭하면 예약 분할 현황이 열립니다"><div class="rc-label" style="color:#b45309;font-weight:700;">분할 <span style="font-size:10px;">↗</span></div><div class="rc-val" id="stat-split" style="color:#b45309">-</div></div>
@@ -303,6 +307,7 @@
   <select id="filter-status" onchange="renderReceipts()">
     <option value="">전체 상태</option>
     <option value="pending">대기</option>
+    <option value="failed">실패</option>
     <option value="accepted">접수</option>
     <option value="split">분할</option>
     <option value="active">승인</option>
@@ -515,8 +520,15 @@ window.toggleProdPanel = function(e) {
     split:    '<span class="status-badge s-pending" style="background:#fef3c7;color:#b45309;">분할</span>',
     force_stopped: '<span class="status-badge s-expired" style="background:#fee2e2;color:#b91c1c;">강제종료</span>',
   };
+  // '실패' = 자동 접수·키워드 찾기가 끝났는데 안 된 대기·접수 건. 저장 상태(status)는 그대로라 기능은 대기·접수와 같고 화면에만 실패로 보임(autoFail = 사유)
+  const isFailed = s => !!s.autoFail && (s.status === 'pending' || s.status === 'accepted');
+  const markFailed = async (key, why) => {
+    try { await HI.updateCampaign(key, { autoFail: why }); updateLocalSlot(key, { autoFail: why }); }
+    catch (e) { console.error('실패 표시 저장 실패:', key, e); }
+  };
   // 상태 배지 — 옛 재접수 기록(isRequeue, 정산 제외)은 '재접수 | 상태'(색은 그 상태 색)
   const statusBadge = s => {
+    if (isFailed(s)) return `<span class="status-badge" style="background:#fee2e2;color:#b91c1c;">실패</span><div style="font-size:10px;color:#b91c1c;margin-top:3px;white-space:normal;">${escProd(s.autoFail)}</div>`;
     const html = stMap[s.status] || s.status;
     return s.isRequeue && stMap[s.status]
       ? html.replace('<span ', '<span title="· 정산 제외" ').replace(/>([^<]+)<\/span>$/, '>재접수 | $1</span>') : html;
@@ -675,7 +687,7 @@ window.toggleProdPanel = function(e) {
     const splitFilter = document.getElementById('filter-split').value;
     return allSlots.filter(s => {
       if (s.status === 'deleted') return false;
-      if (status && s.status !== status) return false;
+      if (status && (isFailed(s) ? 'failed' : s.status) !== status) return false;
       if (gradeFilter && !matchGrade(s, gradeFilter)) return false;
       if (splitFilter && ratioLabelOf(s) !== splitFilter) return false;
       if (kwTerms.length && !kwTerms.some(t => [s.agencyId,s.userId,s.storeName,s.mid].some(v=>(v||'').toLowerCase().includes(t)))) return false;
@@ -761,8 +773,9 @@ window.toggleProdPanel = function(e) {
     }
     const all      = getFiltered();
     filteredAll    = all;
-    const pending  = allSlots.filter(s => s.status === 'pending').length;
-    const accepted = allSlots.filter(s => s.status === 'accepted').length;
+    const pending  = allSlots.filter(s => s.status === 'pending' && !isFailed(s)).length;
+    const accepted = allSlots.filter(s => s.status === 'accepted' && !isFailed(s)).length;
+    document.getElementById('stat-failed').textContent   = allSlots.filter(isFailed).length.toLocaleString();
     const active   = allSlots.filter(s => s.status === 'active').length;
     document.getElementById('stat-pending').textContent  = pending.toLocaleString();
     document.getElementById('stat-accepted').textContent = accepted.toLocaleString();
@@ -860,7 +873,7 @@ window.toggleProdPanel = function(e) {
 
   function updateLocalSlot(key, updates) {
     const idx = allSlots.findIndex(x => x._key === key);
-    if (idx !== -1) Object.assign(allSlots[idx], updates);
+    if (idx !== -1) Object.assign(allSlots[idx], 'status' in updates ? { autoFail: null } : {}, updates);
   }
   function closeOverlayAndRefresh() {
     const overlay = document.querySelector('.modal-overlay');
@@ -1070,7 +1083,7 @@ window.toggleProdPanel = function(e) {
         <div class="modal-row" style="margin-bottom:14px;text-align:center;">
           <div>
             <div style="font-size:12px;color:var(--text2);font-weight:600;margin-bottom:5px">상태</div>
-            <div>${stMap[s.status]||s.status}</div>
+            <div>${statusBadge(s)}</div>
           </div>
           <div>
             <div style="font-size:12px;color:var(--text2);font-weight:600;margin-bottom:5px">등급</div>
@@ -1629,8 +1642,8 @@ window.toggleProdPanel = function(e) {
   // 찰리/델타/네이비의 ver는 사용자 설정값이 아니라 버전체크 우회용 백엔드 고정값 — RTDB에 저장된 옛 값이
   // 코드 기본값(버전 올릴 때)을 영원히 덮어쓰지 못하게 staticFlags처럼 매 로드마다 코드 값으로 재적용한다.
   const VER_LOCKED_IDS = new Set(['charlie', 'delta', 'navy']);
-  let autoProds = null;   // 자동 접수 창에서만 쓰는 상품 설정 사본(null = 공용 설정 그대로)
-  const ap = () => (autoProds || prods).filter(p => p.active);
+  const autoMix = new Map();   // 자동 접수 창에서만 쓰는 캠페인별 상품 설정 사본(캠페인 키 → 상품 목록, 없으면 공용 설정)
+  const ap = slot => (autoMix.get(slot?._key) || prods).filter(p => p.active);
 
   let prodGroups = [];
   let activeProdGroupId = null;
@@ -2064,7 +2077,7 @@ window.toggleProdPanel = function(e) {
   // 승인 시점에 차감 비율로 배분되는 수량/금액을 스냅샷으로 남겨 정산관리에서 조회 가능하게 함
   function deductFieldsFor(slot) {
     if (!slot) return {};
-    const dp = ap().find(p => p.deductOnly);
+    const dp = ap(slot).find(p => p.deductOnly);
     if (!dp) return {};
     const dTarget = deductAlloc(slot.dailyTarget||0, dp.fixedPct);
     if (dTarget <= 0) return {};
@@ -2300,11 +2313,11 @@ window.toggleProdPanel = function(e) {
     return lrm(asgn, target);
   }
 
-  function kwForProd(keywords, prod) {
+  function kwForProd(keywords, prod, slot) {
     if (!keywords) return '';
     const parts = kwSplit(keywords);
     if (!parts.length) return '';
-    const activeOthers = ap().filter(p => !p.fixedAlloc);
+    const activeOthers = ap(slot).filter(p => !p.fixedAlloc);
     const totalPct = activeOthers.reduce((s, p) => s + (p.kwPct || 0), 0);
     if (totalPct === 0) return parts.join(',');
     const counts = lrm(activeOthers.map(p => ({id: p.id, ratio: p.kwPct || 0})), parts.length);
@@ -2545,21 +2558,21 @@ window.toggleProdPanel = function(e) {
   function allocRowsForSlot(r) {
     // 비고가 업체명이면 전부 그 업체(yupflFieldsFor) — 여기선 차감만 뗌
     if (noteRatio(r)?.vendor) {
-      const ded = ap().filter(p => p.deductOnly);
+      const ded = ap(r).filter(p => p.deductOnly);
       return { alloc: allocate(ded, r.dailyTarget||0), prods: ded, gradeProds: null };
     }
     // 자동 접수에서 직접 고른 상품 > 가이드_접수 > 상품 유형 설정
     const gradeProds = autoPick.has(r._key) ? [gradeProdOf({ name: autoPick.get(r._key), ratio: 1 })] : guideModeOn ? guideProdsFor(r) : [];
     if (!gradeProds.length) {
-      return { alloc: allocate(ap(), r.dailyTarget||0), prods: ap(), gradeProds: null };
+      return { alloc: allocate(ap(r), r.dailyTarget||0), prods: ap(r), gradeProds: null };
     }
-    const asgn = [...ap().filter(p => p.fixedAlloc), ...gradeProds];
+    const asgn = [...ap(r).filter(p => p.fixedAlloc), ...gradeProds];
     return { alloc: allocate(asgn, r.dailyTarget||0), prods: asgn, gradeProds };
   }
 
   // 슬롯·상품별 검색키워드 — A급 고정이 켜져 있으면 A급은 모든 상품에 넣고 B급만 배분 규칙대로 나눔
   function kwForSlot(r, prod, gradeProds) {
-    const split = kw => gradeProds ? kwForGradeProd(kw, prod, gradeProds) : kwForProd(kw, prod);
+    const split = kw => gradeProds ? kwForGradeProd(kw, prod, gradeProds) : kwForProd(kw, prod, r);
     if (!kwAFixedOn) return split(r.searchKeyword || '');
     const { a, b } = detailKwAB(r);
     const aList = kwSplit(a);
@@ -2675,122 +2688,85 @@ window.toggleProdPanel = function(e) {
     await buildAndDownload();
   }
 
-  // ── 상단 '키워드 찾기' 팝업 — 탭 2개: 키워드 찾기(일괄, higherad-np-finder) · 재접수(플레이스 키워드 시트) ──
+  // ── 상단 '키워드 찾기' 팝업 — 탭 2개: 키워드 찾기(찾아서 접수 전환까지, 접수 신청은 사람) · 자동 접수(고른 캠페인을 설정 창 → 키워드 찾기 → 사이트 접수까지)
   // 키워드 찾기 탭: 대기(pending)·MID 있는 캠페인을 MID 단위로 차례로 찾아 검색량 있음 = A급, 없음 = B급으로 채우고 접수 전환(같은 MID 대기 캠페인 전부)
   //   한 번에 최대 KF_MAX개 MID. 규칙은 저장 설정(hi/np_rules), 없으면 등록툴 설정. 유효키워드 0개면 전환 안 함. 다른 사람이 쓰는 중이면 30초마다 다시 시도
   const KF_MAX = 50;
-  window.openReacceptModal = function() {
+  const kfTabsHtml = tab => `<div class="rx-tabs">${[['kf', '키워드 찾기'], ['auto', '자동 접수']].map(([t, name]) => `<button type="button" class="rx-tab${t === tab ? ' on' : ''}" data-tab="${t}">${name}</button>`).join('')}</div>`;
+  // keys = 자동 접수 탭에서 처음 체크할 캠페인(없으면 목록에서 체크한 것)
+  window.openReacceptModal = function(tab = 'kf', keys = getCheckedKeys()) {
+    const auto = tab === 'auto';
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.innerHTML = `
       <div class="modal-box" style="width:min(96vw,620px);">
-        <div style="display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;">
-          <button type="button" class="rx-tab" data-tab="kf">키워드 찾기</button>
-          <button type="button" class="rx-tab" data-tab="ra">재접수</button>
+        ${kfTabsHtml(tab)}
+        <div style="font-size:12px;color:var(--text2);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 12px;margin-bottom:10px;">
+          ${auto ? '대기 캠페인의 키워드를 찾고 사이트 접수까지 이어서 합니다' : '대기 캠페인의 키워드를 찾아 접수로 전환합니다 (검색량 있음 → A급 · 없음 → B급)'}<br>최대 ${KF_MAX}개 · 실행 중엔 다른 사람이 키워드 찾기를 쓸 수 없어요
         </div>
-        <div data-pane="kf">
-          <div style="font-size:12px;color:var(--text2);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 12px;margin-bottom:10px;">
-            대기 캠페인의 키워드를 찾아 접수로 전환합니다 (검색량 있음 → A급 · 없음 → B급)<br>최대 ${KF_MAX}개 · 실행 중엔 다른 사람이 키워드 찾기를 쓸 수 없어요
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-            <span id="kf-sum" style="font-size:12px;font-weight:600;"></span>
-            <button type="button" id="kf-set-btn" class="np-tb" style="font-size:11px;padding:4px 9px;border:1px solid var(--border);border-radius:5px;background:#fff;cursor:pointer;font-family:inherit;">⚙ 설정</button>
-          </div>
-          <input id="kf-q" placeholder="MID 검색 (콤마로 여러 개)" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;margin-bottom:6px;">
-          <div style="max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:7px;">
-            <table style="width:100%;border-collapse:collapse;font-size:12px;">
-              <thead><tr style="background:#f8fafc;position:sticky;top:0;"><th style="width:28px;padding:6px;"><input type="checkbox" id="kf-all"></th><th style="text-align:left;">플레이스명</th><th style="text-align:left;">대행사</th><th>MID</th><th style="text-align:left;">결과</th></tr></thead>
-              <tbody id="kf-rows"></tbody>
-            </table>
-          </div>
-          <div class="modal-footer">
-            <button class="btn-cancel rx-close">닫기</button>
-            <button id="kf-run-btn" style="background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">실행</button>
-          </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:12px;font-weight:600;"><span id="kf-sum"></span> <span id="kf-warn" style="color:var(--danger);"></span></span>
+          ${auto ? '' : '<button type="button" id="kf-set-btn" class="np-tb" style="font-size:11px;padding:4px 9px;border:1px solid var(--border);border-radius:5px;background:#fff;cursor:pointer;font-family:inherit;">⚙ 설정</button>'}
         </div>
-        <div data-pane="ra" style="display:none;">
-          <div style="font-size:12px;color:var(--text2);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 12px;margin-bottom:16px;">플레이스 키워드 시트의 최근 수정일이 ①일 이내면 ②에서 고른 키워드(A급·B급)로 채우고 접수로 전환합니다.</div>
-          <div class="pmf" style="margin-bottom:12px;">
-            <label>① 키워드 수정일 기준 (최근 N일)</label>
-            <input type="number" id="reaccept-days-kw" value="7" min="1" style="width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-size:13px;font-family:inherit;">
-          </div>
-          <div class="pmf" style="margin-bottom:12px;">
-            <label>② 불러올 키워드</label>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="reaccept-kw-btn" id="reaccept-kw-a" data-on="1">A급</button>
-              <button type="button" class="reaccept-kw-btn" id="reaccept-kw-b" data-on="1">B급</button>
-              <button type="button" class="reaccept-kw-btn" id="reaccept-kw-c" data-on="1">C급</button>
-            </div>
-          </div>
-          <div id="reaccept-result" style="font-size:12px;margin-top:14px;"></div>
-          <div class="modal-footer">
-            <button class="btn-cancel rx-close" id="reaccept-close-btn">닫기</button>
-            <button id="reaccept-run-btn" style="background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap;">실행</button>
-          </div>
+        <input id="kf-q" placeholder="MID 검색 (콤마로 여러 개)" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;margin-bottom:6px;">
+        <div style="max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:7px;">
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead><tr style="background:#f8fafc;position:sticky;top:0;"><th style="width:28px;padding:6px;"><input type="checkbox" id="kf-all" aria-label="전체 고르기"></th><th style="text-align:left;">플레이스명</th><th style="text-align:left;">대행사</th><th>MID</th><th style="text-align:left;">${auto ? '비고' : '결과'}</th></tr></thead>
+            <tbody id="kf-rows"></tbody>
+          </table>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel rx-close">닫기</button>
+          <button id="kf-run-btn" style="background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">${auto ? '다음' : '실행'}</button>
         </div>
         <style>
-          .rx-tab { border:none; background:none; padding:8px 14px; font-size:14px; font-weight:700; color:var(--muted); cursor:pointer; font-family:inherit; border-bottom:2px solid transparent; margin-bottom:-1px; }
-          .rx-tab.on { color:#7c3aed; border-bottom-color:#7c3aed; }
           #kf-rows td { padding:5px 6px; border-top:1px solid var(--border); }
-          .rx-close:disabled, #kf-set-btn:disabled { opacity:.45; cursor:not-allowed; }
+          .rx-close:disabled, #kf-set-btn:disabled, #kf-run-btn:disabled { opacity:.45; cursor:not-allowed; }
         </style>
       </div>`;
     document.body.appendChild(overlay);
-    const busy = () => window.reacceptRunning || kfRun;
-    overlay.querySelectorAll('.rx-close').forEach(b => b.onclick = () => { if (!busy()) overlay.remove(); });
-    const setTab = t => {
-      if (busy()) return;
-      const setBox = overlay.querySelector('#kf-set-box');   // 옆 설정창은 키워드 찾기 탭 전용 — 탭 바꾸면 닫음
-      if (setBox) { setBox.remove(); overlay.style.gap = ''; }
-      overlay.querySelectorAll('.rx-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-      overlay.querySelectorAll('[data-pane]').forEach(p => p.style.display = p.dataset.pane === t ? '' : 'none');
-    };
-    overlay.querySelectorAll('.rx-tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
-    setTab('kf');
-    overlay.querySelector('#reaccept-run-btn').onclick = () => runReaccept(overlay);
-    // A급·B급 켜고 끄는 버튼(기본 둘 다 켬) — 켜짐 = 보라 채움, 꺼짐 = 테두리만
-    const paintKwBtn = b => {
-      const on = b.dataset.on === '1';
-      b.style.cssText = `flex:1;padding:7px 0;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;border:1.5px solid ${on ? '#7c3aed' : 'var(--border)'};background:${on ? '#7c3aed' : '#fff'};color:${on ? '#fff' : 'var(--text2)'};`;
-    };
-    overlay.querySelectorAll('.reaccept-kw-btn').forEach(b => {
-      paintKwBtn(b);
-      b.onclick = () => { b.dataset.on = b.dataset.on === '1' ? '0' : '1'; paintKwBtn(b); };
-    });
-    kfInit(overlay);
+    overlay.querySelector('.rx-close').onclick = () => { if (!kfRun) overlay.remove(); };
+    overlay.querySelectorAll('.rx-tab').forEach(b => b.onclick = () => { if (kfRun || b.dataset.tab === tab) return; overlay.remove(); openReacceptModal(b.dataset.tab, keys); });
+    kfInit(overlay, auto, new Set(keys));
   };
 
-  // 키워드 찾기 탭 — 대기 캠페인을 MID로 묶은 목록(오래된 접수부터), 앞에서 KF_MAX개 기본 체크
+  // 대기 캠페인 목록(오래된 접수부터) — 키워드 찾기 탭은 MID로 묶어 앞에서 KF_MAX개 기본 체크,
+  // 자동 접수 탭은 캠페인마다 한 줄이고 실제 접수까지 가므로 목록에서 체크해 온 것만 체크
   let kfRun = null;   // { ac, stop } — 실행 중
-  function kfInit(ov) {
+  function kfInit(ov, auto, keys) {
     const byMid = new Map();
-    // 비고가 부산이면 키워드가 필요 없어 뺌
-    const noKw = s => s.yupflRatio?.vendor === '부산';
+    // 비고가 부산이면 키워드가 필요 없어 키워드 찾기 탭에선 뺌
+    const noKw = s => !auto && s.yupflRatio?.vendor === '부산';
     allSlots.filter(s => s.status === 'pending' && s.mid && !noKw(s))
       .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
-      .forEach(s => { if (!byMid.has(s.mid)) byMid.set(s.mid, []); byMid.get(s.mid).push(s); });
-    const list = [...byMid.entries()].map(([mid, slots]) => ({ mid, slots, on: false, res: '' }));
-    list.slice(0, KF_MAX).forEach(x => x.on = true);
+      .forEach(s => { const k = auto ? s._key : s.mid; if (!byMid.has(k)) byMid.set(k, []); byMid.get(k).push(s); });
+    const list = [...byMid.values()].map(slots => ({ mid: slots[0].mid, slots, on: false, res: '' }));
+    list.filter(x => !auto || keys.has(x.slots[0]._key)).slice(0, KF_MAX).forEach(x => x.on = true);
     const tb = ov.querySelector('#kf-rows'), sum = ov.querySelector('#kf-sum'), all = ov.querySelector('#kf-all'), runBtn = ov.querySelector('#kf-run-btn'), qEl = ov.querySelector('#kf-q');
     // MID 검색(콤마 여러 개) — 찾은 MID만 보이고 그것만 체크(최대 KF_MAX). 비우면 처음처럼 앞 KF_MAX개
     let qMids = [];
     const visible = () => qMids.length ? list.filter(x => qMids.includes(x.mid)) : list;
     qEl.oninput = () => {
       qMids = kwSplit(qEl.value);
-      const vis = visible(); list.forEach(x => x.on = false); vis.slice(0, KF_MAX).forEach(x => x.on = true); paint();
+      const vis = visible(); list.forEach(x => x.on = false); if (!auto || qMids.length) vis.slice(0, KF_MAX).forEach(x => x.on = true); paint();
     };
     const paint = () => {
       const vis = visible(), n = list.filter(x => x.on).length;
       const miss = qMids.filter(m => !list.some(x => x.mid === m));
       sum.textContent = !list.length ? '대기 상태인 캠페인(MID 있음)이 없습니다.'
-        : `${qMids.length ? `검색 ${vis.length}개` : `대기 MID ${list.length}개`} 중 ${n}개 선택 (최대 ${KF_MAX}개)${miss.length ? ` · 대기 목록에 없음: ${miss.join(', ')}` : ''}`;
+        : `${qMids.length ? `검색 ${vis.length}개` : `대기 ${auto ? '캠페인' : 'MID'} ${list.length}개`} 중 ${n}개 선택 (최대 ${KF_MAX}개)${miss.length ? ` · 대기 목록에 없음: ${miss.join(', ')}` : ''}`;
       all.checked = !!vis.length && vis.slice(0, KF_MAX).every(x => x.on); all.disabled = !!kfRun; qEl.disabled = !!kfRun;
-      ov.querySelectorAll('.rx-close, #kf-set-btn').forEach(b => b.disabled = !!kfRun);   // 실행 중엔 닫기·설정 막음
+      ov.querySelectorAll('.rx-close, #kf-set-btn, .rx-tab').forEach(b => b.disabled = !!kfRun);   // 실행 중엔 닫기·설정·탭 막음
+      if (auto) {   // 풀스택과 그 밖 비고는 설정이 달라 같이 못 고름
+        const full = list.filter(x => x.on && x.slots[0].yupflRatio?.vendor === '풀스택').length;
+        ov.querySelector('#kf-warn').textContent = full && full < n ? '풀스택은 따로 골라 주세요' : '';
+        runBtn.disabled = !n || !!full && full < n;
+      }
       tb.innerHTML = vis.map(x => { const i = list.indexOf(x); return `<tr>
         <td style="text-align:center;"><input type="checkbox" data-i="${i}" ${x.on ? 'checked' : ''} ${kfRun ? 'disabled' : ''}></td>
         <td>${escProd(x.slots[0].storeName || '-')}${x.slots.length > 1 ? ` <span style="color:var(--muted);">외 ${x.slots.length - 1}건</span>` : ''}</td>
         <td>${escProd(x.slots[0].agencyId || '-')}</td><td style="text-align:center;color:var(--text2);">${escProd(x.mid)}</td>
-        <td style="color:${/^실패|^유효키워드 없음/.test(x.res) ? 'var(--danger)' : /^✅/.test(x.res) ? 'var(--accent)' : 'var(--text2)'};">${escProd(x.res)}</td></tr>`; }).join('');
+        <td style="color:${/^실패|^유효키워드 없음/.test(x.res) ? 'var(--danger)' : /^✅/.test(x.res) ? 'var(--accent)' : 'var(--text2)'};">${auto ? HI.ratioBadgeHtml(x.slots[0].yupflRatio) : escProd(x.res)}</td></tr>`; }).join('');
     };
     tb.onchange = e => {
       const cb = e.target.closest('input[data-i]'); if (!cb) return;
@@ -2799,9 +2775,9 @@ window.toggleProdPanel = function(e) {
       x.on = cb.checked; paint();
     };
     all.onchange = () => { const vis = visible(); list.forEach(x => x.on = false); if (all.checked) vis.slice(0, KF_MAX).forEach(x => x.on = true); paint(); };
-    runBtn.onclick = () => kfRun ? kfStop() : kfStart(list, paint, runBtn);
+    runBtn.onclick = () => auto ? autoPrepare(ov, list.filter(x => x.on).map(x => x.slots[0])) : kfRun ? kfStop() : kfStart(list, paint, runBtn);
     const setBtn = ov.querySelector('#kf-set-btn');
-    setBtn.onclick = () => { if (!kfRun) kfOpenSettings(ov); };
+    if (setBtn) setBtn.onclick = () => { if (!kfRun) kfOpenSettings(ov); };
     paint();
   }
   // 키워드 찾기 설정 — 저장하면 hi/np_rules(직원 공용)에 남아 상세 패널·일괄 둘 다 그 값으로 시작, 등록툴 기본값과 같으면 지움(null).
@@ -2873,10 +2849,11 @@ window.toggleProdPanel = function(e) {
     }
     // 시트 기입은 상세 '접수'와 같음 — 실패해도 전환은 그대로
     HI.savePlaceKeywords({ storeName: x.slots[0].storeName || '', mid: x.mid, rankKeyword: x.slots[0].rankKeyword || '', a, b, c }).catch(e => console.warn('플레이스 키워드 시트 기입 실패', x.mid, e));
-    x.n = slots.length;
+    x.n = slots.length; x.done = slots.map(s => s._key);
     x.res = `✅ A급 ${last.a.length} · B급 ${last.b.length} · C급 ${(last.c || []).length}`; x.on = false; paint();
     return 'ok';
   }
+  const failWhy = res => `키워드 실패 — ${res.replace(/^실패: /, '')}`;
   async function kfStart(list, paint, runBtn) {
     const todo = list.filter(x => x.on);
     if (!todo.length) return alert('키워드를 찾을 캠페인을 선택해주세요.');
@@ -2884,6 +2861,7 @@ window.toggleProdPanel = function(e) {
     if (!confirm(`대기 ${nSlots}건(MID ${todo.length}개) 키워드를 찾아 접수로 바꿀까요?\n· 한 건에 몇 분 걸림\n· 창을 닫으면 멈춤`)) return;
     kfRun = { ac: new AbortController(), stop: false };
     runBtn.textContent = '■ 멈춤'; todo.forEach(x => x.res = '대기'); paint();
+    await Promise.all(todo.flatMap(x => x.slots).filter(isFailed).map(s => markFailed(s._key, null)));   // 다시 도는 동안은 대기로
     // 기준 = 저장 설정(없으면 등록툴 설정)
     const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules()]);
     const useGuide = guideModeOn;   // 실행 시작 때 가이드_접수 켜짐이면 MID마다 분류별 가이드 가능 키워드·업체명 거르기, 꺼짐이면 저장 설정 그대로
@@ -2897,90 +2875,12 @@ window.toggleProdPanel = function(e) {
       const got = await kfFind(x, base, useGuide, paint);
       if (got === 'stop') break;
       if (got === 'ok') ok += x.n;
+      else await Promise.all(x.slots.map(s => markFailed(s._key, failWhy(x.res))));
     }
     todo.forEach(x => { if (x.res === '대기') x.res = ''; });
     kfRun = null; runBtn.textContent = '실행'; paint();
     renderReceipts(false);
     if (ok) alert(`접수 전환 ${ok}건 완료`);
-  }
-
-  async function runReaccept(overlay) {
-    const runBtn   = overlay.querySelector('#reaccept-run-btn');
-    const closeBtn = overlay.querySelector('#reaccept-close-btn');
-    const resultEl = overlay.querySelector('#reaccept-result');
-    const daysKw = parseInt(overlay.querySelector('#reaccept-days-kw').value, 10);
-    if (!Number.isInteger(daysKw) || daysKw < 1) {
-      alert('수정일 기준 일수를 1 이상의 숫자로 입력해주세요.');
-      return;
-    }
-    const on = id => overlay.querySelector('#reaccept-kw-' + id).dataset.on === '1';
-    const useA = on('a'), useB = on('b'), useC = on('c');
-    if (!useA && !useB && !useC) { alert('불러올 키워드를 A급·B급·C급 중 하나 이상 선택해주세요.'); return; }
-
-    const pending = allSlots.filter(s => s.status === 'pending' && s.mid);
-    if (!pending.length) { resultEl.innerHTML = '<span style="color:var(--muted)">대기 상태인 슬롯이 없습니다.</span>'; return; }
-
-    runBtn.disabled = true; runBtn.textContent = '⏳ 키워드 조회 중...';
-    closeBtn.disabled = true;
-    window.reacceptRunning = true;
-    const restore = () => { runBtn.disabled = false; runBtn.textContent = '실행'; closeBtn.disabled = false; window.reacceptRunning = false; };
-    resultEl.innerHTML = '';
-
-    // 플레이스 키워드 시트 MID 줄(hi/place_keywords, 매일 01:10) — 같은 MID는 한 번만 조회. 최근 수정일(at)이 기준일 이후면 A급+B급(중복 제거)으로
-    if (!HI.getPlaceKeyword) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); restore(); return; }
-    const uniqueMids = [...new Set(pending.map(s => s.mid))];
-    const kwMap = new Map();
-    await Promise.all(uniqueMids.map(async mid => { kwMap.set(mid, await HI.getPlaceKeyword(mid).catch(() => null)); }));
-
-    const cutoffDayKw = ymd(new Date(Date.now() - daysKw * 24 * 3600 * 1000));
-    const rows = pending.map(s => {
-      const k = kwMap.get(s.mid);
-      // 고른 급만, 시트 수기 입력의 콤마 뒤 공백도 정리 — A급·B급 칸도 따로 저장해야 상세 팝업이 급별로 나눠 보여줌
-      const a = k && useA ? kwSplit(k.a).join(',') : '', b = k && useB ? kwSplit(k.b).join(',') : '';
-      const c = k && useC ? kwSplit(k.c).join(',') : '';
-      const kw = joinAB(a, b);
-      const matched = !!(kw || c) && /^\d{4}-\d{2}-\d{2}$/.test(k.at || '') && k.at >= cutoffDayKw;
-      // A·B가 없으면(C급만) C급 칸만 채우고 접수 전환은 안 함
-      return { slot: s, matched, toAccept: !!kw, matchKeyword: kw, kwA: a || null, kwB: b || null, kwC: c || null };
-    });
-    const matched = rows.filter(r => r.matched);
-
-    if (!matched.length) {
-      resultEl.innerHTML = `<span style="color:var(--muted)">대기 ${pending.length}건 중 최근 ${daysKw}일 안에 키워드를 수정한 건이 없습니다.</span>`;
-      restore();
-      return;
-    }
-
-    const nAccept = matched.filter(r => r.toAccept).length, nCOnly = matched.length - nAccept;
-    if (!confirm(`대기 ${matched.length}건을 최근 키워드로 채울까요?\n· 접수 전환: ${nAccept}건${nCOnly ? `\n· C급만 채움: ${nCOnly}건` : ''}`)) {
-      restore();
-      return;
-    }
-
-    runBtn.textContent = `⏳ 처리 중... (0/${matched.length})`;
-    let done = 0;
-    const failed = [];
-    for (const r of matched) {
-      const updates = { ...(r.toAccept ? { searchKeyword: r.matchKeyword, searchKeywordA: r.kwA, searchKeywordB: r.kwB, status: 'accepted' } : {}),
-        ...(r.kwC ? { searchKeywordC: r.kwC } : {}) };
-      try {
-        await HI.updateCampaign(r.slot._key, updates);
-        updateLocalSlot(r.slot._key, updates);
-      } catch (e) { failed.push(`${r.slot.storeName || r.slot.mid}: ${e.message || e}`); }
-      done++;
-      runBtn.textContent = `⏳ 처리 중... (${done}/${matched.length})`;
-    }
-    renderReceipts(false);
-
-    if (failed.length) {
-      resultEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">❌ ${matched.length}건 중 ${failed.length}건 저장 실패 — '실행'을 다시 누르면 남은 건만 처리합니다.<br>${failed.slice(0, 5).map(escProd).join('<br>')}</span>`;
-      restore();
-      return;
-    }
-    resultEl.innerHTML = `<span style="color:var(--accent);font-weight:600;">✅ 접수 전환 ${nAccept}건${nCOnly ? ` · C급만 채움 ${nCOnly}건` : ''} 처리 완료</span>`;
-    runBtn.textContent = '✅ 완료'; runBtn.disabled = true;
-    closeBtn.disabled = false;
-    window.reacceptRunning = false;
   }
 
   // ── 엑셀 접수 ──
@@ -3076,7 +2976,6 @@ window.toggleProdPanel = function(e) {
         <div class="rex-tab-bar">
           <button class="rex-tab-btn" id="rex-tab-single"><i data-lucide="file-plus" size="14"></i> 개별 신청</button>
           <button class="rex-tab-btn active" id="rex-tab-excel"><i data-lucide="table" size="14"></i> 엑셀 일괄 업로드</button>
-          <button class="rex-tab-btn" id="rex-tab-auto"><i data-lucide="zap" size="14"></i> 자동 접수</button>
         </div>
 
         <div id="rex-mode-single" class="rex-card" style="display:none">
@@ -3126,7 +3025,6 @@ window.toggleProdPanel = function(e) {
               </table>
             </div>
             <div class="rex-form-actions" style="margin-top:0;align-items:center;">
-              <span id="rex-mix-msg" style="margin-right:auto;font-size:13px;font-weight:600;color:var(--danger);"></span>
               <button class="rex-btn-cancel" id="rex-e-reset-btn"><i data-lucide="refresh-cw" size="14"></i> 다시 선택</button>
               <button class="rex-btn-next" id="rex-e-submit-btn"><i data-lucide="upload" size="15"></i> 일괄 접수하기</button>
             </div>
@@ -3145,14 +3043,10 @@ window.toggleProdPanel = function(e) {
     overlay.querySelector('#rex-close-btn').onclick = closeModal;
     overlay.querySelector('#rex-tab-single').onclick = () => rexSwitchTab(overlay, 'single');
     overlay.querySelector('#rex-tab-excel').onclick  = () => rexSwitchTab(overlay, 'excel');
-    overlay.querySelector('#rex-tab-auto').onclick   = () => rexSwitchTab(overlay, 'auto');
     overlay.querySelector('#rex-s-submit-btn').onclick = () => rexSubmitSingle(overlay);
     overlay.querySelector('#rex-tmpl-btn').onclick     = () => downloadRexTemplate();
     overlay.querySelector('#rex-e-reset-btn').onclick  = () => rexResetExcel(overlay);
-    overlay.querySelector('#rex-e-submit-btn').onclick = async () => {
-      overlay._busy = true;   // 처리 중 탭을 바꾸면 버튼이 다시 켜져 두 번 접수됨
-      try { await (overlay._auto ? autoPrepare(overlay) : rexSubmitExcel(overlay)); } finally { overlay._busy = false; }
-    };
+    overlay.querySelector('#rex-e-submit-btn').onclick = () => rexSubmitExcel(overlay);
     overlay.querySelector('#rex-file').onchange = function() { if (this.files[0]) rexProcessExcel(overlay, this.files[0]); };
 
     const todayStr = ymd(new Date());
@@ -3259,16 +3153,11 @@ window.toggleProdPanel = function(e) {
   };
 
   function rexSwitchTab(overlay, mode) {
-    if (overlay._busy) return;
     const single = mode === 'single';
-    overlay._auto = mode === 'auto';   // 자동 접수 — 엑셀 화면을 같이 쓰고, 오류 행은 빼고 다음 단계로
     overlay.querySelector('#rex-mode-single').style.display = single ? 'block' : 'none';
     overlay.querySelector('#rex-mode-excel').style.display  = single ? 'none'  : 'block';
     overlay.querySelector('#rex-tab-single').classList.toggle('active', single);
-    overlay.querySelector('#rex-tab-excel').classList.toggle('active', mode === 'excel');
-    overlay.querySelector('#rex-tab-auto').classList.toggle('active', overlay._auto);
-    overlay.querySelector('#rex-mode-excel .rex-card-title').textContent = overlay._auto ? '자동 접수' : '엑셀 일괄 업로드';
-    if (!single && rexRows.length) rexRenderPreview(overlay);   // 올려 둔 엑셀은 그대로, 아래 버튼만 탭에 맞게
+    overlay.querySelector('#rex-tab-excel').classList.toggle('active', !single);
   }
 
   window.rexOnUrlInput = function() {
@@ -3414,7 +3303,6 @@ window.toggleProdPanel = function(e) {
           if (mid && urlMid && mid !== urlMid) errors.push('URL MID와 입력 MID 불일치');
           if (dailyTarget === null || isNaN(dailyTarget) || dailyTarget < 10) errors.push('일 목표 오류(10 미만)');
           return { storeName, url, mid, rankKeyword, days, startDate, endDate, dailyTarget, note, yupflRatio, ...fsFields,
-            fsRaw, baseErr: errors.join(' / '),   // baseErr = 풀스택 상품·세부조정 말고 나머지 오류(자동 접수 창에서 못 고침)
             valid: !errors.length && !fsErrs.length, error: [...fsErrs, ...errors].join(' / ') };
         });
         HI.markSameRows(rexRows);
@@ -3437,14 +3325,8 @@ window.toggleProdPanel = function(e) {
     const errBtn = overlay.querySelector('#rex-err-filter');
     if (errBtn) errBtn.onclick = () => { overlay._rexErrOnly = !errOnly; rexRenderPreview(overlay); };
     const submitBtn = overlay.querySelector('#rex-e-submit-btn');
-    // 자동 접수 — 풀스택과 그 밖 비고는 설정이 달라 한 엑셀에 섞이면 막음. 풀스택 상품·세부조정 오류는 다음 화면에서 고침
-    const fixable = r => overlay._auto && !r.valid && !!r.fsRaw && !r.baseErr;
-    const outN = rexRows.filter(r => !r.valid && !fixable(r)).length;
-    const fsN = rexRows.filter(r => r.fsRaw).length, others = rexRows.filter(r => r.yupflRatio && !r.fsRaw);
-    const mixed = overlay._auto && fsN > 0 && others.length > 0;
-    overlay.querySelector('#rex-mix-msg').textContent = mixed ? `풀스택 ${fsN}건 · ${[...new Set(others.map(r => r.note))].join('·')} ${others.length}건이 섞여 있음 — 엑셀을 나눠 올려 주세요` : '';
-    submitBtn.disabled = overlay._auto ? mixed || outN === rexRows.length : errorCount > 0;
-    submitBtn.innerHTML = overlay._auto ? `다음${outN ? ` (오류 ${outN}건 제외)` : ''}` : errorCount > 0
+    submitBtn.disabled = errorCount > 0;
+    submitBtn.innerHTML = errorCount > 0
       ? `<i data-lucide="alert-triangle" size="15"></i> 오류를 수정해주세요 (${errorCount}건)`
       : `<i data-lucide="upload" size="15"></i> 일괄 접수하기`;
     overlay.querySelector('#rex-preview-body').innerHTML = rexRows.map((r,i) => errOnly && r.valid ? '' : `
@@ -3458,7 +3340,7 @@ window.toggleProdPanel = function(e) {
         <td style="color:var(--text2)">${r.startDate||'-'}</td>
         <td style="color:var(--text2)">${r.dailyTarget!=null ? r.dailyTarget.toLocaleString() : '-'}</td>
         <td>${r.yupflRatio ? HI.ratioBadgeHtml(r.yupflRatio) : '-'}${r.fullstackFix ? `<div style="font-size:10px;color:#0f766e">${escProd(r.fullstackFix.map(p => `${p.name} ${Math.round(p.ratio * r.dailyTarget)}`).join(' / '))}</div>` : ''}${r.fullstackTune ? `<div style="font-size:10px;color:#64748b">세부조정: ${escProd(Object.values(r.fullstackTune).join(' / '))}</div>` : ''}${r.fullstackKwPerDay ? `<div style="font-size:10px;color:#64748b">하루 키워드 ${r.fullstackKwPerDay}개</div>` : ''}</td>
-        <td>${r.valid ? `<span class="rex-row-status rex-row-ok">정상</span>${r.sameCount ? ` <span class="rex-row-status" style="background:#fef3c7;color:#b45309;" >⚠ 같은 행 ${r.sameCount}개</span>` : ''}` : `<span class="rex-row-status rex-row-err">${escProd(r.error)}${fixable(r) ? ' (다음 화면에서 수정)' : ''}</span>`}</td>
+        <td>${r.valid ? `<span class="rex-row-status rex-row-ok">정상</span>${r.sameCount ? ` <span class="rex-row-status" style="background:#fef3c7;color:#b45309;" >⚠ 같은 행 ${r.sameCount}개</span>` : ''}` : `<span class="rex-row-status rex-row-err">${escProd(r.error)}</span>`}</td>
       </tr>`).join('');
     overlay.querySelector('#rex-zone').style.display = 'none';
     overlay.querySelector('#rex-preview').style.display = 'block';
@@ -3473,8 +3355,7 @@ window.toggleProdPanel = function(e) {
     overlay.querySelector('#rex-preview').style.display = 'none';
   };
 
-  // 엑셀 한 행 등록 — 일괄 접수·자동 접수 공용. category = 직접 고른 분류(없으면 분류 설정으로)
-  const rexAddRow = (row, agencyId, userId, createdAt, category) => HI.addCampaign({
+  const rexAddRow = (row, agencyId, userId, createdAt) => HI.addCampaign({
       agencyId, userId,
       storeName: row.storeName, rankKeyword: row.rankKeyword, url: row.url, mid: row.mid,
       startDate: row.startDate, endDate: row.endDate, days: row.days, dailyTarget: row.dailyTarget, memo: '',
@@ -3482,7 +3363,6 @@ window.toggleProdPanel = function(e) {
       ...(row.fullstackFix ? { fullstackFix: row.fullstackFix } : {}),
       ...(row.fullstackTune ? { fullstackTune: row.fullstackTune } : {}),
       ...(row.fullstackKwPerDay ? { fullstackKwPerDay: row.fullstackKwPerDay } : {}),
-      ...(category ? { category } : {}),
       createdAt,
     });
 
@@ -3523,56 +3403,60 @@ window.toggleProdPanel = function(e) {
   }
 
 
-  // ── 자동 접수 — 엑셀 등록 → 키워드 찾기 → 접수 확인 팝업의 접수 신청까지 이어서 실행 ──
-  // 접수·승인·차감·중복 방지는 전부 접수 확인 팝업(openSubmitModal) 버튼을 그대로 누름. 사람 확인 = 시작 버튼(예상 차감액 표시) 한 번
-  // 등록 뒤 멈추거나 탭을 닫으면 캠페인은 대기·접수 상태로 남아 기존 버튼으로 이어서 접수
+  // ── 자동 접수 — 키워드 찾기 창의 '자동 접수' 탭에서 고른 대기 캠페인을 키워드 찾기 → 접수 확인 팝업의 접수 신청까지 이어서 실행 ──
+  // 접수·승인·차감·중복 방지는 전부 접수 확인 팝업(openSubmitModal) 버튼을 그대로 누름. 사람 확인 = 시작 버튼 한 번
+  // 멈추거나 탭을 닫으면 캠페인은 대기·접수 상태로 남아 기존 버튼으로 이어서 접수
   const autoPick = new Map();   // 캠페인 키 → 직접 고른 리워드 상품 이름·프리미엄 미션 번호(진행 상품이 없는 건만)
-  const autoSlots = new Map();  // 아직 등록 전인 행(임시 키) — 분류별 시간대 검사용
+  const autoSlots = new Map();  // 캠페인 키 → 창에서 고친 사본(분류 등, 시작하면 저장)
   const AUTO_KW_TRIES = 3, AUTO_REG_TRIES = 3, AUTO_REG_WAIT = 180000;   // 풀스택 새 플레이스는 사이트 등록에 1~3분
   const autoLeave = e => { e.preventDefault(); e.returnValue = ''; };
 
-  async function autoPrepare(rexOverlay) {
-    if (kfRun || window.reacceptRunning || window.bizfitSubmitting) { alert('진행 중인 작업이 끝난 뒤 다시 눌러 주세요.'); return; }
-    if (!rexSelected) { alert('영업점을 먼저 선택해주세요.'); return; }
-    const btn = rexOverlay.querySelector('#rex-e-submit-btn');
+  async function autoPrepare(kfOverlay, slots) {
+    if (kfRun || window.bizfitSubmitting) { alert('진행 중인 작업이 끝난 뒤 다시 눌러 주세요.'); return; }
+    const btn = kfOverlay.querySelector('#kf-run-btn');
     btn.disabled = true;
-    const agencyId = rexSelected.agency || rexSelected.username, userId = rexSelected.username;
-    let account;
-    try { [, , account] = await Promise.all([loadGuide(), userBizfitUidReady, HI.getBizfitCharge(agencyId)]); }
+    const agencies = [...new Set(slots.map(s => s.agencyId))], accounts = new Map();
+    try { await Promise.all([loadGuide(), userBizfitUidReady, ...agencies.map(async a => accounts.set(a, await HI.getBizfitCharge(a)))]); }
     catch (e) { alert('가이드·계정을 불러오지 못했습니다: ' + e.message); btn.disabled = false; return; }
     resetScheduleDraft();
     scheduleValidationRows = [];
-    autoPick.clear(); autoSlots.clear();
-    const items = rexRows.map((row, i) => {
-      const cat = HI.kwCategoryOf(row.rankKeyword, guideCats);
-      const slot = { ...row, _key: `auto_${i}`, status: 'pending', agencyId, userId, category: cat, unitPrice: userPriceMap.get(userId) || 0 };
-      autoSlots.set(slot._key, slot);
-      return { row, slot, askCat: !cat, on: row.valid || !!row.fsRaw && !row.baseErr, key: null, st: '', ok: false, tried: false };
+    autoPick.clear(); autoSlots.clear(); autoMix.clear();
+    const items = slots.map(s => {
+      const vendor = noteRatio(s)?.vendor, cat = s.category || HI.kwCategoryOf(s.rankKeyword, guideCats);
+      const slot = { ...s, category: cat, valid: true, note: vendor || '리워드' };   // valid·note = markSameRows용
+      // 풀스택 입력칸 — 저장된 비율을 엑셀에 적는 모양(상품·일 수량)으로 되돌림, 검사·저장은 fsRowOf
+      if (vendor === '풀스택') slot.fsRaw = { pairs: s.fullstackFix?.length ? s.fullstackFix.map(p => [p.name, String(Math.round(p.ratio * s.dailyTarget))]) : [['', '']], tune: { ...s.fullstackTune }, kpd: String(s.fullstackKwPerDay || '') };
+      autoSlots.set(s._key, slot);
+      return { row: slot, slot, key: s._key, askCat: !cat, on: true, st: '', ok: false, tried: false, got: false };
     });
-    rexOverlay.remove();
+    HI.markSameRows(items.map(it => it.row));
+    kfOverlay.remove();
     const full = items.some(it => it.row.fsRaw);   // 풀스택은 시간대 분할이 없음
-    autoOpen({ items, agencyId, userId, account, full, stage: 'check', edit: false, split: !full, adlog: true, remember: true, notes: [] });
+    autoOpen({ items, agency: agencies[0] + (agencies.length > 1 ? ` 외 ${agencies.length - 1}곳` : ''), accounts, full, stage: 'check', edit: false, sel: new Set(), split: !full, adlog: true, remember: true, notes: [] });
   }
 
   // 시작 전 검사 — 반환 {err: 접수 못 하는 사유, need: 창에서 고르거나 고칠 것}. 키워드는 아직 없으니 안 봄
   function autoCheck(st, it) {
     const s = it.slot, vendor = noteRatio(s)?.vendor;
     const { errs: fsErrs = [], ...fsFields } = it.row.fsRaw ? fsRowOf(it.row.fsRaw, it.row.dailyTarget) : {};
-    if (it.row.fsRaw) { Object.assign(it.row, fsFields); Object.assign(s, fsFields); }   // 창에서 고친 값을 등록(rexAddRow)·검사에 같이
-    if (it.row.fsRaw ? it.row.baseErr : !it.row.valid) return { err: it.row.baseErr };
+    if (it.row.fsRaw) Object.assign(s, fsFields);   // 창에서 고친 값을 저장(autoSave)·검사에 같이
+    if (!noteRatio(s)) return { err: '비고 없음' };
+    if (!s.startDate || s.startDate < ymd(new Date())) return { err: '시작일 지남' };
+    const unitErr = UNIT_VENDORS.includes(vendor) && unitVendorErr(vendor, s.dailyTarget || 0, s.days);
+    if (unitErr) return { err: unitErr };
     autoPick.delete(s._key);
     if (!s.category) return { need: '분류 필요' };
     if (fsErrs.length) return { need: fsErrs[0] };
-    const own = autoProds?.filter(p => p.active && !p.fixedAlloc);   // 상품 유형 설정으로 접수할 때 비율 합계
-    if (own && !vendor && (own.reduce((a, p) => a + (p.ratio || 0), 0) !== 100 || own.some(p => !(p.ratio > 0)))) { it.lack = ''; return { need: '상품 비율 확인' }; }
+    const own = autoMix.get(s._key)?.filter(p => p.active && !p.fixedAlloc);   // 상품 유형 설정으로 접수할 때 비율 합계
+    if (own && (own.reduce((a, p) => a + (p.ratio || 0), 0) !== 100 || own.some(p => !(p.ratio > 0)))) { it.lack = ''; return { need: '상품 비율 확인' }; }
     const rule = guideModeOn ? guideRuleFor(s) : null;
     const lack = vendor === '프리미엄' ? !(rule?.vendors?.[vendor] || []).some(p => /^\d+$/.test(String(p.name).trim()))
-      : !vendor && !(guideModeOn ? guideProdsFor(s).length : ap().some(p => !p.deductOnly));
+      : !vendor && !(guideModeOn ? guideProdsFor(s).length : ap(s).some(p => !p.deductOnly));
     it.lack = lack ? (vendor ? '미션' : '상품') : '';
     if (lack) { if (!it.pick) return { need: `${it.lack} 필요` }; autoPick.set(s._key, it.pick); }
     const miss = priceMissOf(s);
     if (miss.length) return { err: `대행사 단가 없음(${miss.join('·')})` };
-    if (!vendor && !st.account) return { err: '비즈핏 계정 없음' };
+    if (!vendor && !st.accounts.get(s.agencyId)) return { err: '비즈핏 계정 없음' };
     return { err: autoRowErr(st, s) };
   }
   // 접수 행 검사(수량·블로그 URL·분할) — 한 건이라도 걸리면 접수 확인 팝업 전체가 막혀서 미리 뺌. 시작 전·접수 직전 공용
@@ -3580,6 +3464,8 @@ window.toggleProdPanel = function(e) {
     const data = computeSubmitData([s]), rows = flattenScheduleRows(data), vend = Object.values(data.vendorRows).flat();
     if (!rows.length && !data.fullstackRows.length && !vend.length) return '배분된 상품 없음';
     if (rows.some(r => (r.일목표 || 0) < 10) || vend.some(r => r.daily < 10)) return '상품별 일 목표 10 미만';
+    const vendor = noteRatio(s)?.vendor, unit = UNIT_VENDORS.includes(vendor) && vend.find(r => unitVendorErr(vendor, r.daily, r.days));
+    if (unit) return `차감 뒤 일 목표 ${unit.daily} — ${unitVendorErr(vendor, unit.daily, unit.days)}`;
     if (rows.some(r => r._requiresBlogUrl && !r.블로그URL)) return '블로그 URL 필요';
     if (!st.split || !rows.length) return '';
     if ([data.hasNormal, data.hasCharlie, data.hasDelta, data.hasNavy].filter(Boolean).length > 1) return '찰리·블로그 상품이 같이 있어 분할 불가';
@@ -3587,11 +3473,9 @@ window.toggleProdPanel = function(e) {
     if (schedulePastViolations(rows, scheduleDraftRows).length) return '분할 시각 지남';
     return scheduleMinViolations(rows, scheduleDraftRows).length ? '분할하면 최소 수량 미달' : '';
   }
-  // 예상 비즈핏 캐시 차감액 — 승인 때 실제 차감(groupFieldsByBizfitUid)과 같은 기준
-  function autoCash(items) {
-    return items.filter(it => userBizfitUidMap.has(it.slot.userId) && !isAutoSettle(it.slot))
-      .reduce((a, it) => { const f = allocFieldsFor(it.slot); return a + (f.deductAmount || 0) + (f.yupflAmount || 0); }, 0);
-  }
+  // '차감' 상품이 켜져 있을 때만 그 몫 금액(업체로 나가는 몫은 안 셈), 꺼져 있으면 '' = 안내 안 함
+  const autoCash = items => items.some(it => ap(it.slot).some(p => p.deductOnly))
+    ? `캐시 차감 ${items.reduce((a, it) => a + (deductFieldsFor(it.slot).deductAmount || 0), 0).toLocaleString()}원` : '';
 
   function autoOpen(st) {
     // 열 때 가이드_접수 기본, 닫으면 목록 화면의 원래 설정(가이드_접수·상품 그룹)으로 되돌림
@@ -3601,19 +3485,31 @@ window.toggleProdPanel = function(e) {
       guideModeOn = on;
       if (!on && group0 && activeProdGroupId !== group0) applyProdGroup(group0); else renderPS();
     };
-    // 상품 유형 설정으로 접수 — 현재 설정·그룹 값을 이 창 전용 사본(autoProds)으로. 여기서 바꿔도 공용 설정에 저장 안 됨
-    const setOwn = id => {
-      st.set = id;
+    // 상품 유형 설정으로 접수 — 현재 설정·그룹 값을 캠페인별 사본(autoMix)으로. 여기서 바꿔도 공용 설정에 저장 안 됨
+    const mixOf = id => {
       const g = prodGroups.find(x => x.id === id);
-      autoProds = cur.map(p => { const q = { ...p }; if (g) mergeProdState(q, g.state.find(s => s.id === p.id)); return q; });
-      const on = autoProds.filter(p => p.active && !p.fixedAlloc), pct = lrm(on, 100);
-      on.forEach(p => { p.ratio = pct[p.id]; });
-      // 일 목표를 비율로 나누는 상품만(차감 빼고). 찰리·델타·네이비는 켜져 있을 때만 보임
-      st.prodIds = autoProds.filter(p => !p.fixedAlloc && (p.active || !FIXED_PROD_IDS.has(p.id))).map(p => p.id);
+      const list = cur.map(p => { const q = { ...p }; if (g) mergeProdState(q, g.state.find(s => s.id === p.id)); return q; });
+      const on = list.filter(p => p.active && !p.fixedAlloc), pct = lrm(on, 100);
+      on.forEach(p => { p.ratio = pct[p.id]; st.prodIds.add(p.id); });
+      return list;
     };
-    const ownList = () => st.prodIds.map(id => autoProds.find(p => p.id === id));
-    const ownSum = () => ownList().reduce((a, p) => a + (p.active ? p.ratio || 0 : 0), 0);
-    const close = () => { ov.remove(); autoProds = null; setGuide(guide0); };
+    const setOwn = on => {
+      autoMix.clear(); st.sel.clear();
+      // 일 목표를 비율로 나누는 상품만(차감 빼고). 찰리·델타·네이비는 켜진 적이 있을 때만 보임
+      st.prodIds = new Set(prods.filter(p => !p.fixedAlloc && !FIXED_PROD_IDS.has(p.id)).map(p => p.id));
+      if (on) st.items.forEach(it => { if (noteRatio(it.slot) && !noteRatio(it.slot).vendor) autoMix.set(it.key, mixOf('')); });
+    };
+    const selItems = () => st.items.filter(it => st.sel.has(it.key));
+    const selMix = () => autoMix.get(selItems()[0]?.key);   // 위 칸에 보이는 값 = 체크한 첫 업체
+    const setMix = list => selItems().forEach(it => autoMix.set(it.key, list.map(p => ({ ...p }))));
+    const mixSum = list => (list || []).reduce((a, p) => a + (p.active && !p.fixedAlloc ? p.ratio || 0 : 0), 0);
+    const mixText = list => list.filter(p => p.active && !p.fixedAlloc).map(p => `${p.name} ${p.ratio || 0}%`).join(' · ') || '-';
+    const editMix = fn => {   // 창에서 고치면 키워드도 수량 비율대로(가이드 상품과 같음)
+      const list = selMix(); if (!list) return;
+      fn(list); list.forEach(p => { if (!p.fixedAlloc) p.kwPct = p.active ? p.ratio : 0; });
+      setMix(list);
+    };
+    const close = () => { ov.remove(); autoMix.clear(); autoPick.clear(); autoSlots.clear(); setGuide(guide0); };
     const ov = document.createElement('div');
     ov.className = 'modal-overlay';
     ov.id = 'auto-modal';
@@ -3622,24 +3518,25 @@ window.toggleProdPanel = function(e) {
     const optSel = (id, label, list) => `<label id="${id}-wrap" style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">${label}<select id="${id}" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;">${list.map(([v, t]) => `<option value="${escProd(v)}">${escProd(t)}</option>`).join('')}</select></label>`;
     const notes = [...new Map(st.items.filter(it => it.row.yupflRatio).map(it => [it.row.yupflRatio.vendor || '리워드', it.row.yupflRatio])).values()];
     const row = 'display:flex;gap:18px;align-items:center;flex-wrap:wrap;';
-    const heads = st.full ? [['', 28], ['업체', 122], ['일 목표 · 기간', 94], ['분류', 98], ['상품', 216], ['하루 키워드' + info('하루 키워드', '하루에 쓸 키워드 수', '빈칸: 키워드 전부 매일'), 90],
+    const heads = st.full ? [['업체', 122], ['일 목표 · 기간', 94], ['분류', 98], ['상품', 216], ['하루 키워드' + info('하루 키워드', '하루에 쓸 키워드 수', '빈칸: 키워드 전부 매일'), 90],
       ['언제 오나' + info('언제 오나', '방식대로: 상품 기본값', '직접 고르기: 시작·끝 시각 필요'), 150], ['얼마나 머무나', 100], ['어디에 쓰나', 110], ['상태', 90]]
-      : [['', 28], ['업체', 200], ['일 목표 · 기간', 130], ['분류', 150], ['상품', 240], ['상태', 160]];
+      : [['<input type="checkbox" id="auto-all" aria-label="전체 고르기">', 28], ['업체', 200], ['일 목표 · 기간', 130], ['분류', 150], ['상품', 240], ['상태', 160]];
     ov.innerHTML = `
       <div class="modal-box" style="width:min(96vw,1160px);max-height:88vh;overflow-y:auto;">
+        ${kfTabsHtml('auto')}
+        <style>#auto-modal .no-pick th:first-child, #auto-modal .no-pick td:first-child { display:none; }</style>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <div class="modal-title" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">자동 접수 <span id="auto-kinds" style="display:inline-flex;gap:4px;">${notes.map(r => HI.ratioBadgeHtml(r)).join('')}</span> <span style="font-size:12px;font-weight:500;color:var(--text2);">${escProd(st.agencyId)}</span></div>
+          <div class="modal-title" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">자동 접수 <span id="auto-kinds" style="display:inline-flex;gap:4px;">${notes.map(r => HI.ratioBadgeHtml(r)).join('')}</span> <span style="font-size:12px;font-weight:500;color:var(--text2);">${escProd(st.agency)}</span></div>
           <button type="button" id="auto-x" aria-label="닫기" style="border:none;background:none;font-size:18px;cursor:pointer;color:var(--text2);">✕</button>
         </div>
         <div id="auto-opts" style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
           ${st.full ? '' : `<div style="${row}">
             ${optSel('auto-guide', '상품', [['1', '가이드_접수'], ['', '상품 유형 설정']])}
-            ${optSel('auto-set', '상품 그룹', [['', '현재 설정'], ...prodGroups.map(g => [g.id, g.name])])}
             ${optSel('auto-time', '시간대', [...(Object.keys(guideTimes).length ? [['cat', '분류별']] : []), ['own', '직접 설정'], ['none', '분할 안 함']])}
           </div>
           <details id="auto-times" style="margin-top:8px;font-size:12px;"><summary style="cursor:pointer;color:var(--text2);">시간대 보기·바꾸기</summary><div id="schedule-rows" style="margin-top:8px;"></div></details>
           <div id="schedule-editor-warn" style="font-size:11px;color:var(--danger);font-weight:600;margin-top:6px;display:none;"></div>
-          <div id="auto-prods" style="margin-top:10px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:7px;align-items:center;gap:12px;"></div>
+          <div id="auto-prods" style="margin-top:10px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:7px;"></div>
           <div style="border-top:1px solid var(--border);margin:10px 0;"></div>`}
           <div style="${row}">
             ${sw('auto-adlog', '애드로그 등록', st.adlog)}
@@ -3648,11 +3545,12 @@ window.toggleProdPanel = function(e) {
           </div>
         </div>
         <div style="overflow:auto;max-height:46vh;border:1px solid var(--border);border-radius:7px;">
-          <table class="rex-preview-table" style="table-layout:fixed;min-width:${st.full ? 1098 : 860}px;"><thead><tr>${heads.map(([h, w]) => `<th style="width:${w}px;padding:9px 6px;">${h}</th>`).join('')}</tr></thead><tbody id="auto-rows"></tbody></table>
+          <table id="auto-table" class="rex-preview-table" style="table-layout:fixed;min-width:${st.full ? 1070 : 860}px;"><thead><tr>${heads.map(([h, w]) => `<th style="width:${w}px;padding:9px 6px;">${h}</th>`).join('')}</tr></thead><tbody id="auto-rows"></tbody></table>
         </div>
         <div id="auto-notes" style="font-size:12px;color:var(--danger);white-space:pre-line;margin-top:10px;"></div>
         <div class="modal-footer" style="align-items:center;">
           <span id="auto-sum" style="margin-right:auto;font-size:13px;"></span>
+          <button type="button" class="btn-cancel" id="auto-back">이전</button>
           <button type="button" class="btn-cancel" id="auto-retry" style="display:none;">남은 건 다시</button>
           <button type="button" id="auto-go" class="btn-save">자동 접수 시작</button>
         </div>
@@ -3669,11 +3567,9 @@ window.toggleProdPanel = function(e) {
       if (noteRatio(it.slot)?.vendor) return '';
       if (it.pick) return it.pick;
       if (guideModeOn) return guideProdsFor(it.slot).map(p => p.name).join(', ') || '-';
-      if (st.stage === 'check' && ownSum() !== 100) return '-';
-      const a = allocRowsForSlot(it.slot);
-      return a.prods.filter(p => !p.deductOnly && a.alloc[p.id] > 0).map(p => `${p.name} ${a.alloc[p.id].toLocaleString()}`).join(', ') || '-';
+      return mixText(autoMix.get(it.key) || []);
     };
-    // 풀스택 행 입력칸 — 값은 it.row.fsRaw(엑셀에서 읽은 그대로), 검사는 fsRowOf
+    // 풀스택 행 입력칸 — 값은 it.row.fsRaw(엑셀에 적는 모양), 검사는 fsRowOf
     const tuneList = k => (HI.FS_FORM_TUNE || []).find(([h]) => h.replace(/\s/g, '').includes(FS_TUNE_COLS[k]))?.[1] || [];
     const tuneShow = (k, v) => {   // 엑셀 값(줄임말·시간 숫자) → 양식 선택지 이름
       if (v == null || v === '') return '';
@@ -3696,24 +3592,25 @@ window.toggleProdPanel = function(e) {
         tuneSel('timing', '언제 오나', (t.from || t.to) && !t.timing ? '고르기' : '') + (custom ? `<div style="display:flex;align-items:center;gap:4px;margin-top:5px;">${tuneSel('from', '시작 시각', '시작')}~${tuneSel('to', '끝 시각', '끝')}</div>` : ''),
         tuneSel('dwell', '얼마나 머무나'), tuneSel('focus', '어디에 쓰나')];
     };
-    const usable = it => it.row.valid || !!it.row.fsRaw && !it.row.baseErr;
     st.paint = () => {
       const check = st.stage === 'check', chk = check ? refresh() : null;
-      if (chk && st.items.some(it => it.on && chk.get(it).need)) st.edit = true;   // 고칠 게 남아 있으면 바로 고칠 수 있게
-      const edit = check && st.edit;
+      if (chk && st.items.some(it => chk.get(it).need && chk.get(it).need !== '상품 비율 확인')) st.edit = true;   // 고칠 게 남아 있으면 바로 고칠 수 있게
+      const edit = check && st.edit, pick = check && autoMix.size > 0;   // pick = 체크한 업체의 상품을 바꾸는 상태
+      if (!st.full) $('auto-table').classList.toggle('no-pick', !pick);
+      ov.querySelectorAll('.rx-tab').forEach(b => { b.disabled = st.stage === 'run' || st.stage === 'submit'; });
       $('auto-rows').innerHTML = st.items.map((it, i) => {
-        const r = it.row, ok = usable(it), fs = st.full && r.fsRaw ? fsCells(it, i, edit && ok) : null;
+        const r = it.row, ok = !it.err, fs = r.fsRaw ? fsCells(it, i, edit && ok) : null;
         const td = html => `<td style="padding:9px 6px;vertical-align:top;overflow-wrap:anywhere;">${html}</td>`;
         const badge = r.yupflRatio ? HI.ratioBadgeHtml(r.yupflRatio) : '';
         return `<tr>${[
-          `<input type="checkbox" data-on="${i}" aria-label="접수 대상" ${check && ok ? '' : 'disabled'}>`,
+          ...(st.full ? [] : [pick && ok && autoMix.has(it.key) ? `<input type="checkbox" data-sel="${i}" aria-label="${escProd(r.storeName)} 상품 바꾸기" ${st.sel.has(it.key) ? 'checked' : ''}>` : '']),
           `<div style="font-weight:600;">${escProd(r.storeName) || '-'}</div><div style="color:var(--text2);">${escProd(r.rankKeyword) || '-'}</div><div style="color:var(--text2);font-size:11px;">${escProd(r.mid) || '-'}</div>`,
           `<div style="font-weight:600;">일 ${r.dailyTarget ?? '-'}</div><div style="color:var(--text2);">${r.days ?? '-'}일</div><div style="color:var(--text2);">${escProd(r.startDate || '-')}</div>`,
           edit && ok ? `<select data-cat="${i}" aria-label="분류" style="${boxS}width:100%;${it.slot.category ? '' : warnS}">${opts(guideCats.map(x => x.name), it.slot.category, '분류 고르기')}</select>` : escProd(it.slot.category) || '-',
           fs ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">${badge}${edit && ok ? `<b data-sum="${i}" style="white-space:nowrap;"></b>` : ''}</div>${fs[0]}`
             : `${badge}<div data-prod="${i}" style="margin-top:3px;"></div>${!edit || !ok || !it.lack ? '' : it.lack === '미션' ? `<input type="number" min="0" data-pick="${i}" aria-label="미션 번호" placeholder="미션 번호" value="${escProd(it.pick || '')}" style="${boxS}${warnS}width:90px;">`
               : `<select data-pick="${i}" aria-label="상품" style="${boxS}${warnS}width:100%;">${opts(prodNames(), it.pick, '상품 고르기')}</select>`}`,
-          ...(st.full ? fs ? fs.slice(1) : ['-', '-', '-', '-'] : []),
+          ...(fs ? fs.slice(1) : []),
           `<div data-st="${i}" style="font-weight:600;"></div>`].map(td).join('')}</tr>`;
       }).join('');
       $('auto-opts').style.display = check ? '' : 'none';
@@ -3721,19 +3618,26 @@ window.toggleProdPanel = function(e) {
         $('auto-times').style.display = st.split ? '' : 'none';
         $('auto-guide').value = guideModeOn ? '1' : '';
         $('auto-time').value = !st.split ? 'none' : scheduleByCatDraft ? 'cat' : 'own';
-        $('auto-set-wrap').style.display = autoProds ? 'flex' : 'none';
-        $('auto-set').value = st.set || '';
-        $('auto-prods').style.display = autoProds ? 'flex' : 'none';
-        $('auto-prods').innerHTML = !autoProds ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;">${ownList().filter(p => p.active || edit).map(p => `<div style="display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border:1px solid ${p.active ? 'var(--accent)' : 'var(--border)'};border-radius:7px;background:#fff;font-size:12px;font-weight:600;color:${p.active ? 'var(--text)' : 'var(--text2)'};">
-            ${edit ? `<label class="ha-switch"><input type="checkbox" data-pon="${escProd(p.id)}" aria-label="${escProd(p.name)} 사용" ${p.active ? 'checked' : ''}><span class="ha-switch-track"></span></label>` : ''}${escProd(p.name)}
-            ${!p.active ? '' : edit ? `<input type="number" min="1" max="100" data-pct="${escProd(p.id)}" aria-label="${escProd(p.name)} 비율" value="${p.ratio || ''}" style="${boxS}width:42px;text-align:center;">%` : `${p.ratio}%`}</div>`).join('')}</div>
-          <div style="margin-left:auto;text-align:right;white-space:nowrap;font-size:12px;"><b id="auto-pct"></b><div style="color:var(--text2);margin-top:2px;">이번 접수에만 적용</div></div>`;
+        $('auto-prods').style.display = autoMix.size ? '' : 'none';
+        if (autoMix.size) {
+          const ss = selItems(), list = selMix(), can = st.items.filter(it => autoMix.has(it.key) && !it.err);
+          const mixed = new Set(ss.map(it => mixText(autoMix.get(it.key)))).size > 1;
+          $('auto-all').checked = !!can.length && can.every(it => st.sel.has(it.key));
+          $('auto-prods').innerHTML = `<div style="display:flex;align-items:center;gap:14px;font-size:13px;margin-bottom:8px;min-height:34px;">
+              <b style="${!list || mixed ? 'color:#b45309;' : ''}">${!list ? '업체를 체크하면 상품을 바꿀 수 있음' : ss.length === 1 ? `${escProd(ss[0].row.storeName)} 상품` : `체크한 업체 ${ss.length}곳 상품${mixed ? ' (서로 다름 — 바꾸면 모두 같아짐)' : ''}`}</b>
+              ${list ? optSel('auto-set', '상품 그룹', [['', '고르기'], ['cur', '현재 설정'], ...prodGroups.map(g => [g.id, g.name])]) : ''}
+              <div style="margin-left:auto;text-align:right;white-space:nowrap;font-size:12px;"><b id="auto-pct"></b><div style="color:var(--text2);margin-top:2px;">이번 접수에만 적용</div></div></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;${list ? '' : 'opacity:.45;'}">${[...st.prodIds].map(id => (list || cur).find(p => p.id === id)).filter(Boolean).map(p => { const on = !!list && p.active; return `<div style="display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};border-radius:7px;background:#fff;font-size:12px;font-weight:600;color:${on ? 'var(--text)' : 'var(--text2)'};">
+              <label class="ha-switch"><input type="checkbox" data-pon="${escProd(p.id)}" aria-label="${escProd(p.name)} 사용" ${on ? 'checked' : ''} ${list ? '' : 'disabled'}><span class="ha-switch-track"></span></label>${escProd(p.name)}
+              ${on ? `<input type="number" min="1" max="100" data-pct="${escProd(p.id)}" aria-label="${escProd(p.name)} 비율" value="${p.ratio || ''}" style="${boxS}width:42px;text-align:center;">%` : ''}</div>`; }).join('')}</div>`;
+        }
       }
       const eb = $('auto-edit');
       eb.className = st.edit ? 'btn-save' : 'btn-cancel';
       eb.textContent = st.edit ? '수정 완료' : '수정';
       $('auto-notes').textContent = st.notes.join('\n');
       $('auto-x').style.display = st.stage === 'run' || st.stage === 'submit' ? 'none' : '';
+      $('auto-back').style.display = check ? '' : 'none';
       $('auto-retry').style.display = st.stage === 'done' && st.items.some(autoLeft) ? '' : 'none';
       refresh();
     };
@@ -3743,22 +3647,22 @@ window.toggleProdPanel = function(e) {
       chk?.forEach((c, it) => { it.err = c.err || ''; });
       const put = (attr, i, text, color) => { const el = ov.querySelector(`[data-${attr}="${i}"]`); if (el) { el.textContent = text; if (color) el.style.color = color; } };
       st.items.forEach((it, i) => {
-        const c = chk?.get(it) || {}, r = it.row, box = ov.querySelector(`[data-on="${i}"]`);
-        const text = !check ? it.st || (it.on ? '대기' : it.err ? `제외 · ${it.err}` : '제외') : c.err ? c.err : !it.on ? '제외' : c.need ? c.need : r.sameCount ? `준비됨 · 같은 행 ${r.sameCount}개` : '준비됨';
+        const c = chk?.get(it) || {}, r = it.row;
+        const text = !check ? it.st || (it.on ? '대기' : it.err ? `제외 · ${it.err}` : '제외') : c.err ? `제외 · ${c.err}` : c.need ? c.need : r.sameCount ? `준비됨 · 같은 캠페인 ${r.sameCount}개` : '준비됨';
         put('st', i, text, c.err || (!check && /실패|제외|없음|확인/.test(text)) ? 'var(--danger)' : it.on && c.need ? '#b45309' : /^준비|^✅/.test(text) ? 'var(--accent)' : 'var(--text2)');
-        if (box) { box.checked = it.on && !c.err; box.disabled = !check || !!c.err; }
         if (r.fsRaw) { const n = fsSum(it); put('sum', i, `합계 ${n.toLocaleString()} / ${(r.dailyTarget || 0).toLocaleString()}`, n === r.dailyTarget ? 'var(--accent2)' : 'var(--danger)'); }
         else put('prod', i, prodText(it));
       });
-      if (autoProds && $('auto-pct')) { const n = ownSum(); $('auto-pct').textContent = `합계 ${n} / 100%`; $('auto-pct').style.color = n === 100 ? 'var(--accent2)' : 'var(--danger)'; }
+      if (selMix() && $('auto-pct')) { const n = mixSum(selMix()); $('auto-pct').textContent = `합계 ${n} / 100%`; $('auto-pct').style.color = n === 100 ? 'var(--accent2)' : 'var(--danger)'; }
       const go = $('auto-go');
       if (check) {
+        const cash = autoCash(st.items.filter(it => !it.err));
         st.ready = st.items.filter(it => it.on && !chk.get(it).err && !chk.get(it).need);
         const need = st.items.filter(it => it.on && chk.get(it).need).length;
         const badTime = st.split && $('schedule-editor-warn').style.display !== 'none';
-        $('auto-sum').innerHTML = `<b>${st.ready.length}건</b> 접수 · 예상 비즈핏 캐시 차감 <b>${autoCash(st.ready).toLocaleString()}원</b>${need ? ` <span style="color:#b45309;font-weight:600;">· 고를 것 ${need}건</span>` : ''}`;
+        $('auto-sum').innerHTML = `<b>${st.ready.length}건</b> 접수${cash ? ` · ${cash}` : ''}${need ? ` <span style="color:#b45309;font-weight:600;">· 고를 것 ${need}건</span>` : ''}`;
         go.disabled = !st.ready.length || !!need || badTime;
-        $('auto-edit').disabled = st.edit && !!need;
+        $('auto-edit').disabled = st.edit && st.items.some(it => chk.get(it).need && chk.get(it).need !== '상품 비율 확인');
         $('auto-edit').style.opacity = $('auto-edit').disabled ? '.45' : '1';
       } else {
         const ok = st.items.filter(it => it.ok).length, all = st.items.filter(it => it.on).length;
@@ -3775,31 +3679,31 @@ window.toggleProdPanel = function(e) {
       else if (d.k === 'kpd') f.kpd = v;
       else { f.tune[d.k] = v; if (d.k === 'timing' && !/직접/.test(v)) { delete f.tune.from; delete f.tune.to; } }
     };
-    const syncKw = () => autoProds.forEach(p => { if (!p.fixedAlloc) p.kwPct = p.active ? p.ratio : 0; });   // 창에서 고치면 키워드도 수량 비율대로(가이드 상품과 같음)
     ov.oninput = e => {   // 숫자 칸 — 표를 다시 안 그림
       const t = e.target, d = t.dataset;
       if (t.type !== 'number') return;
       if (d.fs) setFs(d)(t.value.trim());
       else if (d.pick) st.items[d.pick].pick = t.value.trim();
-      else if (d.pct) { autoProds.find(p => p.id === d.pct).ratio = Math.max(0, Math.round(Number(t.value)) || 0); syncKw(); }
+      else if (d.pct) editMix(l => { l.find(p => p.id === d.pct).ratio = Math.max(0, Math.round(Number(t.value)) || 0); });
       else return;
       refresh();
     };
     ov.onchange = e => {
       const t = e.target, d = t.dataset;
       if (t.type === 'number') return refresh();
-      if (d.on) st.items[d.on].on = t.checked;
+      if (d.sel) st.sel[t.checked ? 'add' : 'delete'](st.items[d.sel].key);
+      else if (t.id === 'auto-all') { st.sel.clear(); if (t.checked) st.items.forEach(it => { if (autoMix.has(it.key) && !it.err) st.sel.add(it.key); }); }
       else if (d.cat) { st.items[d.cat].slot.category = t.value; st.items[d.cat].pick = ''; }
       else if (d.pick) st.items[d.pick].pick = t.value.trim();
       else if (d.fs) setFs(d)(t.value);
-      else if (d.pon) { const p = autoProds.find(x => x.id === d.pon); p.active = t.checked; p.ratio = t.checked ? Math.max(0, 100 - ownSum() + (p.ratio || 0)) : 0; syncKw(); }
+      else if (d.pon) editMix(l => { const p = l.find(x => x.id === d.pon); p.active = false; p.ratio = t.checked ? Math.max(0, 100 - mixSum(l)) : 0; p.active = t.checked; });
       else if (t.id === 'auto-time') { st.split = t.value !== 'none'; if (st.split) onScheduleByCatToggle(t.value === 'cat'); }
       else if (t.id === 'auto-adlog') st.adlog = t.checked;
       else if (t.id === 'auto-remember') st.remember = t.checked;
-      else if (t.id === 'auto-guide') { setGuide(!!t.value); st.items.forEach(it => { if (it.lack === '상품') it.pick = ''; }); if (t.value) autoProds = null; else setOwn(''); }
-      else if (t.id === 'auto-set') setOwn(t.value);
+      else if (t.id === 'auto-guide') { setGuide(!!t.value); st.items.forEach(it => { if (it.lack === '상품') it.pick = ''; }); setOwn(!t.value); }
+      else if (t.id === 'auto-set') { if (t.value) setMix(mixOf(t.value)); }
       st.paint();
-      const key = ['cat', 'pick', 'fs', 'pon'].find(k => d[k]);   // 다시 그린 뒤에도 키보드로 이어서 고칠 수 있게
+      const key = ['cat', 'pick', 'fs', 'pon', 'sel'].find(k => d[k]);   // 다시 그린 뒤에도 키보드로 이어서 고칠 수 있게
       if (key) [...ov.querySelectorAll(`[data-${key}]`)].find(x => ['k', 'j', key].every(k => x.dataset[k] === d[k]))?.focus();
     };
     $('auto-rows').onclick = e => {
@@ -3812,10 +3716,14 @@ window.toggleProdPanel = function(e) {
     $('auto-edit').onclick = () => { st.edit = !st.edit; st.paint(); };
     if (!st.full) $('auto-times').addEventListener('click', () => setTimeout(() => { if (st.stage === 'check') st.paint(); }));   // 시간 추가·삭제 뒤 다시 검사
     $('auto-x').onclick = close;
+    const back = tab => { close(); openReacceptModal(tab, st.items.map(it => it.key)); };
+    $('auto-back').onclick = () => back('auto');
+    ov.querySelectorAll('.rx-tab').forEach(b => b.onclick = () => back(b.dataset.tab));
     const start = items => {
       const same = items.filter(it => it.row.sameCount).length, sites = [...new Set(items.map(it => noteRatio(it.slot)?.vendor || '비즈핏'))];
       const time = !sites.includes('비즈핏') ? '' : `\n· 시간대 ${!st.split ? '분할 안 함' : scheduleByCatDraft ? '분류별' : '직접 설정'}`;
-      if (!confirm(`${items.length}건을 접수까지 진행할까요?\n· ${sites.join('·')} 사이트에 실제 등록\n· 예상 비즈핏 캐시 차감: ${autoCash(items).toLocaleString()}원${time}\n· 애드로그 ${st.adlog ? '켜짐' : '꺼짐'}${same ? `\n· 완전히 같은 행 ${same}건은 각각 접수` : ''}`)) return;
+      const cash = autoCash(items);
+      if (!confirm(`${items.length}건을 접수까지 진행할까요?\n· ${sites.join('·')} 사이트에 실제 등록${cash ? `\n· ${cash}` : ''}${time}\n· 애드로그 ${st.adlog ? '켜짐' : '꺼짐'}${same ? `\n· 완전히 같은 캠페인 ${same}건은 각각 접수` : ''}`)) return;
       autoRun(st, items);
     };
     $('auto-go').onclick = () => {
@@ -3828,11 +3736,12 @@ window.toggleProdPanel = function(e) {
     };
     $('auto-retry').onclick = () => start(st.items.filter(autoLeft));
     if (!guideModeOn) setGuide(true);
+    setOwn(false);
     renderScheduleRows();
     st.paint();
   }
   // '남은 건 다시' 대상 — 키워드를 못 찾았거나 멈춘 건만. 접수를 한 번 보낸 건은 두 번 등록될 수 있어 뺌
-  const autoLeft = it => it.on && it.key && !it.ok && !it.tried;
+  const autoLeft = it => it.on && !it.ok && !it.tried;
 
   async function autoRun(st, items) {
     if (kfRun) return;
@@ -3842,9 +3751,8 @@ window.toggleProdPanel = function(e) {
     window.alert = m => { if (!st.notes.includes(String(m))) st.notes.push(String(m)); };   // 알림창이 뜨면 사람이 닫을 때까지 멈추므로 결과 화면에 모음
     window.addEventListener('beforeunload', autoLeave);
     try {
-      await autoRegister(st, items.filter(it => !it.key));
-      await autoKeywords(st, items.filter(it => it.key));
-      if (!kfRun.stop) await autoSubmit(st, items.filter(it => it.key && allSlots.find(s => s._key === it.key)?.status === 'accepted'));
+      await autoKeywords(st, await autoSave(st, items));
+      if (!kfRun.stop) await autoSubmit(st, items.filter(it => it.got && allSlots.find(s => s._key === it.key)?.status === 'accepted'));
       if (kfRun.stop) items.filter(autoLeft).forEach(it => { it.st = '멈춤 — 접수 안 함'; });
     } catch (e) {
       console.error('자동 접수 오류:', e);
@@ -3857,44 +3765,45 @@ window.toggleProdPanel = function(e) {
       st.stage = 'done'; st.paint();
       renderReceipts(false);
     }
+    // 끝났는데 안 된 건은 목록에 '실패'로 — 다른 PC에서 도는 중인 건과 구분. skip = 다른 사람이 먼저 처리한 건
+    await Promise.all(items.filter(it => !it.ok && !it.skip).map(it => markFailed(it.key, it.st || '접수 안 함')));
+    renderReceipts(false);
     const bad = st.items.filter(it => !it.ok && (it.on || it.err));
     const kinds = [...new Set(st.items.filter(it => it.row.yupflRatio).map(it => it.row.yupflRatio.vendor || '리워드'))].join('·');
-    HI.notifyText([`🤖 자동 접수 결과 — ${st.agencyId}${kinds ? ` (${kinds})` : ''}`, `접수 완료 ${st.items.filter(it => it.ok).length}건 · 실패 ${bad.length}건`,
+    HI.notifyText([`🤖 자동 접수 결과 — ${st.agency}${kinds ? ` (${kinds})` : ''}`, `접수 완료 ${st.items.filter(it => it.ok).length}건 · 실패 ${bad.length}건`,
       ...bad.slice(0, 20).map(it => `· ${it.row.storeName || '업체명 없음'}: ${it.st || it.err || '접수 안 함'}`), ...(bad.length > 20 ? [`외 ${bad.length - 20}건`] : []),
       ...st.notes.slice(0, 5).map(n => `⚠️ ${n.replace(/\s*\n+\s*/g, ' ').slice(0, 200)}`)].join('\n'));
   }
 
-  async function autoRegister(st, items) {
-    if (!items.length) return;
+  // 창에서 고친 분류·풀스택 값을 캠페인에 저장. 반환 = 저장된 건
+  async function autoSave(st, items) {
     const picked = items.filter(it => it.askCat && it.slot.category);
     if (st.remember && picked.length) {
       const cats = (await HI.getKwCategories()).map(c => ({ name: c.name, keywords: Object.values(c.keywords || {}) }));
       for (const it of picked) if (!HI.kwCategoryOf(it.row.rankKeyword, cats)) cats.find(c => c.name === it.slot.category)?.keywords.push(it.row.rankKeyword);
       try { await HI.saveKwCategories(cats); guideCats = cats; } catch (e) { st.notes.push('분류 저장 실패: ' + e.message); }
     }
-    items.forEach(it => { it.st = '등록 중…'; }); st.paint();
-    const ts = Date.now();
-    const res = await Promise.allSettled(items.map((it, i) => rexAddRow(it.row, st.agencyId, st.userId, new Date(ts + i).toISOString(), it.slot.category)));
-    const added = [];
-    res.forEach((r, i) => {
-      const it = items[i];
-      if (r.status !== 'fulfilled') { it.st = '등록 실패: ' + (r.reason?.message || r.reason); return; }
-      it.key = r.value._key; it.st = '등록됨'; added.push(r.value);
-      if (autoPick.has(it.slot._key)) autoPick.set(it.key, autoPick.get(it.slot._key));
-    });
-    if (added.length) HI.notifyExcelBatch(added)?.catch(() => {});
-    renderReceipts(true, true);
-    for (let i = 0; i < 40 && items.some(it => it.key && !allSlots.some(s => s._key === it.key)); i++) await new Promise(r => setTimeout(r, 500));
-    items.forEach(it => { if (it.key && !allSlots.some(s => s._key === it.key)) it.st = '확인 필요 — 목록에 안 보임'; });
-    st.paint();
+    const saved = await Promise.all(items.map(async it => {
+      const live = allSlots.find(s => s._key === it.key), up = live?.autoFail ? { autoFail: null } : {};   // 다시 도는 동안은 대기로
+      for (const k of ['category', ...(it.row.fsRaw ? ['fullstackFix', 'fullstackTune', 'fullstackKwPerDay'] : [])]) {
+        if (JSON.stringify(it.slot[k] || null) !== JSON.stringify(live?.[k] || null)) up[k] = it.slot[k] || null;
+      }
+      if (!Object.keys(up).length) return it;
+      try { await HI.updateCampaign(it.key, up); updateLocalSlot(it.key, up); return it; }
+      catch (e) { it.st = '저장 실패: ' + (e.message || e); }
+    }));
+    return saved.filter(Boolean);
   }
 
   async function autoKeywords(st, items) {
     const live = it => allSlots.find(s => s._key === it.key), byMid = new Map();
     for (const it of items) {
-      const s = live(it);
-      if (s?.status !== 'pending') continue;
-      if (noteRatio(s)?.vendor === '부산') { await HI.updateCampaign(s._key, { status: 'accepted' }); updateLocalSlot(s._key, { status: 'accepted' }); it.st = '키워드 필요 없음'; continue; }
+      if (it.got) continue;   // '남은 건 다시' — 키워드는 이미 찾음
+      // 창을 연 사이 다른 사람이 접수했을 수 있어 최신 상태로 확인 — 두 번 접수 방지
+      const s = live(it), now = await HI.getCampaign(it.key).catch(() => null);
+      if (!now) { it.st = '확인 필요 — 상태를 못 읽음'; continue; }
+      if (s?.status !== 'pending' || now.status !== 'pending') { it.st = '확인 필요 — 이미 대기 상태가 아님'; it.tried = it.skip = true; continue; }
+      if (noteRatio(s)?.vendor === '부산') { it.got = true; await HI.updateCampaign(s._key, { status: 'accepted' }); updateLocalSlot(s._key, { status: 'accepted' }); it.st = '키워드 필요 없음'; continue; }
       if (!byMid.has(s.mid)) byMid.set(s.mid, []);
       byMid.get(s.mid).push(it); it.st = '키워드 차례 기다림';
     }
@@ -3913,7 +3822,11 @@ window.toggleProdPanel = function(e) {
         got = await kfFind(x, saved || j?.rules || null, guideModeOn, show);
         if (got === 'stop') return;
       }
-      if (got !== 'ok') its.forEach(it => { it.st = `키워드 실패 — ${x.res.replace(/^실패: /, '')}`; });
+      its.forEach(it => {
+        it.got = got === 'ok' && x.done.includes(it.key);
+        if (got !== 'ok') it.st = failWhy(x.res);
+        else if (!it.got) { it.st = '확인 필요 — 이미 대기 상태가 아님'; it.tried = it.skip = true; }
+      });
       st.paint();
     }
   }
@@ -4425,11 +4338,11 @@ window.toggleProdPanel = function(e) {
   // 일반 상품 배분 — 등록 페이로드 행 생성.
   // 찰리는 등급/가격 체계가 달라 별도 메뉴(NP 위치저장)로 접수해야 해서 prodFilter로 charlie만 뽑아 별도 호출
   function buildNormalRows(slots, prodFilter = p => !FIXED_PROD_IDS.has(p.id)) {
-    const deductProd = ap().find(p => p.deductOnly);
     const rows = [];
     let deductTarget = 0, deductAmount = 0;
     slots.forEach(r => {
       const { alloc, prods: slotProds, gradeProds } = allocRowsForSlot(r);
+      const deductProd = slotProds.find(p => p.deductOnly);
       if (deductProd) {
         const dAmt = alloc[deductProd.id] || 0;
         if (dAmt > 0) {
@@ -4483,7 +4396,7 @@ window.toggleProdPanel = function(e) {
     slots.forEach(r => {
       const { alloc, gradeProds } = allocRowsForSlot(r);
       // 가이드 상품이 있으면 그 슬롯은 그 결과에서만(비활성이어도) 델타/네이비를 찾고, 없으면 기존처럼 활성 상품만 대상으로 한다.
-      const prod = gradeProds ? gradeProds.find(p => p.name === baseProd.name) : ap().find(p => p.id === prodId);
+      const prod = gradeProds ? gradeProds.find(p => p.name === baseProd.name) : ap(r).find(p => p.id === prodId);
       if (!prod) return;
       const pp = alloc[prod.id] ?? 0;
       if (pp <= 0) return;
@@ -5824,7 +5737,7 @@ window.toggleProdPanel = function(e) {
   // 가이드 분류별 시간대 — 켜면 캠페인마다 자기 분류 시간대·비율로 나눔. 편집기 기본값 = 가이드 시트 '시간대' 열, 이 팝업에서 고친 값은 이번 접수만
   // scheduleCatDraft = 편집 중 {분류: [{time,pct}]}, scheduleCatConfig = 적용된 값(null = 분류별 꺼짐). 분류(또는 그 분류 시간대) 없는 캠페인이 있으면 적용 막음
   let scheduleByCatDraft = false, scheduleCatDraft = {}, scheduleCatConfig = null;
-  const slotCategory = key => { const s = allSlots.find(x => x._key === key) || autoSlots.get(key); return s?.category || (s ? HI.kwCategoryOf(s.rankKeyword, guideCats) : ''); };
+  const slotCategory = key => { const s = autoSlots.get(key) || allSlots.find(x => x._key === key); return s?.category || (s ? HI.kwCategoryOf(s.rankKeyword, guideCats) : ''); };
   const scheduleDraftCats = () => scheduleByCatDraft ? scheduleCatDraft : null;
   // 분류별인데 분류·시간대를 못 찾은 캠페인(업체명 목록, 중복 없음)
   const scheduleNoCatRows = () => scheduleByCatDraft
