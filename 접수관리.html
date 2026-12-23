@@ -523,7 +523,7 @@ window.toggleProdPanel = function(e) {
   // '실패' = 자동 접수·키워드 찾기가 끝났는데 안 된 대기·접수 건. 저장 상태(status)는 그대로라 기능은 대기·접수와 같고 화면에만 실패로 보임(autoFail = 사유)
   const isFailed = s => !!s.autoFail && (s.status === 'pending' || s.status === 'accepted');
   const markFailed = async (key, why) => {
-    try { await HI.updateCampaign(key, { autoFail: why }); updateLocalSlot(key, { autoFail: why }); }
+    try { await patchSlot(key, { autoFail: why }); }
     catch (e) { console.error('실패 표시 저장 실패:', key, e); }
   };
   // 상태 배지 — 옛 재접수 기록(isRequeue, 정산 제외)은 '재접수 | 상태'(색은 그 상태 색)
@@ -875,6 +875,8 @@ window.toggleProdPanel = function(e) {
     const idx = allSlots.findIndex(x => x._key === key);
     if (idx !== -1) Object.assign(allSlots[idx], 'status' in updates ? { autoFail: null } : {}, updates);
   }
+  const liveSlot = key => allSlots.find(s => s._key === key);   // 실시간 갱신이 목록 객체를 새로 만들어 창을 열 때 잡아 둔 것은 옛 값
+  const patchSlot = async (key, updates) => { await HI.updateCampaign(key, updates); updateLocalSlot(key, updates); };
   function closeOverlayAndRefresh() {
     const overlay = document.querySelector('.modal-overlay');
     if (overlay) overlay.remove();
@@ -2690,7 +2692,7 @@ window.toggleProdPanel = function(e) {
 
   // ── 상단 '키워드 찾기' 팝업 — 탭 2개: 키워드 찾기(찾아서 접수 전환까지, 접수 신청은 사람) · 자동 접수(고른 캠페인을 설정 창 → 키워드 찾기 → 사이트 접수까지)
   // 키워드 찾기 탭: 대기(pending)·MID 있는 캠페인을 MID 단위로 차례로 찾아 검색량 있음 = A급, 없음 = B급으로 채우고 접수 전환(같은 MID 대기 캠페인 전부)
-  //   한 번에 최대 KF_MAX개 MID. 규칙은 저장 설정(hi/np_rules), 없으면 등록툴 설정. 유효키워드 0개면 전환 안 함. 다른 사람이 쓰는 중이면 30초마다 다시 시도
+  //   KF_MAX = 권장 개수(기본 체크·안내만, 제한 없음). 규칙은 저장 설정(hi/np_rules), 없으면 등록툴 설정. 유효키워드 0개면 전환 안 함. 다른 사람이 쓰는 중이면 30초마다 다시 시도
   const KF_MAX = 50;
   const kfTabsHtml = tab => `<div class="rx-tabs">${[['kf', '키워드 찾기'], ['auto', '자동 접수']].map(([t, name]) => `<button type="button" class="rx-tab${t === tab ? ' on' : ''}" data-tab="${t}">${name}</button>`).join('')}</div>`;
   // keys = 자동 접수 탭에서 처음 체크할 캠페인(없으면 목록에서 체크한 것)
@@ -2702,10 +2704,10 @@ window.toggleProdPanel = function(e) {
       <div class="modal-box" style="width:min(96vw,620px);">
         ${kfTabsHtml(tab)}
         <div style="font-size:12px;color:var(--text2);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 12px;margin-bottom:10px;">
-          ${auto ? '대기 캠페인의 키워드를 찾고 사이트 접수까지 이어서 합니다' : '대기 캠페인의 키워드를 찾아 접수로 전환합니다 (검색량 있음 → A급 · 없음 → B급)'}<br>최대 ${KF_MAX}개 · 실행 중엔 다른 사람이 키워드 찾기를 쓸 수 없어요
+          ${auto ? '대기 캠페인의 키워드를 찾고 사이트 접수까지 이어서 합니다' : '대기 캠페인의 키워드를 찾아 접수로 전환합니다 (검색량 있음 → A급 · 없음 → B급)'}<br>한 번에 ${KF_MAX}개까지 권장 · 실행 중엔 다른 사람이 키워드 찾기를 쓸 수 없어요
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-          <span style="font-size:12px;font-weight:600;"><span id="kf-sum"></span> <span id="kf-warn" style="color:var(--danger);"></span></span>
+          <span style="font-size:12px;font-weight:600;"><span id="kf-sum"></span></span>
           ${auto ? '' : '<button type="button" id="kf-set-btn" class="np-tb" style="font-size:11px;padding:4px 9px;border:1px solid var(--border);border-radius:5px;background:#fff;cursor:pointer;font-family:inherit;">⚙ 설정</button>'}
         </div>
         <input id="kf-q" placeholder="MID 검색 (콤마로 여러 개)" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;margin-bottom:6px;">
@@ -2741,27 +2743,23 @@ window.toggleProdPanel = function(e) {
       .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
       .forEach(s => { const k = auto ? s._key : s.mid; if (!byMid.has(k)) byMid.set(k, []); byMid.get(k).push(s); });
     const list = [...byMid.values()].map(slots => ({ mid: slots[0].mid, slots, on: false, res: '' }));
-    list.filter(x => !auto || keys.has(x.slots[0]._key)).slice(0, KF_MAX).forEach(x => x.on = true);
+    (auto ? list.filter(x => keys.has(x.slots[0]._key)) : list.slice(0, KF_MAX)).forEach(x => x.on = true);
     const tb = ov.querySelector('#kf-rows'), sum = ov.querySelector('#kf-sum'), all = ov.querySelector('#kf-all'), runBtn = ov.querySelector('#kf-run-btn'), qEl = ov.querySelector('#kf-q');
-    // MID 검색(콤마 여러 개) — 찾은 MID만 보이고 그것만 체크(최대 KF_MAX). 비우면 처음처럼 앞 KF_MAX개
+    // MID 검색(콤마 여러 개) — 찾은 MID만 보이고 그것만 체크. 비우면 처음처럼 앞 KF_MAX개
     let qMids = [];
     const visible = () => qMids.length ? list.filter(x => qMids.includes(x.mid)) : list;
     qEl.oninput = () => {
       qMids = kwSplit(qEl.value);
-      const vis = visible(); list.forEach(x => x.on = false); if (!auto || qMids.length) vis.slice(0, KF_MAX).forEach(x => x.on = true); paint();
+      const vis = visible(); list.forEach(x => x.on = false); if (qMids.length) vis.forEach(x => x.on = true); else if (!auto) vis.slice(0, KF_MAX).forEach(x => x.on = true); paint();
     };
     const paint = () => {
       const vis = visible(), n = list.filter(x => x.on).length;
       const miss = qMids.filter(m => !list.some(x => x.mid === m));
       sum.textContent = !list.length ? '대기 상태인 캠페인(MID 있음)이 없습니다.'
-        : `${qMids.length ? `검색 ${vis.length}개` : `대기 ${auto ? '캠페인' : 'MID'} ${list.length}개`} 중 ${n}개 선택 (최대 ${KF_MAX}개)${miss.length ? ` · 대기 목록에 없음: ${miss.join(', ')}` : ''}`;
-      all.checked = !!vis.length && vis.slice(0, KF_MAX).every(x => x.on); all.disabled = !!kfRun; qEl.disabled = !!kfRun;
+        : `${qMids.length ? `검색 ${vis.length}개` : `대기 ${auto ? '캠페인' : 'MID'} ${list.length}개`} 중 ${n}개 선택 (권장 ${KF_MAX}개)${miss.length ? ` · 대기 목록에 없음: ${miss.join(', ')}` : ''}`;
+      all.checked = !!vis.length && vis.every(x => x.on); all.disabled = !!kfRun; qEl.disabled = !!kfRun;
       ov.querySelectorAll('.rx-close, #kf-set-btn, .rx-tab').forEach(b => b.disabled = !!kfRun);   // 실행 중엔 닫기·설정·탭 막음
-      if (auto) {   // 풀스택과 그 밖 비고는 설정이 달라 같이 못 고름
-        const full = list.filter(x => x.on && x.slots[0].yupflRatio?.vendor === '풀스택').length;
-        ov.querySelector('#kf-warn').textContent = full && full < n ? '풀스택은 따로 골라 주세요' : '';
-        runBtn.disabled = !n || !!full && full < n;
-      }
+      if (auto) runBtn.disabled = !n;
       tb.innerHTML = vis.map(x => { const i = list.indexOf(x); return `<tr>
         <td style="text-align:center;"><input type="checkbox" data-i="${i}" ${x.on ? 'checked' : ''} ${kfRun ? 'disabled' : ''}></td>
         <td>${escProd(x.slots[0].storeName || '-')}${x.slots.length > 1 ? ` <span style="color:var(--muted);">외 ${x.slots.length - 1}건</span>` : ''}</td>
@@ -2771,10 +2769,9 @@ window.toggleProdPanel = function(e) {
     tb.onchange = e => {
       const cb = e.target.closest('input[data-i]'); if (!cb) return;
       const x = list[+cb.dataset.i];
-      if (cb.checked && list.filter(y => y.on).length >= KF_MAX) { cb.checked = false; return alert(`한 번에 최대 ${KF_MAX}개까지 선택할 수 있어요.`); }
       x.on = cb.checked; paint();
     };
-    all.onchange = () => { const vis = visible(); list.forEach(x => x.on = false); if (all.checked) vis.slice(0, KF_MAX).forEach(x => x.on = true); paint(); };
+    all.onchange = () => { const vis = visible(); list.forEach(x => x.on = false); if (all.checked) vis.forEach(x => x.on = true); paint(); };
     runBtn.onclick = () => auto ? autoPrepare(ov, list.filter(x => x.on).map(x => x.slots[0])) : kfRun ? kfStop() : kfStart(list, paint, runBtn);
     const setBtn = ov.querySelector('#kf-set-btn');
     if (setBtn) setBtn.onclick = () => { if (!kfRun) kfOpenSettings(ov); };
@@ -2824,7 +2821,7 @@ window.toggleProdPanel = function(e) {
   }
   function kfStop() { if (!kfRun) return; kfRun.stop = true; kfRun.ac.abort(); }
   const kfSleep = (ms, ac) => new Promise(r => { const t = setTimeout(r, ms); ac.signal.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); });
-  // MID 하나를 찾아 그 대기 캠페인(x.slots)에 채우고 접수로 전환 — 일괄·자동 접수 공용. 반환 'ok'(x.n건) | 'fail' | 'none'(조회는 됐는데 0개) | 'stop'
+  // MID 하나를 찾아 그 대기 캠페인(x.slots)에 채우고 접수로 전환 — 일괄·자동 접수 공용. 반환 'ok'(x.done = 전환한 캠페인 키) | 'fail' | 'none'(조회는 됐는데 0개) | 'stop'
   async function kfFind(x, base, useGuide, paint) {
     x.res = '찾는 중…'; paint();
     let last, detail = null;
@@ -2841,19 +2838,17 @@ window.toggleProdPanel = function(e) {
     if (useGuide) npDropName(last, [detail?.name, x.slots[0].storeName], detail || {});
     if (!last.rows.length) { x.res = `유효키워드 없음 — 전환 안 함${last.failed ? ` (조회 실패 ${last.failed}건)` : ''}`; paint(); return last.failed ? 'fail' : 'none'; }
     const a = last.a.join(','), b = last.b.join(','), c = (last.c || []).join(','), kw = joinAB(a, b);
-    const slots = x.slots.filter(s => allSlots.find(y => y._key === s._key)?.status === 'pending');   // 도는 사이 다른 데서 바뀐 건 제외
+    const slots = x.slots.filter(s => liveSlot(s._key)?.status === 'pending');   // 도는 사이 다른 데서 바뀐 건 제외
     for (const s of slots) {
       const updates = { searchKeyword: kw, searchKeywordA: a || null, searchKeywordB: b || null, searchKeywordC: c || null, status: 'accepted' };
-      await HI.updateCampaign(s._key, updates);
-      updateLocalSlot(s._key, updates);
+      await patchSlot(s._key, updates);
     }
     // 시트 기입은 상세 '접수'와 같음 — 실패해도 전환은 그대로
     HI.savePlaceKeywords({ storeName: x.slots[0].storeName || '', mid: x.mid, rankKeyword: x.slots[0].rankKeyword || '', a, b, c }).catch(e => console.warn('플레이스 키워드 시트 기입 실패', x.mid, e));
-    x.n = slots.length; x.done = slots.map(s => s._key);
+    x.done = slots.map(s => s._key);
     x.res = `✅ A급 ${last.a.length} · B급 ${last.b.length} · C급 ${(last.c || []).length}`; x.on = false; paint();
     return 'ok';
   }
-  const liveSlot = key => allSlots.find(s => s._key === key);   // 실시간 갱신이 목록 객체를 새로 만들어 창을 열 때 잡아 둔 것은 옛 값
   const failWhy = res => `키워드 실패 — ${res.replace(/^실패: /, '')}`;
   async function kfStart(list, paint, runBtn) {
     const todo = list.filter(x => x.on);
@@ -2879,7 +2874,7 @@ window.toggleProdPanel = function(e) {
       const got = await kfFind(x, base, useGuide, paint);
       if (got === 'stop') break;
       tried.add(x);
-      if (got === 'ok') ok += x.n;
+      if (got === 'ok') ok += x.done.length;
       else await Promise.all(x.slots.map(s => markPending(s._key, failWhy(x.res))));
     }
     await Promise.all(was.filter(w => !tried.has(w.x)).map(w => markPending(w.key, w.why)));
@@ -3288,11 +3283,10 @@ window.toggleProdPanel = function(e) {
           }
           const note         = noteCol >= 0 ? String(r[noteCol] ?? '').trim() : '';
           // 비고 '풀스택'만 상품·비율 열로 전부 풀스택(고정 상품), 그 밖 비고는 상품 열 무시
-          const pairs        = fixProdCols.map((c, i) => [String(r[c] ?? '').trim(), String(r[fixPctCols[i]] ?? '').trim()]).filter(([n, v]) => n || v);
-          const fsRaw        = note === '풀스택' ? { pairs: pairs.length ? pairs : [['', '']], tune: Object.fromEntries(tuneCols.map(([k, c]) => [k, r[c]])), kpd: kpdCol >= 0 ? String(r[kpdCol] ?? '').trim() : '' } : null;
+          const fsRaw        = note === '풀스택' ? { pairs: fixProdCols.map((c, i) => [r[c], r[fixPctCols[i]]]), tune: Object.fromEntries(tuneCols.map(([k, c]) => [k, r[c]])), kpd: kpdCol >= 0 ? String(r[kpdCol] ?? '').trim() : '' } : null;
           const { errs: fsErrs = [], ...fsFields } = fsRaw ? fsRowOf(fsRaw, dailyTarget) : {};
           const yupflRatio   = fsRaw ? { reward: 0, yupfl: 100, vendor: '풀스택' } : parseRatioNote(note, vendors);
-          const errors = [];
+          const errors = [...fsErrs];
           const urlMid = url ? rexExtractMid(url) : null;
           if (!storeName)       errors.push('업체명 누락');
           if (!url)             errors.push('URL 누락'); else if (!urlMid) errors.push('유효하지 않은 플레이스 주소');
@@ -3309,7 +3303,7 @@ window.toggleProdPanel = function(e) {
           if (mid && urlMid && mid !== urlMid) errors.push('URL MID와 입력 MID 불일치');
           if (dailyTarget === null || isNaN(dailyTarget) || dailyTarget < 10) errors.push('일 목표 오류(10 미만)');
           return { storeName, url, mid, rankKeyword, days, startDate, endDate, dailyTarget, note, yupflRatio, ...fsFields,
-            valid: !errors.length && !fsErrs.length, error: [...fsErrs, ...errors].join(' / ') };
+            valid: !errors.length, error: errors.join(' / ') };
         });
         HI.markSameRows(rexRows);
         rexRenderPreview(overlay);
@@ -3361,17 +3355,6 @@ window.toggleProdPanel = function(e) {
     overlay.querySelector('#rex-preview').style.display = 'none';
   };
 
-  const rexAddRow = (row, agencyId, userId, createdAt) => HI.addCampaign({
-      agencyId, userId,
-      storeName: row.storeName, rankKeyword: row.rankKeyword, url: row.url, mid: row.mid,
-      startDate: row.startDate, endDate: row.endDate, days: row.days, dailyTarget: row.dailyTarget, memo: '',
-      ...(row.yupflRatio ? { yupflRatio: row.yupflRatio } : {}),
-      ...(row.fullstackFix ? { fullstackFix: row.fullstackFix } : {}),
-      ...(row.fullstackTune ? { fullstackTune: row.fullstackTune } : {}),
-      ...(row.fullstackKwPerDay ? { fullstackKwPerDay: row.fullstackKwPerDay } : {}),
-      createdAt,
-    });
-
   async function rexSubmitExcel(overlay) {
     if (!rexSelected) { alert('영업점을 먼저 선택해주세요.'); return; }
     if (rexRows.some(r => !r.valid)) { alert('오류가 있는 행이 있습니다. 오류를 수정한 후 다시 업로드해주세요.'); return; }
@@ -3387,7 +3370,16 @@ window.toggleProdPanel = function(e) {
     // 행마다 HI.addCampaign이 RTDB 왕복이라 순차 대기면 건수만큼 지연이 쌓여 병렬로 한 번에 쏨. 병렬이면
     // 서버 완료 순서가 엑셀 행 순서와 달라지므로 행 인덱스로 어긋낸 createdAt을 미리 만들어 정렬 고정.
     const excelBaseTs = Date.now();
-    const results = await Promise.allSettled(validRows.map((row, i) => rexAddRow(row, agencyId, userId, new Date(excelBaseTs + i).toISOString())));
+    const results = await Promise.allSettled(validRows.map((row, i) => HI.addCampaign({
+      agencyId, userId,
+      storeName: row.storeName, rankKeyword: row.rankKeyword, url: row.url, mid: row.mid,
+      startDate: row.startDate, endDate: row.endDate, days: row.days, dailyTarget: row.dailyTarget, memo: '',
+      ...(row.yupflRatio ? { yupflRatio: row.yupflRatio } : {}),
+      ...(row.fullstackFix ? { fullstackFix: row.fullstackFix } : {}),
+      ...(row.fullstackTune ? { fullstackTune: row.fullstackTune } : {}),
+      ...(row.fullstackKwPerDay ? { fullstackKwPerDay: row.fullstackKwPerDay } : {}),
+      createdAt: new Date(excelBaseTs + i).toISOString(),
+    })));
 
     const succeededSlots = results.filter(r => r.status === 'fulfilled').map(r => r.value);
     if (succeededSlots.length) HI.notifyExcelBatch(succeededSlots).catch(() => {});
@@ -3415,8 +3407,10 @@ window.toggleProdPanel = function(e) {
   const autoPick = new Map();   // 캠페인 키 → 직접 고른 리워드 상품 이름·프리미엄 미션 번호(진행 상품이 없는 건만)
   const autoSlots = new Map();  // 캠페인 키 → 창에서 고친 사본(분류 등, 시작하면 저장)
   const AUTO_KW_TRIES = 3, AUTO_REG_TRIES = 3, AUTO_REG_WAIT = 180000;   // 풀스택 새 플레이스는 사이트 등록에 1~3분
+  const AUTO_RATIO_NEED = '상품 비율 확인';   // 위 상품 칸에서 고치는 것 — 표 수정 상태가 필요 없음
   const autoLeave = e => { e.preventDefault(); e.returnValue = ''; };
 
+  const autoKind = it => noteRatio(it.slot)?.vendor || '리워드';
   async function autoPrepare(kfOverlay, slots) {
     if (kfRun || window.bizfitSubmitting) { alert('진행 중인 작업이 끝난 뒤 다시 눌러 주세요.'); return; }
     const btn = kfOverlay.querySelector('#kf-run-btn');
@@ -3433,19 +3427,19 @@ window.toggleProdPanel = function(e) {
       // 풀스택 입력칸 — 저장된 비율을 엑셀에 적는 모양(상품·일 수량)으로 되돌림, 검사·저장은 fsRowOf
       if (vendor === '풀스택') slot.fsRaw = { pairs: s.fullstackFix?.length ? s.fullstackFix.map(p => [p.name, String(Math.round(p.ratio * s.dailyTarget))]) : [['', '']], tune: { ...s.fullstackTune }, kpd: String(s.fullstackKwPerDay || '') };
       autoSlots.set(s._key, slot);
-      return { row: slot, slot, key: s._key, askCat: !cat, on: true, st: '', ok: false, tried: false, got: false };
+      return { slot, key: s._key, askCat: !cat, on: true, st: '', ok: false, tried: false, got: false };
     });
-    HI.markSameRows(items.map(it => it.row));
+    HI.markSameRows(items.map(it => it.slot));
     kfOverlay.remove();
-    const full = items.some(it => it.row.fsRaw);   // 풀스택은 시간대 분할이 없음
-    autoOpen({ items, agency: agencies[0] + (agencies.length > 1 ? ` 외 ${agencies.length - 1}곳` : ''), accounts, full, stage: 'check', edit: false, sel: new Set(), split: !full, adlog: true, remember: true, notes: [] });
+    const kinds = [...new Set(['리워드', '풀스택', '부산', '프리미엄', ...items.map(autoKind)])].filter(k => items.some(it => autoKind(it) === k));   // 탭 = 고른 건의 비고
+    autoOpen({ items, agency: agencies[0] + (agencies.length > 1 ? ` 외 ${agencies.length - 1}곳` : ''), accounts, kinds, tab: kinds[0], stage: 'check', edit: false, sel: new Set(), split: kinds.includes('리워드'), adlog: true, remember: true, notes: [] });
   }
 
   // 시작 전 검사 — 반환 {err: 접수 못 하는 사유, need: 창에서 고르거나 고칠 것}. 키워드는 아직 없으니 안 봄
   function autoCheck(st, it) {
     const s = it.slot, vendor = noteRatio(s)?.vendor;
-    const { errs: fsErrs = [], ...fsFields } = it.row.fsRaw ? fsRowOf(it.row.fsRaw, it.row.dailyTarget) : {};
-    if (it.row.fsRaw) Object.assign(s, fsFields);   // 창에서 고친 값을 저장(autoSave)·검사에 같이
+    const { errs: fsErrs = [], ...fsFields } = it.slot.fsRaw ? fsRowOf(it.slot.fsRaw, it.slot.dailyTarget) : {};
+    Object.assign(s, fsFields);   // 창에서 고친 값을 저장(autoSave)·검사에 같이
     if (!noteRatio(s)) return { err: '비고 없음' };
     if (!s.startDate || s.startDate < ymd(new Date())) return { err: '시작일 지남' };
     const unitErr = UNIT_VENDORS.includes(vendor) && unitVendorErr(vendor, s.dailyTarget || 0, s.days);
@@ -3454,7 +3448,7 @@ window.toggleProdPanel = function(e) {
     if (!s.category) return { need: '분류 필요' };
     if (fsErrs.length) return { need: fsErrs[0] };
     const own = autoMix.get(s._key)?.filter(p => p.active && !p.fixedAlloc);   // 상품 유형 설정으로 접수할 때 비율 합계
-    if (own && (own.reduce((a, p) => a + (p.ratio || 0), 0) !== 100 || own.some(p => !(p.ratio > 0)))) { it.lack = ''; return { need: '상품 비율 확인' }; }
+    if (own && (own.reduce((a, p) => a + (p.ratio || 0), 0) !== 100 || own.some(p => !(p.ratio > 0)))) { it.lack = ''; return { need: AUTO_RATIO_NEED }; }
     const rule = guideModeOn ? guideRuleFor(s) : null;
     const lack = vendor === '프리미엄' ? !(rule?.vendors?.[vendor] || []).some(p => /^\d+$/.test(String(p.name).trim()))
       : !vendor && !(guideModeOn ? guideProdsFor(s).length : ap(s).some(p => !p.deductOnly));
@@ -3521,37 +3515,36 @@ window.toggleProdPanel = function(e) {
     ov.id = 'auto-modal';
     const info = (name, ...tips) => `<span class="ha-info" tabindex="0" aria-label="${name} 설명" data-tip="${tips.map(t => '· ' + t).join('&#10;')}"></span>`;
     const sw = (id, label, on) => `<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">${label}<span class="ha-switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span class="ha-switch-track"></span></span></label>`;
-    const optSel = (id, label, list) => `<label id="${id}-wrap" style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">${label}<select id="${id}" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;">${list.map(([v, t]) => `<option value="${escProd(v)}">${escProd(t)}</option>`).join('')}</select></label>`;
-    const notes = [...new Map(st.items.filter(it => it.row.yupflRatio).map(it => [it.row.yupflRatio.vendor || '리워드', it.row.yupflRatio])).values()];
+    const optSel = (id, label, list) => `<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;">${label}<select id="${id}" style="padding:4px 6px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;">${list.map(([v, t]) => `<option value="${escProd(v)}">${escProd(t)}</option>`).join('')}</select></label>`;
     const row = 'display:flex;gap:18px;align-items:center;flex-wrap:wrap;';
-    const heads = st.full ? [['업체', 122], ['일 목표 · 기간', 94], ['분류', 98], ['상품', 216], ['하루 키워드' + info('하루 키워드', '하루에 쓸 키워드 수', '빈칸: 키워드 전부 매일'), 90],
+    const heads = () => st.tab === '풀스택' ? [['업체', 122], ['일 목표 · 기간', 94], ['분류', 98], ['상품', 216], ['하루 키워드' + info('하루 키워드', '하루에 쓸 키워드 수', '빈칸: 키워드 전부 매일'), 90],
       ['언제 오나' + info('언제 오나', '방식대로: 상품 기본값', '직접 고르기: 시작·끝 시각 필요'), 150], ['얼마나 머무나', 100], ['어디에 쓰나', 110], ['상태', 90]]
       : [['<input type="checkbox" id="auto-all" aria-label="전체 고르기">', 28], ['업체', 200], ['일 목표 · 기간', 130], ['분류', 150], ['상품', 240], ['상태', 160]];
     ov.innerHTML = `
       <div class="modal-box" style="width:min(96vw,1160px);max-height:88vh;overflow-y:auto;">
         ${kfTabsHtml('auto')}
-        <style>#auto-modal .no-pick th:first-child, #auto-modal .no-pick td:first-child { display:none; }</style>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-          <div class="modal-title" style="margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">자동 접수 <span id="auto-kinds" style="display:inline-flex;gap:4px;">${notes.map(r => HI.ratioBadgeHtml(r)).join('')}</span> <span style="font-size:12px;font-weight:500;color:var(--text2);">${escProd(st.agency)}</span></div>
+        <style>#auto-modal .no-pick th:first-child, #auto-modal .no-pick td:first-child { display:none; } #auto-modal input[type=number] { appearance:textfield; } #auto-modal input[type=number]::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }</style>
+        <div style="${row}margin-bottom:10px;">
+          <div class="modal-title" style="margin:0 auto 0 0;">자동 접수 <span style="font-size:12px;font-weight:500;color:var(--text2);">${escProd(st.agency)}</span></div>
+          <div id="auto-common" style="${row}">
+            ${sw('auto-adlog', '애드로그 등록', st.adlog)}
+            ${sw('auto-remember', '고른 분류 저장' + info('고른 분류 저장', '직접 고른 분류를 분류 설정에 저장', '다음부터 같은 키워드는 자동 분류'), st.remember)}
+            <button type="button" id="auto-edit"></button>
+          </div>
           <button type="button" id="auto-x" aria-label="닫기" style="border:none;background:none;font-size:18px;cursor:pointer;color:var(--text2);">✕</button>
         </div>
+        <div id="auto-tabs" style="display:flex;border-bottom:2px solid var(--border);margin-bottom:12px;"></div>
         <div id="auto-opts" style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
-          ${st.full ? '' : `<div style="${row}">
+          <div style="${row}">
             ${optSel('auto-guide', '상품', [['1', '가이드_접수'], ['', '상품 유형 설정']])}
             ${optSel('auto-time', '시간대', [...(Object.keys(guideTimes).length ? [['cat', '분류별']] : []), ['own', '직접 설정'], ['none', '분할 안 함']])}
           </div>
           <details id="auto-times" style="margin-top:8px;font-size:12px;"><summary style="cursor:pointer;color:var(--text2);">시간대 보기·바꾸기</summary><div id="schedule-rows" style="margin-top:8px;"></div></details>
           <div id="schedule-editor-warn" style="font-size:11px;color:var(--danger);font-weight:600;margin-top:6px;display:none;"></div>
           <div id="auto-prods" style="margin-top:10px;padding:10px 12px;background:var(--bg);border:1px solid var(--border);border-radius:7px;"></div>
-          <div style="border-top:1px solid var(--border);margin:10px 0;"></div>`}
-          <div style="${row}">
-            ${sw('auto-adlog', '애드로그 등록', st.adlog)}
-            ${sw('auto-remember', '고른 분류 저장' + info('고른 분류 저장', '직접 고른 분류를 분류 설정에 저장', '다음부터 같은 키워드는 자동 분류'), st.remember)}
-            <button type="button" id="auto-edit" style="margin-left:auto;"></button>
-          </div>
         </div>
         <div style="overflow:auto;max-height:46vh;border:1px solid var(--border);border-radius:7px;">
-          <table id="auto-table" class="rex-preview-table" style="table-layout:fixed;min-width:${st.full ? 1070 : 860}px;"><thead><tr>${heads.map(([h, w]) => `<th style="width:${w}px;padding:9px 6px;">${h}</th>`).join('')}</tr></thead><tbody id="auto-rows"></tbody></table>
+          <table id="auto-table" class="rex-preview-table" style="table-layout:fixed;"><thead id="auto-head"></thead><tbody id="auto-rows"></tbody></table>
         </div>
         <div id="auto-notes" style="font-size:12px;color:var(--danger);white-space:pre-line;margin-top:10px;"></div>
         <div class="modal-footer" style="align-items:center;">
@@ -3575,7 +3568,7 @@ window.toggleProdPanel = function(e) {
       if (guideModeOn) return guideProdsFor(it.slot).map(p => p.name).join(', ') || '-';
       return mixText(autoMix.get(it.key) || []);
     };
-    // 풀스택 행 입력칸 — 값은 it.row.fsRaw(엑셀에 적는 모양), 검사는 fsRowOf
+    // 풀스택 행 입력칸 — 값은 it.slot.fsRaw(엑셀에 적는 모양), 검사는 fsRowOf
     const tuneList = k => (HI.FS_FORM_TUNE || []).find(([h]) => h.replace(/\s/g, '').includes(FS_TUNE_COLS[k]))?.[1] || [];
     const tuneShow = (k, v) => {   // 엑셀 값(줄임말·시간 숫자) → 양식 선택지 이름
       if (v == null || v === '') return '';
@@ -3583,9 +3576,9 @@ window.toggleProdPanel = function(e) {
       const code = x => FS_TUNE_OPTS[k].find(([re]) => re.test(x))?.[1];
       return tuneList(k).find(x => x === String(v).trim() || (code(x) && code(x) === code(String(v)))) || String(v);
     };
-    const fsSum = it => it.row.fsRaw.pairs.reduce((a, [, n]) => a + (Number(n) || 0), 0);
+    const fsSum = it => it.slot.fsRaw.pairs.reduce((a, [, n]) => a + (Number(n) || 0), 0);
     const fsCells = (it, i, edit) => {
-      const f = it.row.fsRaw, t = f.tune, custom = /직접/.test(t.timing) || ((t.from || t.to) && !t.timing);
+      const f = it.slot.fsRaw, t = f.tune, custom = /직접/.test(t.timing) || ((t.from || t.to) && !t.timing);
       const tuneSel = (k, label, blank) => `<select data-fs="${i}" data-k="${k}" aria-label="${label}" style="${boxS}width:100%;">${opts(tuneList(k), tuneShow(k, t[k]) || (blank ? '' : '방식대로'), blank)}</select>`;
       if (!edit) return [f.pairs.map(([n, q]) => `<div>${escProd(n)} ${escProd(q)}</div>`).join(''), f.kpd ? `${escProd(f.kpd)}개` : '전부',
         escProd(custom ? `${tuneShow('from', t.from)} ~ ${tuneShow('to', t.to)}` : tuneShow('timing', t.timing) || '방식대로'), escProd(tuneShow('dwell', t.dwell) || '방식대로'), escProd(tuneShow('focus', t.focus) || '방식대로')];
@@ -3598,18 +3591,23 @@ window.toggleProdPanel = function(e) {
         tuneSel('timing', '언제 오나', (t.from || t.to) && !t.timing ? '고르기' : '') + (custom ? `<div style="display:flex;align-items:center;gap:4px;margin-top:5px;">${tuneSel('from', '시작 시각', '시작')}~${tuneSel('to', '끝 시각', '끝')}</div>` : ''),
         tuneSel('dwell', '얼마나 머무나'), tuneSel('focus', '어디에 쓰나')];
     };
+    const mustEdit = chk => st.items.some(it => ![undefined, AUTO_RATIO_NEED].includes(chk.get(it).need));   // 표에서 고칠 게 남음
     st.paint = () => {
+      $('auto-tabs').innerHTML = st.kinds.map(k => `<button type="button" class="submit-tab${k === st.tab ? ' active' : ''}" data-kind="${escProd(k)}" aria-pressed="${k === st.tab}">${escProd(k)} ${st.items.filter(it => autoKind(it) === k).length}건 <span style="font-size:11px;"></span></button>`).join('');
       const check = st.stage === 'check', chk = check ? refresh() : null;
-      if (chk && st.items.some(it => chk.get(it).need && chk.get(it).need !== '상품 비율 확인')) st.edit = true;   // 고칠 게 남아 있으면 바로 고칠 수 있게
-      const edit = check && st.edit, pick = check && autoMix.size > 0;   // pick = 체크한 업체의 상품을 바꾸는 상태
-      if (!st.full) $('auto-table').classList.toggle('no-pick', !pick);
-      ov.querySelectorAll('.rx-tab').forEach(b => { b.disabled = st.stage === 'run' || st.stage === 'submit'; });
+      if (chk && mustEdit(chk)) st.edit = true;   // 고칠 게 남아 있으면 바로 고칠 수 있게
+      const busy = st.stage === 'run' || st.stage === 'submit', edit = check && st.edit, reward = st.tab === '리워드', full = st.tab === '풀스택', pick = check && reward && autoMix.size > 0;   // pick = 체크한 업체의 상품을 바꾸는 상태
+      $('auto-table').classList.toggle('no-pick', !full && !pick);
+      $('auto-table').style.minWidth = full ? '1070px' : '860px';
+      $('auto-head').innerHTML = `<tr>${heads().map(([h, w]) => `<th style="width:${w}px;padding:9px 6px;">${h}</th>`).join('')}</tr>`;
+      ov.querySelectorAll('.rx-tab').forEach(b => { b.disabled = busy; });
       $('auto-rows').innerHTML = st.items.map((it, i) => {
-        const r = it.row, ok = !it.err, fs = r.fsRaw ? fsCells(it, i, edit && ok) : null;
+        if (autoKind(it) !== st.tab) return '';
+        const r = it.slot, ok = !it.err, fs = r.fsRaw ? fsCells(it, i, edit && ok) : null;
         const td = html => `<td style="padding:9px 6px;vertical-align:top;overflow-wrap:anywhere;">${html}</td>`;
         const badge = r.yupflRatio ? HI.ratioBadgeHtml(r.yupflRatio) : '';
         return `<tr>${[
-          ...(st.full ? [] : [pick && ok && autoMix.has(it.key) ? `<input type="checkbox" data-sel="${i}" aria-label="${escProd(r.storeName)} 상품 바꾸기" ${st.sel.has(it.key) ? 'checked' : ''}>` : '']),
+          ...(full ? [] : [pick && ok && autoMix.has(it.key) ? `<input type="checkbox" data-sel="${i}" aria-label="${escProd(r.storeName)} 상품 바꾸기" ${st.sel.has(it.key) ? 'checked' : ''}>` : '']),
           `<div style="font-weight:600;">${escProd(r.storeName) || '-'}</div><div style="color:var(--text2);">${escProd(r.rankKeyword) || '-'}</div><div style="color:var(--text2);font-size:11px;">${escProd(r.mid) || '-'}</div>`,
           `<div style="font-weight:600;">일 ${r.dailyTarget ?? '-'}</div><div style="color:var(--text2);">${r.days ?? '-'}일</div><div style="color:var(--text2);">${escProd(r.startDate || '-')}</div>`,
           edit && ok ? `<select data-cat="${i}" aria-label="분류" style="${boxS}width:100%;${it.slot.category ? '' : warnS}">${opts(guideCats.map(x => x.name), it.slot.category, '분류 고르기')}</select>` : escProd(it.slot.category) || '-',
@@ -3619,8 +3617,9 @@ window.toggleProdPanel = function(e) {
           ...(fs ? fs.slice(1) : []),
           `<div data-st="${i}" style="font-weight:600;"></div>`].map(td).join('')}</tr>`;
       }).join('');
-      $('auto-opts').style.display = check ? '' : 'none';
-      if (!st.full) {
+      $('auto-common').style.display = check ? 'flex' : 'none';
+      $('auto-opts').style.display = check && reward ? '' : 'none';
+      if (reward) {
         $('auto-times').style.display = st.split ? '' : 'none';
         $('auto-guide').value = guideModeOn ? '1' : '';
         $('auto-time').value = !st.split ? 'none' : scheduleByCatDraft ? 'cat' : 'own';
@@ -3630,7 +3629,7 @@ window.toggleProdPanel = function(e) {
           const mixed = new Set(ss.map(it => mixText(autoMix.get(it.key)))).size > 1;
           $('auto-all').checked = !!can.length && can.every(it => st.sel.has(it.key));
           $('auto-prods').innerHTML = `<div style="display:flex;align-items:center;gap:14px;font-size:13px;margin-bottom:8px;min-height:34px;">
-              <b style="${!list || mixed ? 'color:#b45309;' : ''}">${!list ? '업체를 체크하면 상품을 바꿀 수 있음' : ss.length === 1 ? `${escProd(ss[0].row.storeName)} 상품` : `체크한 업체 ${ss.length}곳 상품${mixed ? ' (서로 다름 — 바꾸면 모두 같아짐)' : ''}`}</b>
+              <b style="${!list || mixed ? 'color:#b45309;' : ''}">${!list ? '업체를 체크하면 상품을 바꿀 수 있음' : ss.length === 1 ? `${escProd(ss[0].slot.storeName)} 상품` : `체크한 업체 ${ss.length}곳 상품${mixed ? ' (서로 다름 — 바꾸면 모두 같아짐)' : ''}`}</b>
               ${list ? optSel('auto-set', '상품 그룹', [['', '고르기'], ['cur', '현재 설정'], ...prodGroups.map(g => [g.id, g.name])]) : ''}
               <div style="margin-left:auto;text-align:right;white-space:nowrap;font-size:12px;"><b id="auto-pct"></b><div style="color:var(--text2);margin-top:2px;">이번 접수에만 적용</div></div></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;${list ? '' : 'opacity:.45;'}">${[...st.prodIds].map(id => (list || cur).find(p => p.id === id)).filter(Boolean).map(p => { const on = !!list && p.active; return `<div style="display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};border-radius:7px;background:#fff;font-size:12px;font-weight:600;color:${on ? 'var(--text)' : 'var(--text2)'};">
@@ -3642,7 +3641,7 @@ window.toggleProdPanel = function(e) {
       eb.className = st.edit ? 'btn-save' : 'btn-cancel';
       eb.textContent = st.edit ? '수정 완료' : '수정';
       $('auto-notes').textContent = st.notes.join('\n');
-      $('auto-x').style.display = st.stage === 'run' || st.stage === 'submit' ? 'none' : '';
+      $('auto-x').style.display = busy ? 'none' : '';
       $('auto-back').style.display = check ? '' : 'none';
       $('auto-retry').style.display = st.stage === 'done' && st.items.some(autoLeft) ? '' : 'none';
       refresh();
@@ -3653,11 +3652,18 @@ window.toggleProdPanel = function(e) {
       chk?.forEach((c, it) => { it.err = c.err || ''; });
       const put = (attr, i, text, color) => { const el = ov.querySelector(`[data-${attr}="${i}"]`); if (el) { el.textContent = text; if (color) el.style.color = color; } };
       st.items.forEach((it, i) => {
-        const c = chk?.get(it) || {}, r = it.row;
+        const c = chk?.get(it) || {}, r = it.slot;
         const text = !check ? it.st || (it.on ? '대기' : it.err ? `제외 · ${it.err}` : '제외') : c.err ? `제외 · ${c.err}` : c.need ? c.need : r.sameCount ? `준비됨 · 같은 캠페인 ${r.sameCount}개` : '준비됨';
         put('st', i, text, c.err || (!check && /실패|제외|없음|확인/.test(text)) ? 'var(--danger)' : it.on && c.need ? '#b45309' : /^준비|^✅/.test(text) ? 'var(--accent)' : 'var(--text2)');
         if (r.fsRaw) { const n = fsSum(it); put('sum', i, `합계 ${n.toLocaleString()} / ${(r.dailyTarget || 0).toLocaleString()}`, n === r.dailyTarget ? 'var(--accent2)' : 'var(--danger)'); }
         else put('prod', i, prodText(it));
+      });
+      st.kinds.forEach((k, i) => {   // 다른 탭에 남은 일도 보이게 — 시작 전 = 고칠 것, 끝난 뒤 = 안 된 것
+        const its = st.items.filter(it => autoKind(it) === k), out = its.filter(it => it.err).length;
+        const n = check ? its.filter(it => chk.get(it).need).length : st.stage === 'done' ? its.filter(it => it.on && !it.ok).length : 0;
+        const el = $('auto-tabs').children[i].querySelector('span');
+        el.textContent = [n && `확인 필요 ${n}`, out && `제외 ${out}`].filter(Boolean).join(' · ') || (check || st.stage === 'done' ? '✓' : '');
+        el.style.color = n ? '#b45309' : out ? 'var(--danger)' : 'var(--accent)';
       });
       if (selMix() && $('auto-pct')) { const n = mixSum(selMix()); $('auto-pct').textContent = `합계 ${n} / 100%`; $('auto-pct').style.color = n === 100 ? 'var(--accent2)' : 'var(--danger)'; }
       const go = $('auto-go');
@@ -3666,9 +3672,9 @@ window.toggleProdPanel = function(e) {
         st.ready = st.items.filter(it => it.on && !chk.get(it).err && !chk.get(it).need);
         const need = st.items.filter(it => it.on && chk.get(it).need).length;
         const badTime = st.split && $('schedule-editor-warn').style.display !== 'none';
-        $('auto-sum').innerHTML = `<b>${st.ready.length}건</b> 접수${cash ? ` · ${cash}` : ''}${need ? ` <span style="color:#b45309;font-weight:600;">· 고를 것 ${need}건</span>` : ''}`;
+        $('auto-sum').innerHTML = `<b>${st.ready.length}건</b> 접수${cash ? ` · ${cash}` : ''}${need ? ` <span style="color:#b45309;font-weight:600;">· 확인 필요 ${need}건</span>` : ''}`;
         go.disabled = !st.ready.length || !!need || badTime;
-        $('auto-edit').disabled = st.edit && st.items.some(it => chk.get(it).need && chk.get(it).need !== '상품 비율 확인');
+        $('auto-edit').disabled = st.edit && mustEdit(chk);
         $('auto-edit').style.opacity = $('auto-edit').disabled ? '.45' : '1';
       } else {
         const ok = st.items.filter(it => it.ok).length, all = st.items.filter(it => it.on).length;
@@ -3679,7 +3685,8 @@ window.toggleProdPanel = function(e) {
       go.style.opacity = go.disabled ? '.45' : '1';
       return chk;
     };
-    const setFs = d => (v, f = st.items[d.fs].row.fsRaw) => {
+    const setFs = (d, v) => {
+      const f = st.items[d.fs].slot.fsRaw;
       if (d.k === 'name') f.pairs[d.j][0] = v;
       else if (d.k === 'qty') f.pairs[d.j][1] = v;
       else if (d.k === 'kpd') f.kpd = v;
@@ -3688,7 +3695,7 @@ window.toggleProdPanel = function(e) {
     ov.oninput = e => {   // 숫자 칸 — 표를 다시 안 그림
       const t = e.target, d = t.dataset;
       if (t.type !== 'number') return;
-      if (d.fs) setFs(d)(t.value.trim());
+      if (d.fs) setFs(d, t.value.trim());
       else if (d.pick) st.items[d.pick].pick = t.value.trim();
       else if (d.pct) editMix(l => { l.find(p => p.id === d.pct).ratio = Math.max(0, Math.round(Number(t.value)) || 0); });
       else return;
@@ -3701,7 +3708,7 @@ window.toggleProdPanel = function(e) {
       else if (t.id === 'auto-all') { st.sel.clear(); if (t.checked) st.items.forEach(it => { if (autoMix.has(it.key) && !it.err) st.sel.add(it.key); }); }
       else if (d.cat) { st.items[d.cat].slot.category = t.value; st.items[d.cat].pick = ''; }
       else if (d.pick) st.items[d.pick].pick = t.value.trim();
-      else if (d.fs) setFs(d)(t.value);
+      else if (d.fs) setFs(d, t.value);
       else if (d.pon) editMix(l => { const p = l.find(x => x.id === d.pon); p.active = false; p.ratio = t.checked ? Math.max(0, 100 - mixSum(l)) : 0; p.active = t.checked; });
       else if (t.id === 'auto-time') { st.split = t.value !== 'none'; if (st.split) onScheduleByCatToggle(t.value === 'cat'); }
       else if (t.id === 'auto-adlog') st.adlog = t.checked;
@@ -3715,21 +3722,22 @@ window.toggleProdPanel = function(e) {
     $('auto-rows').onclick = e => {
       const b = e.target.closest('[data-plus],[data-del]');
       if (!b) return;
-      if (b.dataset.plus) st.items[b.dataset.plus].row.fsRaw.pairs.push(['', '']);
-      else st.items[b.dataset.del].row.fsRaw.pairs.splice(b.dataset.j, 1);
+      if (b.dataset.plus) st.items[b.dataset.plus].slot.fsRaw.pairs.push(['', '']);
+      else st.items[b.dataset.del].slot.fsRaw.pairs.splice(b.dataset.j, 1);
       st.paint();
     };
     $('auto-edit').onclick = () => { st.edit = !st.edit; st.paint(); };
-    if (!st.full) $('auto-times').addEventListener('click', () => setTimeout(() => { if (st.stage === 'check') st.paint(); }));   // 시간 추가·삭제 뒤 다시 검사
+    $('auto-tabs').onclick = e => { const b = e.target.closest('[data-kind]'); if (b) { st.tab = b.dataset.kind; st.paint(); } };
+    $('auto-times').addEventListener('click', () => setTimeout(() => { if (st.stage === 'check') st.paint(); }));   // 시간 추가·삭제 뒤 다시 검사
     $('auto-x').onclick = close;
     const back = tab => { close(); openKeywordModal(tab, st.items.map(it => it.key)); };
     $('auto-back').onclick = () => back('auto');
     ov.querySelectorAll('.rx-tab').forEach(b => b.onclick = () => back(b.dataset.tab));
     const start = items => {
-      const same = items.filter(it => it.row.sameCount).length, sites = [...new Set(items.map(it => noteRatio(it.slot)?.vendor || '비즈핏'))];
+      const same = items.filter(it => it.slot.sameCount).length, sites = [...new Set(items.map(it => noteRatio(it.slot)?.vendor || '비즈핏'))];
       const time = !sites.includes('비즈핏') ? '' : `\n· 시간대 ${!st.split ? '분할 안 함' : scheduleByCatDraft ? '분류별' : '직접 설정'}`;
-      const cash = autoCash(items);
-      if (!confirm(`${items.length}건을 접수까지 진행할까요?\n· ${sites.join('·')} 사이트에 실제 등록${cash ? `\n· ${cash}` : ''}${time}\n· 애드로그 ${st.adlog ? '켜짐' : '꺼짐'}${same ? `\n· 완전히 같은 캠페인 ${same}건은 각각 접수` : ''}`)) return;
+      const cash = autoCash(items), per = st.kinds.map(k => [k, items.filter(it => autoKind(it) === k).length]).filter(([, n]) => n);
+      if (!confirm(`${items.length}건을 접수까지 진행할까요?${per.length > 1 ? `\n· ${per.map(p => p.join(' ')).join(' · ')}` : ''}\n· ${sites.join('·')} 사이트에 실제 등록${cash ? `\n· ${cash}` : ''}${time}\n· 애드로그 ${st.adlog ? '켜짐' : '꺼짐'}${same ? `\n· 완전히 같은 캠페인 ${same}건은 각각 접수` : ''}`)) return;
       autoRun(st, items);
     };
     $('auto-go').onclick = () => {
@@ -3759,7 +3767,9 @@ window.toggleProdPanel = function(e) {
     const halt = () => items.filter(it => autoLeft(it) && !/^(키워드|접수|저장) 실패|^확인 필요/.test(it.st)).forEach(it => { it.st = '멈춤 — 접수 안 함'; });   // 이미 실패한 건은 그 사유 유지
     try {
       await autoKeywords(st, await autoSave(st, items));
-      if (!kfRun.stop) await autoSubmit(st, items.filter(it => it.got && allSlots.find(s => s._key === it.key)?.status === 'accepted'));
+      for (const full of [false, true]) {   // 풀스택은 플레이스 등록을 3분씩 기다릴 수 있어 나중에
+        if (!kfRun.stop) await autoSubmit(st, items.filter(it => it.got && !!it.slot.fsRaw === full && liveSlot(it.key)?.status === 'accepted'));
+      }
       if (kfRun.stop) halt();
     } catch (e) {
       console.error('자동 접수 오류:', e);
@@ -3777,9 +3787,9 @@ window.toggleProdPanel = function(e) {
       renderReceipts(false);
     }
     const bad = st.items.filter(it => !it.ok && (it.on || it.err));
-    const kinds = [...new Set(st.items.filter(it => it.row.yupflRatio).map(it => it.row.yupflRatio.vendor || '리워드'))].join('·');
+    const kinds = [...new Set(st.items.filter(it => it.slot.yupflRatio).map(it => it.slot.yupflRatio.vendor || '리워드'))].join('·');
     HI.notifyText([`🤖 자동 접수 결과 — ${st.agency}${kinds ? ` (${kinds})` : ''}`, `접수 완료 ${st.items.filter(it => it.ok).length}건 · 실패 ${bad.length}건`,
-      ...bad.slice(0, 20).map(it => `· ${it.row.storeName || '업체명 없음'}: ${it.st || it.err || '접수 안 함'}`), ...(bad.length > 20 ? [`외 ${bad.length - 20}건`] : []),
+      ...bad.slice(0, 20).map(it => `· ${it.slot.storeName || '업체명 없음'}: ${it.st || it.err || '접수 안 함'}`), ...(bad.length > 20 ? [`외 ${bad.length - 20}건`] : []),
       ...st.notes.slice(0, 5).map(n => `⚠️ ${n.replace(/\s*\n+\s*/g, ' ').slice(0, 200)}`)].join('\n'));
   }
 
@@ -3788,46 +3798,47 @@ window.toggleProdPanel = function(e) {
     const picked = items.filter(it => it.askCat && it.slot.category);
     if (st.remember && picked.length) {
       const cats = (await HI.getKwCategories()).map(c => ({ name: c.name, keywords: Object.values(c.keywords || {}) }));
-      for (const it of picked) if (!HI.kwCategoryOf(it.row.rankKeyword, cats)) cats.find(c => c.name === it.slot.category)?.keywords.push(it.row.rankKeyword);
+      for (const it of picked) if (!HI.kwCategoryOf(it.slot.rankKeyword, cats)) cats.find(c => c.name === it.slot.category)?.keywords.push(it.slot.rankKeyword);
       try { await HI.saveKwCategories(cats); guideCats = cats; } catch (e) { st.notes.push('분류 저장 실패: ' + e.message); }
     }
     const saved = await Promise.all(items.map(async it => {
-      const live = allSlots.find(s => s._key === it.key), up = live?.autoFail ? { autoFail: null } : {};   // 다시 도는 동안은 대기로
-      for (const k of ['category', ...(it.row.fsRaw ? ['fullstackFix', 'fullstackTune', 'fullstackKwPerDay'] : [])]) {
+      const live = liveSlot(it.key), up = live?.autoFail ? { autoFail: null } : {};   // 다시 도는 동안은 대기로
+      for (const k of ['category', ...(it.slot.fsRaw ? ['fullstackFix', 'fullstackTune', 'fullstackKwPerDay'] : [])]) {
         if (JSON.stringify(it.slot[k] || null) !== JSON.stringify(live?.[k] || null)) up[k] = it.slot[k] || null;
       }
       if (!Object.keys(up).length) return it;
-      try { await HI.updateCampaign(it.key, up); updateLocalSlot(it.key, up); return it; }
+      try { await patchSlot(it.key, up); return it; }
       catch (e) { it.st = '저장 실패: ' + (e.message || e); }
     }));
     return saved.filter(Boolean);
   }
 
   async function autoKeywords(st, items) {
-    const live = it => allSlots.find(s => s._key === it.key), byMid = new Map();
+    const byMid = new Map();
     for (const it of items) {
       if (it.got) continue;   // '남은 건 다시' — 키워드는 이미 찾음
       // 창을 연 사이 다른 사람이 접수했을 수 있어 최신 상태로 확인 — 두 번 접수 방지
-      const s = live(it), now = await HI.getCampaign(it.key).catch(() => null);
+      const s = liveSlot(it.key), now = await HI.getCampaign(it.key).catch(() => null);
       if (!now) { it.st = '확인 필요 — 상태를 못 읽음'; continue; }
       if (s?.status !== 'pending' || now.status !== 'pending') { it.st = '확인 필요 — 이미 대기 상태가 아님'; it.tried = it.skip = true; continue; }
-      if (noteRatio(s)?.vendor === '부산') { await HI.updateCampaign(s._key, { status: 'accepted' }); updateLocalSlot(s._key, { status: 'accepted' }); it.got = true; it.st = '키워드 필요 없음'; continue; }
-      if (!byMid.has(s.mid)) byMid.set(s.mid, []);
-      byMid.get(s.mid).push(it); it.st = '키워드 차례 기다림';
+      if (noteRatio(s)?.vendor === '부산') { await patchSlot(s._key, { status: 'accepted' }); it.got = true; it.st = '키워드 필요 없음'; continue; }
+      const useGuide = guideModeOn || !!it.slot.fsRaw, k = `${s.mid}|${useGuide}`;   // 풀스택은 상품 설정과 상관없이 가이드 기준 키워드
+      if (!byMid.has(k)) byMid.set(k, { mid: s.mid, useGuide, its: [] });
+      byMid.get(k).its.push(it); it.st = '키워드 차례 기다림';
     }
     st.paint();
     if (!byMid.size) return;
     const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules()]);
     let first = true;
-    for (const [mid, its] of byMid) {
-      const x = { mid, slots: its.map(live).filter(Boolean), res: '' };
+    for (const { mid, useGuide, its } of byMid.values()) {
+      const x = { mid, slots: its.map(it => liveSlot(it.key)).filter(Boolean), res: '' };
       let got = 'fail';
       for (let n = 1; n <= AUTO_KW_TRIES && got === 'fail'; n++) {
         const show = () => { its.forEach(it => { it.st = `${n > 1 ? `[${n}/${AUTO_KW_TRIES}] ` : ''}${x.res}`; }); st.paint(); };
         if (!first) { x.res = '차단 방지 대기(15초)'; show(); await kfSleep(15000, kfRun.ac); }
         first = false;
         if (kfRun.stop) return;
-        got = await kfFind(x, saved || j?.rules || null, guideModeOn, show);
+        got = await kfFind(x, saved || j?.rules || null, useGuide, show);
         if (got === 'stop') return;
       }
       its.forEach(it => {
@@ -3844,7 +3855,7 @@ window.toggleProdPanel = function(e) {
     for (let n = 1; todo.length; n++) {
       kwAFixedOn = st.split;   // 분할 적용 때와 같은 키워드 배분으로 검사
       todo = todo.filter(it => {
-        const s = allSlots.find(x => x._key === it.key), d = computeSubmitData([s]);
+        const s = liveSlot(it.key), d = computeSubmitData([s]);
         const err = autoRowErr(st, s) || (validateNormalRowsForSubmit(flattenScheduleRows(d)) ? '상품에 나눌 키워드 부족' : d.fullstackRows[0]?.err || '');
         if (err) it.st = '접수 실패 — ' + err;
         return !err;
@@ -3865,7 +3876,7 @@ window.toggleProdPanel = function(e) {
   // 접수 확인 팝업을 열고 탭마다 '접수 신청'을 차례로 누름. 반환 = 풀스택 '등록중'(아직 접수 전, 잠시 뒤 다시)인 건
   async function autoSubmitOnce(st, items) {
     const draft = { rows: scheduleDraftRows, byCat: scheduleByCatDraft, cats: scheduleCatDraft };
-    const ov = await openSubmitModal(items.map(it => allSlots.find(s => s._key === it.key)));
+    const ov = await openSubmitModal(items.map(it => liveSlot(it.key)));
     try {
       if (!st.adlog) ov.querySelector('#adlog-auto-toggle').click();
       if (st.split && flattenScheduleRows(ov._data()).length) {
