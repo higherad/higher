@@ -2853,6 +2853,7 @@ window.toggleProdPanel = function(e) {
     x.res = `✅ A급 ${last.a.length} · B급 ${last.b.length} · C급 ${(last.c || []).length}`; x.on = false; paint();
     return 'ok';
   }
+  const liveSlot = key => allSlots.find(s => s._key === key);   // 실시간 갱신이 목록 객체를 새로 만들어 창을 열 때 잡아 둔 것은 옛 값
   const failWhy = res => `키워드 실패 — ${res.replace(/^실패: /, '')}`;
   async function kfStart(list, paint, runBtn) {
     const todo = list.filter(x => x.on);
@@ -2861,7 +2862,10 @@ window.toggleProdPanel = function(e) {
     if (!confirm(`대기 ${nSlots}건(MID ${todo.length}개) 키워드를 찾아 접수로 바꿀까요?\n· 한 건에 몇 분 걸림\n· 창을 닫으면 멈춤`)) return;
     kfRun = { ac: new AbortController(), stop: false };
     runBtn.textContent = '■ 멈춤'; todo.forEach(x => x.res = '대기'); paint();
-    await Promise.all(todo.flatMap(x => x.slots).filter(isFailed).map(s => markFailed(s._key, null)));   // 다시 도는 동안은 대기로
+    // 다시 도는 동안은 대기로 — 멈춰서 못 돌린 건은 끝에 원래 사유로 되돌림
+    const was = todo.flatMap(x => x.slots.map(s => liveSlot(s._key)).filter(s => s && isFailed(s)).map(s => ({ x, key: s._key, why: s.autoFail }))), tried = new Set();
+    await Promise.all(was.map(w => markFailed(w.key, null)));
+    const markPending = (key, why) => liveSlot(key)?.status === 'pending' && markFailed(key, why);   // 도는 사이 다른 데서 접수된 건은 뺌
     // 기준 = 저장 설정(없으면 등록툴 설정)
     const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules()]);
     const useGuide = guideModeOn;   // 실행 시작 때 가이드_접수 켜짐이면 MID마다 분류별 가이드 가능 키워드·업체명 거르기, 꺼짐이면 저장 설정 그대로
@@ -2874,9 +2878,11 @@ window.toggleProdPanel = function(e) {
       if (x !== todo[0]) { x.res = '차단 방지 대기(15초)'; paint(); await kfSleep(15000, kfRun.ac); if (kfRun.stop) { x.res = '멈춤'; break; } }
       const got = await kfFind(x, base, useGuide, paint);
       if (got === 'stop') break;
+      tried.add(x);
       if (got === 'ok') ok += x.n;
-      else await Promise.all(x.slots.map(s => markFailed(s._key, failWhy(x.res))));
+      else await Promise.all(x.slots.map(s => markPending(s._key, failWhy(x.res))));
     }
+    await Promise.all(was.filter(w => !tried.has(w.x)).map(w => markPending(w.key, w.why)));
     todo.forEach(x => { if (x.res === '대기') x.res = ''; });
     kfRun = null; runBtn.textContent = '실행'; paint();
     renderReceipts(false);
@@ -3750,24 +3756,26 @@ window.toggleProdPanel = function(e) {
     const realAlert = window.alert;
     window.alert = m => { if (!st.notes.includes(String(m))) st.notes.push(String(m)); };   // 알림창이 뜨면 사람이 닫을 때까지 멈추므로 결과 화면에 모음
     window.addEventListener('beforeunload', autoLeave);
+    const halt = () => items.filter(it => autoLeft(it) && !/^(키워드|접수|저장) 실패|^확인 필요/.test(it.st)).forEach(it => { it.st = '멈춤 — 접수 안 함'; });   // 이미 실패한 건은 그 사유 유지
     try {
       await autoKeywords(st, await autoSave(st, items));
       if (!kfRun.stop) await autoSubmit(st, items.filter(it => it.got && allSlots.find(s => s._key === it.key)?.status === 'accepted'));
-      if (kfRun.stop) items.filter(autoLeft).forEach(it => { it.st = '멈춤 — 접수 안 함'; });
+      if (kfRun.stop) halt();
     } catch (e) {
       console.error('자동 접수 오류:', e);
       st.notes.push('자동 접수가 중간에 멈췄습니다: ' + (e.message || e));
       items.filter(it => it.st === '접수 중…').forEach(it => { it.st = "확인 필요 — 목록에서 '접수 신청'으로 확인"; });
+      halt();
     } finally {
+      // 끝났는데 안 된 건은 목록에 '실패'로 — 다른 PC에서 도는 중인 건과 구분(다 적은 뒤 끝난 화면으로). skip·키워드 찾는 사이 상태가 바뀐 건 = 다른 사람이 먼저 처리
+      // 인터넷이 끊기면 저장이 안 끝나므로 10초까지만 기다림
+      await Promise.race([kfSleep(10000, new AbortController()), Promise.all(items.filter(it => !it.ok && !it.skip && (it.got || liveSlot(it.key)?.status === 'pending')).map(it => markFailed(it.key, it.st || '접수 안 함')))]);
       window.alert = realAlert;
       window.removeEventListener('beforeunload', autoLeave);
       kfRun = null; kwAFixedOn = false;
       st.stage = 'done'; st.paint();
       renderReceipts(false);
     }
-    // 끝났는데 안 된 건은 목록에 '실패'로 — 다른 PC에서 도는 중인 건과 구분. skip = 다른 사람이 먼저 처리한 건
-    await Promise.all(items.filter(it => !it.ok && !it.skip).map(it => markFailed(it.key, it.st || '접수 안 함')));
-    renderReceipts(false);
     const bad = st.items.filter(it => !it.ok && (it.on || it.err));
     const kinds = [...new Set(st.items.filter(it => it.row.yupflRatio).map(it => it.row.yupflRatio.vendor || '리워드'))].join('·');
     HI.notifyText([`🤖 자동 접수 결과 — ${st.agency}${kinds ? ` (${kinds})` : ''}`, `접수 완료 ${st.items.filter(it => it.ok).length}건 · 실패 ${bad.length}건`,
@@ -3803,7 +3811,7 @@ window.toggleProdPanel = function(e) {
       const s = live(it), now = await HI.getCampaign(it.key).catch(() => null);
       if (!now) { it.st = '확인 필요 — 상태를 못 읽음'; continue; }
       if (s?.status !== 'pending' || now.status !== 'pending') { it.st = '확인 필요 — 이미 대기 상태가 아님'; it.tried = it.skip = true; continue; }
-      if (noteRatio(s)?.vendor === '부산') { it.got = true; await HI.updateCampaign(s._key, { status: 'accepted' }); updateLocalSlot(s._key, { status: 'accepted' }); it.st = '키워드 필요 없음'; continue; }
+      if (noteRatio(s)?.vendor === '부산') { await HI.updateCampaign(s._key, { status: 'accepted' }); updateLocalSlot(s._key, { status: 'accepted' }); it.got = true; it.st = '키워드 필요 없음'; continue; }
       if (!byMid.has(s.mid)) byMid.set(s.mid, []);
       byMid.get(s.mid).push(it); it.st = '키워드 차례 기다림';
     }
