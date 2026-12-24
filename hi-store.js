@@ -84,7 +84,7 @@ const P = {
   kwCategories:   `${ROOT}/kw_categories`,  // 순위키워드 분류 [{name, keywords:[...]}] — 접수 시 캠페인 category로 저장
   npRules:        `${ROOT}/np_rules`,       // 키워드 찾기 설정(직원 공용 1벌, 없으면 등록툴 기본값)
   planB:          `${ROOT}/planb`,          // Plan-B 설정 {enabled, excludeWords:[...]} — google-pipeline planb.py가 읽음
-  rankBase:       `${ROOT}/rank_base`,       // MID별 시작일 기준순위 {date, rank} — google-pipeline이 14시에 통째로 저장
+  rankBase:       `${ROOT}/rank_base`,       // MID별 시작일 기준순위 {date, rank} — google-pipeline이 15시에 통째로 저장
   pipeline:       `${ROOT}/pipeline`,
   claims:         `${ROOT}/claims`,
   chargeClaims:   `${ROOT}/charge_claims`,
