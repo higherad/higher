@@ -293,12 +293,23 @@ async function readCampaign(key) {
 // 한 번의 update로(둘 다 되거나 둘 다 안 됨). 키워드 필드는 campaign_keywords로 보냄.
 // ponytail: 이동은 읽기→쓰기 사이에 다른 세션이 같은 캠페인 필드를 바꾸면 그 변경이 덮일 수 있음(수백 ms 창).
 //           실제로 겹치면 runTransaction(캠페인 단위)로 교체.
+// 자동 접수 중 표시(autoRun {id: 실행 번호, at: 마지막 신호}) — status는 대기·접수 그대로. 도는 동안 그 탭 말고는 저장을 막음.
+// 신호가 AUTO_TTL_MS 넘게 없으면(PC 꺼짐·탭 닫힘) 'lost' = 잠금이 풀리고 화면엔 실패로 보임
+const AUTO_TTL_MS = 12 * 60 * 1000;
+let myAutoRun = null;
+const isWaiting = status => status === 'pending' || status === 'accepted';
+const autoState = s => !s?.autoRun || !isWaiting(s.status) ? '' : Date.now() - Date.parse(s.autoRun.at) < AUTO_TTL_MS ? 'run' : 'lost';
+
 async function writeCampaign(key, patch, cur = null) {
   const { kw, rest } = splitKw(patch);
+  if (!cur && (Object.keys(rest).length || Object.keys(kw).length)) cur = await readCampaign(key);
+  const mine = !!myAutoRun && cur?.data.autoRun?.id === myAutoRun;
+  if (!mine && autoState(cur?.data) === 'run') throw new Error('자동 접수가 진행 중인 캠페인이라 바꿀 수 없습니다. 끝난 뒤 다시 해 주세요.');
+  if ('status' in rest && rest.autoRun === undefined && !(mine && isWaiting(rest.status))) rest.autoRun = null;
   if ('status' in rest && rest.autoFail === undefined) rest.autoFail = null;   // 상태가 바뀌면 '실패' 표시(접수관리 isFailed)는 지움
   const updates = {};
   if (Object.keys(rest).length) {
-    const found = cur || await readCampaign(key);
+    const found = cur;
     if (!found) throw new Error(`없는 캠페인입니다 (${key})`);
     // 분류 = 접수·승인될 때 비어 있으면, 또는 순위키워드를 고치면 지금 설정으로 다시(못 찾으면 기존 분류 유지)
     const kwChanged = rest.rankKeyword !== undefined && rest.rankKeyword !== found.data.rankKeyword;
@@ -621,6 +632,10 @@ const HI = {
   },
   // 필드 수정·상태 변경 공용. 키워드 필드(searchKeyword·yupflKeyword·splitKeywords)도 그대로 넘기면 됨
   updateCampaign(key, patch) { return writeCampaign(key, patch); },
+  // 자동 접수 표시 — 시작할 때 autoOwn(번호) 뒤 캠페인마다 autoRun 저장, 도는 동안 autoBeat, 끝나면 autoRun: null 저장(그 번호를 가진 탭만 됨)
+  autoState,
+  autoOwn(id) { myAutoRun = id; },
+  autoBeat(keys) { const at = nowIso(); return update(ref(db), Object.fromEntries(keys.map(k => [`${P.live}/${k}/autoRun/at`, at]))); },
   approve(key, extra = {}) { return writeCampaign(key, { status: 'active', ...extra }); },
   async trash(key) {
     const cur = await readCampaign(key);

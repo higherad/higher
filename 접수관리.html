@@ -239,7 +239,7 @@
 
 <style>
   /* 상단 카드 — 가운데 정렬 6칸 */
-  #receipt-stat-bar { display:grid; grid-template-columns:repeat(6,1fr); gap:10px; margin-bottom:16px; }
+  #receipt-stat-bar { display:grid; grid-template-columns:repeat(7,1fr); gap:10px; margin-bottom:16px; }
   #receipt-stat-bar .rc-stat { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
   #receipt-stat-bar .rc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #receipt-stat-bar .rc-val { font-size:22px; font-weight:800; line-height:1; }
@@ -249,6 +249,7 @@
 </style>
 <div id="receipt-stat-bar">
   <div class="rc-stat" onclick="filterByCard('pending')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">대기</div><div class="rc-val" id="stat-pending" style="color:#b45309">-</div></div>
+  <div class="rc-stat" onclick="filterByCard('auto')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">자동</div><div class="rc-val" id="stat-auto" style="color:#6d28d9">-</div></div>
   <div class="rc-stat" onclick="filterByCard('failed')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">실패</div><div class="rc-val" id="stat-failed" style="color:#dc2626">-</div></div>
   <div class="rc-stat" onclick="filterByCard('accepted')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">접수</div><div class="rc-val" id="stat-accepted" style="color:#1d4ed8">-</div></div>
   <div class="rc-stat" onclick="filterByCard('active')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">승인</div><div class="rc-val" id="stat-active" style="color:var(--accent)">-</div></div>
@@ -307,6 +308,7 @@
   <select id="filter-status" onchange="renderReceipts()">
     <option value="">전체 상태</option>
     <option value="pending">대기</option>
+    <option value="auto">자동</option>
     <option value="failed">실패</option>
     <option value="accepted">접수</option>
     <option value="split">분할</option>
@@ -521,14 +523,19 @@ window.toggleProdPanel = function(e) {
     force_stopped: '<span class="status-badge s-expired" style="background:#fee2e2;color:#b91c1c;">강제종료</span>',
   };
   // '실패' = 자동 접수·키워드 찾기가 끝났는데 안 된 대기·접수 건. 저장 상태(status)는 그대로라 기능은 대기·접수와 같고 화면에만 실패로 보임(autoFail = 사유)
-  const isFailed = s => !!s.autoFail && (s.status === 'pending' || s.status === 'accepted');
+  const AUTO_LOST = "자동 접수가 중간에 끊김 — '접수 신청'으로 접수됐는지 확인";
+  const isFailed = s => (!!s.autoFail || HI.autoState(s) === 'lost') && (s.status === 'pending' || s.status === 'accepted');
+  // '자동' = 자동 접수가 도는 중인 대기·접수 건 — 끝날 때까지 이 목록의 기능을 막음(저장은 hi-store writeCampaign이 막음)
+  const isAuto = s => HI.autoState(s) === 'run';
+  const viewStatus = s => isAuto(s) ? 'auto' : isFailed(s) ? 'failed' : s.status;
   const markFailed = async (key, why) => {
     try { await patchSlot(key, { autoFail: why }); }
     catch (e) { console.error('실패 표시 저장 실패:', key, e); }
   };
   // 상태 배지 — 옛 재접수 기록(isRequeue, 정산 제외)은 '재접수 | 상태'(색은 그 상태 색)
   const statusBadge = s => {
-    if (isFailed(s)) return `<span class="status-badge" style="background:#fee2e2;color:#b91c1c;">실패</span><div style="font-size:10px;color:#b91c1c;margin-top:3px;white-space:normal;">${escProd(s.autoFail)}</div>`;
+    if (isAuto(s)) return '<span class="status-badge" style="background:#ede9fe;color:#6d28d9;" title="자동 접수 중 — 끝날 때까지 바꿀 수 없음">자동</span>';
+    if (isFailed(s)) return `<span class="status-badge" style="background:#fee2e2;color:#b91c1c;">실패</span><div style="font-size:10px;color:#b91c1c;margin-top:3px;white-space:normal;">${escProd(s.autoFail || AUTO_LOST)}</div>`;
     const html = stMap[s.status] || s.status;
     return s.isRequeue && stMap[s.status]
       ? html.replace('<span ', '<span title="· 정산 제외" ').replace(/>([^<]+)<\/span>$/, '>재접수 | $1</span>') : html;
@@ -688,7 +695,7 @@ window.toggleProdPanel = function(e) {
     const splitFilter = document.getElementById('filter-split').value;
     return allSlots.filter(s => {
       if (s.status === 'deleted') return false;
-      if (status && (isFailed(s) ? 'failed' : s.status) !== status) return false;
+      if (status && viewStatus(s) !== status) return false;
       if (gradeFilter && !matchGrade(s, gradeFilter)) return false;
       if (splitFilter && ratioLabelOf(s) !== splitFilter) return false;
       if (kwTerms.length && !kwTerms.some(t => [s.agencyId,s.userId,s.storeName,s.mid].some(v=>(v||'').toLowerCase().includes(t)))) return false;
@@ -774,8 +781,9 @@ window.toggleProdPanel = function(e) {
     }
     const all      = getFiltered();
     filteredAll    = all;
-    const pending  = allSlots.filter(s => s.status === 'pending' && !isFailed(s)).length;
-    const accepted = allSlots.filter(s => s.status === 'accepted' && !isFailed(s)).length;
+    const pending  = allSlots.filter(s => viewStatus(s) === 'pending').length;
+    const accepted = allSlots.filter(s => viewStatus(s) === 'accepted').length;
+    document.getElementById('stat-auto').textContent     = allSlots.filter(isAuto).length.toLocaleString();
     document.getElementById('stat-failed').textContent   = allSlots.filter(isFailed).length.toLocaleString();
     const active   = allSlots.filter(s => s.status === 'active').length;
     document.getElementById('stat-pending').textContent  = pending.toLocaleString();
@@ -797,7 +805,7 @@ window.toggleProdPanel = function(e) {
     } else {
       body.innerHTML = page.map((s,i) => `
         <tr>
-          <td><input type="checkbox" class="row-check" data-key="${s._key}"></td>
+          <td><input type="checkbox" class="row-check" data-key="${s._key}" ${isAuto(s) ? 'disabled title="자동 접수 중"' : ''}></td>
           <td style="color:var(--text2)">${s.createdAt ? ymd(new Date(s.createdAt)) : '-'}</td>
           <td style="font-weight:600">${escProd(s.agencyId||'-')}</td>
           <td>${HI.ratioBadgeHtml(s.yupflRatio, s)}</td>
@@ -811,7 +819,7 @@ window.toggleProdPanel = function(e) {
           <td><strong>${s.dailyTarget ? s.dailyTarget.toLocaleString() : '-'}</strong>${HI.dailySplitHtml(s)}</td>
           <td>${statusBadge(s)}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span style="color:#b91c1c;font-size:10px;font-weight:600;" title="· 분할 예약 ${s.scheduleFailed}건 등록 실패&#10;· 그날 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:#fef2f2;color:#b91c1c;padding:2px 6px;font-size:10px;" title="· 비즈핏 캐시 차감 안 됨&#10;· 클릭하면 재시도" onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
           <td>
-            <div style="display:flex;gap:5px;justify-content:center;">
+            ${isAuto(s) ? '<span style="font-size:11px;color:#6d28d9;">자동 접수 중</span>' : `<div style="display:flex;gap:5px;justify-content:center;">
               <button class="action-btn" style="background:#f1f5f9;color:var(--text2);" onclick="viewDetail('${s._key}')">상세</button>
               ${s.status==='pending' ? `
                 <button class="action-btn" style="background:rgba(59,130,246,.15);color:#1d4ed8;" onclick="acceptOne('${s._key}')">접수</button>
@@ -824,9 +832,9 @@ window.toggleProdPanel = function(e) {
                 <button class="action-btn" style="background:rgba(245,158,11,.15);color:#b45309;" onclick="changeStatusTo('${s._key}','pending')">대기</button>
                 <button class="action-btn" style="background:rgba(59,130,246,.15);color:#1d4ed8;" onclick="acceptOne('${s._key}')">접수</button>
               ` : ''}
-            </div>
+            </div>`}
           </td>
-          <td><button class="action-btn" style="background:rgba(239,68,68,.1);color:#dc2626;font-weight:700;" onclick="deleteSlotRow('${s._key}')">✕</button></td>
+          <td><button class="action-btn" style="background:rgba(239,68,68,.1);color:#dc2626;font-weight:700;${isAuto(s) ? 'opacity:.35;cursor:not-allowed;' : ''}" ${isAuto(s) ? 'disabled' : ''} onclick="deleteSlotRow('${s._key}')">✕</button></td>
         </tr>`).join('');
     }
     renderPagination(all.length);
@@ -865,7 +873,7 @@ window.toggleProdPanel = function(e) {
   };
 
   window.toggleAll = function(cb) {
-    document.querySelectorAll('.row-check').forEach(c => c.checked = cb.checked);
+    document.querySelectorAll('.row-check:not(:disabled)').forEach(c => c.checked = cb.checked);
   };
 
   function getCheckedKeys() {
@@ -937,8 +945,10 @@ window.toggleProdPanel = function(e) {
   };
 
   // 상세 팝업의 키워드·블로그URL 입력칸 값이 바뀐 경우에만 저장 — acceptFromDetail/closeDetailModal 공용
+  // 반환 false = 상세를 열어 둔 사이 자동 접수가 시작돼 저장 안 함
   async function saveDetailFields(key) {
     const s0 = allSlots.find(x => x._key === key);
+    if (isAuto(s0)) { alert('자동 접수가 진행 중이라 상세에서 고친 내용은 저장하지 않았습니다.'); return false; }
     // 기본 필드(대행사/플레이스명/순위키워드/URL/MID/일목표/일수/단가/기간/메모) — 편집 가능
     const readField = (id, num) => {
       const el = document.getElementById(id);
@@ -1001,7 +1011,7 @@ window.toggleProdPanel = function(e) {
     const a = document.getElementById('detail-keyword-input')?.value || '';
     const b = document.getElementById('detail-keyword-b-input')?.value || '';
     const c = document.getElementById('detail-keyword-c-input')?.value || '';
-    await saveDetailFields(key);
+    if (await saveDetailFields(key) === false) return;
     const s = allSlots.find(x => x._key === key);
     if (s?.mid && (a.trim() || b.trim() || c.trim())) {
       // 시트 기입은 접수와 따로 — 실패해도 접수는 그대로, 알림만
@@ -1044,6 +1054,7 @@ window.toggleProdPanel = function(e) {
     if (_detailOpen) return;
     const s = allSlots.find(x => x._key === key);
     if (!s) return;
+    if (isAuto(s)) { alert('자동 접수가 진행 중인 캠페인입니다. 끝난 뒤 열어 주세요.'); return; }
     _detailOpen = true;
     try { await HI.ensureKeywords([s]); } catch (e) { _detailOpen = false; alert('키워드를 불러오지 못했습니다. 다시 시도해 주세요.\n' + e.message); return; }
     const kwAB = detailKwAB(s);
@@ -2740,7 +2751,7 @@ window.toggleProdPanel = function(e) {
     const byMid = new Map();
     // 비고가 부산이면 키워드가 필요 없어 키워드 찾기 탭에선 뺌
     const noKw = s => !auto && s.yupflRatio?.vendor === '부산';
-    allSlots.filter(s => s.status === 'pending' && s.mid && !noKw(s))
+    allSlots.filter(s => s.status === 'pending' && s.mid && !noKw(s) && !isAuto(s))
       .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
       .forEach(s => { const k = auto ? s._key : s.mid; if (!byMid.has(k)) byMid.set(k, []); byMid.get(k).push(s); });
     const list = [...byMid.values()].map(slots => ({ mid: slots[0].mid, slots, on: false, res: '' }));
@@ -2838,7 +2849,7 @@ window.toggleProdPanel = function(e) {
     if (useGuide) npDropName(last, [detail?.name, x.slots[0].storeName], detail || {});
     if (!last.rows.length) { x.res = `유효키워드 없음 — 전환 안 함${last.failed ? ` (조회 실패 ${last.failed}건)` : ''}`; paint(); return last.failed ? 'fail' : 'none'; }
     const a = last.a.join(','), b = last.b.join(','), c = (last.c || []).join(','), kw = joinAB(a, b);
-    const slots = x.slots.filter(s => liveSlot(s._key)?.status === 'pending');   // 도는 사이 다른 데서 바뀐 건 제외
+    const slots = x.slots.filter(s => { const l = liveSlot(s._key); return l?.status === 'pending' && (!isAuto(l) || l.autoRun.id === kfRun.id); });   // 도는 사이 다른 데서 바뀐 건 제외
     for (const s of slots) {
       const updates = { searchKeyword: kw, searchKeywordA: a || null, searchKeywordB: b || null, searchKeywordC: c || null, status: 'accepted' };
       await patchSlot(s._key, updates);
@@ -3765,7 +3776,11 @@ window.toggleProdPanel = function(e) {
 
   async function autoRun(st, items) {
     if (kfRun) return;
-    kfRun = { ac: new AbortController(), stop: false };
+    const id = Math.random().toString(36).slice(2);
+    kfRun = { ac: new AbortController(), stop: false, id };
+    HI.autoOwn(id);
+    const held = it => { const s = liveSlot(it.key); return s?.autoRun?.id === id && ['pending', 'accepted'].includes(s.status); };
+    const beat = setInterval(() => { const keys = items.filter(held).map(it => it.key); if (keys.length) HI.autoBeat(keys).catch(e => console.warn('자동 접수 신호 저장 실패:', e)); }, 240000);   // '자동' 잠금 유지(hi-store AUTO_TTL_MS 12분)
     st.stage = 'run'; st.notes = [];
     const realAlert = window.alert;
     window.alert = m => { if (!st.notes.includes(String(m))) st.notes.push(String(m)); };   // 알림창이 뜨면 사람이 닫을 때까지 멈추므로 결과 화면에 모음
@@ -3785,7 +3800,13 @@ window.toggleProdPanel = function(e) {
     } finally {
       // 끝났는데 안 된 건은 목록에 '실패'로 — 다른 PC에서 도는 중인 건과 구분(다 적은 뒤 끝난 화면으로). skip·키워드 찾는 사이 상태가 바뀐 건 = 다른 사람이 먼저 처리
       // 인터넷이 끊기면 저장이 안 끝나므로 10초까지만 기다림
-      await Promise.race([kfSleep(10000, new AbortController()), Promise.all(items.filter(it => !it.ok && !it.skip && (it.got || liveSlot(it.key)?.status === 'pending')).map(it => markFailed(it.key, it.st || '접수 안 함')))]);
+      await Promise.race([kfSleep(10000, new AbortController()), Promise.all(items.map(async it => {
+        const fail = !it.ok && !it.skip && (it.got || liveSlot(it.key)?.status === 'pending');
+        if (!fail && !held(it)) return;
+        try { await patchSlot(it.key, { autoRun: null, ...(fail ? { autoFail: it.st || '접수 안 함' } : {}) }); }
+        catch (e) { console.error('자동 접수 끝 표시 저장 실패:', it.key, e); }
+      }))]);
+      clearInterval(beat);
       window.alert = realAlert;
       window.removeEventListener('beforeunload', autoLeave);
       kfRun = null; kwAFixedOn = false;
@@ -3808,11 +3829,10 @@ window.toggleProdPanel = function(e) {
       try { await HI.saveKwCategories(cats); guideCats = cats; } catch (e) { st.notes.push('분류 저장 실패: ' + e.message); }
     }
     const saved = await Promise.all(items.map(async it => {
-      const live = liveSlot(it.key), up = live?.autoFail ? { autoFail: null } : {};   // 다시 도는 동안은 대기로
+      const live = liveSlot(it.key), up = { autoRun: { id: kfRun.id, at: new Date().toISOString() }, ...(live?.autoFail ? { autoFail: null } : {}) };   // 도는 동안은 '자동'(다른 PC에서 도는 중이면 저장이 막혀 빠짐)
       for (const k of ['category', ...(it.slot.fsRaw ? ['fullstackFix', 'fullstackTune', 'fullstackKwPerDay'] : [])]) {
         if (JSON.stringify(it.slot[k] || null) !== JSON.stringify(live?.[k] || null)) up[k] = it.slot[k] || null;
       }
-      if (!Object.keys(up).length) return it;
       try { await patchSlot(it.key, up); return it; }
       catch (e) { it.st = '저장 실패: ' + (e.message || e); }
     }));
@@ -3861,7 +3881,9 @@ window.toggleProdPanel = function(e) {
     for (let n = 1; todo.length; n++) {
       kwAFixedOn = st.split;   // 분할 적용 때와 같은 키워드 배분으로 검사
       todo = todo.filter(it => {
-        const s = liveSlot(it.key), d = computeSubmitData([s]);
+        const s = liveSlot(it.key);
+        if (s?.autoRun?.id !== kfRun.id) { it.st = '확인 필요 — 도는 사이 다른 곳에서 바뀜'; it.tried = it.skip = true; return false; }   // PC 절전 등으로 잠금이 풀린 사이
+        const d = computeSubmitData([s]);
         const err = autoRowErr(st, s) || (validateNormalRowsForSubmit(flattenScheduleRows(d)) ? '상품에 나눌 키워드 부족' : d.fullstackRows[0]?.err || '');
         if (err) it.st = '접수 실패 — ' + err;
         return !err;
@@ -3924,8 +3946,8 @@ window.toggleProdPanel = function(e) {
     const keySet = new Set(checkedKeys);
     // 체크박스로 직접 선택한 경우 — 승인(active)·대기(pending) 상태도 예외적으로 허용 (재등록 목적)
     const target = checkedKeys.length
-      ? allSlots.filter(s => keySet.has(s._key) && (s.status === 'accepted' || s.status === 'active' || s.status === 'pending'))
-      : filteredAll.filter(s => s.status === 'accepted');
+      ? allSlots.filter(s => keySet.has(s._key) && !isAuto(s) && (s.status === 'accepted' || s.status === 'active' || s.status === 'pending'))
+      : filteredAll.filter(s => s.status === 'accepted' && !isAuto(s));
     if (!target.length) { alert('접수 상태인 캠페인이 없습니다.\n승인·대기 건은 체크하면 등록됩니다.'); return; }
     openAdlogModal(target);
   };
@@ -4470,7 +4492,7 @@ window.toggleProdPanel = function(e) {
     const base   = checkedKeys.length ? allSlots.filter(s => keySet.has(s._key)) : filteredAll;
     // 체크 선택 시 active·split도 대상 포함(초기화 재진입용). 기본 동작은 accepted만.
     const allowedStatuses = checkedKeys.length ? ['accepted', 'active', 'split'] : ['accepted'];
-    const target = base.filter(s => allowedStatuses.includes(s.status));
+    const target = base.filter(s => allowedStatuses.includes(s.status) && !isAuto(s));
     if (!target.length) { alert('접수 상태인 캠페인이 없습니다.'); return; }
     if (target.some(s => !noteRatio(s))) { alert(NO_NOTE_MSG); return; }
     // 가이드_접수 켜짐 = 가이드로만 배분(상품 유형 설정 on/off 안 봄, 차감만 적용) — 가이드에서 행을 못 찾은 캠페인이 하나라도 있으면 막음
@@ -7855,7 +7877,7 @@ window.toggleProdPanel = function(e) {
     };
     // 키워드를 추가하면 분류가 빈 대기·접수·승인·분할 캠페인을 지금 설정으로 채움(이미 분류된 건은 그대로)
     const fillEmpty = async () => {
-      const todo = allSlots.filter(s => ['pending', 'accepted', 'active', 'split'].includes(s.status) && !s.category)
+      const todo = allSlots.filter(s => ['pending', 'accepted', 'active', 'split'].includes(s.status) && !s.category && !isAuto(s))
         .map(s => [s, HI.kwCategoryOf(s.rankKeyword, cats)]).filter(([, c]) => c);
       if (!todo.length) return;
       await Promise.all(todo.map(([s, category]) => HI.updateCampaign(s._key, { category }).then(() => { s.category = category; })));
