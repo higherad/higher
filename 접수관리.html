@@ -551,6 +551,7 @@ window.toggleProdPanel = function(e) {
   const CHARLIE_ADROLE = '100';
   // 델타도 찰리와 같은 위치저장(adrole=100)
   const DELTA_ADROLE = '100';
+  const TRAFFIC_ADROLE = '211'; // 일반·네이비(NP트래픽) — 초기화 취소 범위 지정용
 
   // ── 상세 팝업 잠금 (동시 편집 방지) ─────────────────────────
   const LOCK_TTL_MS    = 10 * 60 * 1000; // 10분 초과 잠금은 자동 무효
@@ -5214,8 +5215,10 @@ window.toggleProdPanel = function(e) {
       return out;
     }
 
-    function wireBizfitTabReset(btn, resetKeys, doneNames) {
-      let candidates = target.filter(s => resetKeys.has(s._key));
+    // legs: [[캠페인 키 Set, adrole]] — 비즈핏 취소를 이 탭 상품의 메뉴로만 한정(블로그 탭 = 델타 위치저장 + 네이비 트래픽)
+    function wireBizfitTabReset(btn, legs, doneNames) {
+      const adrolesOf = s => legs.filter(([keys]) => keys.has(s._key)).map(([, adrole]) => adrole);
+      let candidates = target.filter(s => adrolesOf(s).length);
       if (!candidates.length) { btn.style.display = 'none'; return; }
       btn.style.display = '';
       btn.disabled = false; btn.textContent = '초기화';
@@ -5246,32 +5249,35 @@ window.toggleProdPanel = function(e) {
         }
         candidates = candidates.filter(s => !busy.has(s._key));
 
-        const byAgency = new Map(); // agencyId -> Set(mid)
+        const byAgency = new Map(); // agencyId -> Map(adrole -> Set(mid))
         candidates.forEach(s => {
           if (!s.mid || splits.get(s._key)?.sent === 0) return; // 전송된 조각이 없으면 비즈핏에 취소할 게 없음
           const ag = s.agencyId || '';
-          if (!byAgency.has(ag)) byAgency.set(ag, new Set());
-          byAgency.get(ag).add(s.mid);
+          if (!byAgency.has(ag)) byAgency.set(ag, new Map());
+          const m = byAgency.get(ag);
+          adrolesOf(s).forEach(a => { if (!m.has(a)) m.set(a, new Set()); m.get(a).add(s.mid); });
         });
 
-        const okMids = new Set(), failMids = new Set();
+        const okMids = new Set(), failMids = new Set(); // `${adrole}|${mid}`
         const errors = [];
         try {
-          for (const [agencyId, midSet] of byAgency) {
+          for (const [agencyId, byAdrole] of byAgency) {
             const account = await fetchBizfitAccount(agencyId);
             if (!account || !account.id || !account.pw) {
               errors.push(`${agencyId || '(대행사 미지정)'}: 비즈핏 계정 정보 없음`);
               continue;
             }
-            try {
-              const res = await callBizfitCleanupCancel({ loginId: account.id, pwd: account.pw, domain: bizfitDomain(account), mids: [...midSet] });
-              if (!res.success) { errors.push(`${agencyId}: ${res.message || '실패'}`); continue; }
-              res.results.forEach(r => {
-                if (r.success) okMids.add(r.mid);
-                else { failMids.add(r.mid); errors.push(`${agencyId}/${r.mid}: ${r.message}`); }
-              });
-            } catch (e) {
-              errors.push(`${agencyId}: ${e.message}`);
+            for (const [adrole, midSet] of byAdrole) {
+              try {
+                const res = await callBizfitCleanupCancel({ loginId: account.id, pwd: account.pw, domain: bizfitDomain(account), adrole, mids: [...midSet] });
+                if (!res.success) { errors.push(`${agencyId}: ${res.message || '실패'}`); continue; }
+                res.results.forEach(r => {
+                  if (r.success) okMids.add(`${adrole}|${r.mid}`);
+                  else { failMids.add(`${adrole}|${r.mid}`); errors.push(`${agencyId}/${r.mid}: ${r.message}`); }
+                });
+              } catch (e) {
+                errors.push(`${agencyId}: ${e.message}`);
+              }
             }
           }
         } finally {
@@ -5282,7 +5288,7 @@ window.toggleProdPanel = function(e) {
         // 관리자가 비즈핏에서 직접 이미 지운 경우라 취소 시도 없이 로그만 지운다.
         let logOnlySlots = [];
         // 분할은 조각(광고)이 여러 개라 하나라도 취소 실패면 실패로 봄
-        const isOk = s => splits.get(s._key)?.sent === 0 || (okMids.has(s.mid) && !(splits.has(s._key) && failMids.has(s.mid)));
+        const isOk = s => splits.get(s._key)?.sent === 0 || adrolesOf(s).map(a => `${a}|${s.mid}`).every(k => okMids.has(k) && !(splits.has(s._key) && failMids.has(k)));
         const failedSlots = candidates.filter(s => s.mid && !isOk(s));
         if (failedSlots.length && confirm(`${failedSlots.length}건 취소 실패.${errors.length ? `\n${errors.join('\n')}` : ''}\n\n캠페인이 이미 지워졌다면 기록만 지울까요?\n· 재접수 시 중복 등록 주의`)) {
           logOnlySlots = failedSlots;
@@ -5483,20 +5489,20 @@ window.toggleProdPanel = function(e) {
       const tabDoneNames = rows => new Set(rows.map(r => r._doneKey || r.상품등급명));
       wireBizfitTabReset(
         overlay.querySelector('#reset-normal-btn'),
-        anyDoneOf(rowsBySlotOf(rowsOf(data.normalPlan)), '_normalSubmitted'),
+        [[anyDoneOf(rowsBySlotOf(rowsOf(data.normalPlan)), '_normalSubmitted'), TRAFFIC_ADROLE]],
         tabDoneNames(rowsOf(data.normalPlan)),
       );
       wireBizfitTabReset(
         overlay.querySelector('#reset-charlie-btn'),
-        anyDoneOf(rowsBySlotOf(rowsOf(data.charliePlan)), '_normalSubmitted'),
+        [[anyDoneOf(rowsBySlotOf(rowsOf(data.charliePlan)), '_normalSubmitted'), CHARLIE_ADROLE]],
         tabDoneNames(rowsOf(data.charliePlan)),
       );
       wireBizfitTabReset(
         overlay.querySelector('#reset-blog-btn'),
-        new Set([
-          ...anyDoneOf(rowsBySlotOf(rowsOf(data.deltaPlan)), '_normalSubmitted'),
-          ...anyDoneOf(rowsBySlotOf(rowsOf(data.navyPlan)), '_normalSubmitted'),
-        ]),
+        [
+          [anyDoneOf(rowsBySlotOf(rowsOf(data.deltaPlan)), '_normalSubmitted'), DELTA_ADROLE],
+          [anyDoneOf(rowsBySlotOf(rowsOf(data.navyPlan)), '_normalSubmitted'), TRAFFIC_ADROLE],
+        ],
         new Set([...tabDoneNames(rowsOf(data.deltaPlan)), ...tabDoneNames(rowsOf(data.navyPlan))]),
       );
       wireFullstackReset(overlay.querySelector('#reset-fullstack-btn'), data.fullstackRows.filter(r => r._fsSubmitted));
