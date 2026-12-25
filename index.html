@@ -45,8 +45,9 @@
 
     :root { --sidebar-w:208px; --sidebar-w-collapsed:64px; }
     aside { width:var(--sidebar-w); background:var(--sidebar); color:#fff; display:flex; flex-direction:column; position:fixed; height:100vh; z-index:100; transition:width .2s ease; overflow-x:hidden; }
-    .brand { padding:28px 16px 22px 20px; display:flex; align-items:center; justify-content:space-between; gap:8px; white-space:nowrap; }
-    .brand-logo { cursor:pointer; min-width:0; overflow:hidden; }
+    .brand { padding:22px 17px; white-space:nowrap; }
+    .brand-logo { display:flex; align-items:center; gap:10px; cursor:pointer; user-select:none; }
+    .brand-logo img { width:30px; height:30px; flex-shrink:0; }
     .brand-name { font-size:19px; font-weight:900; letter-spacing:-0.5px; }
     .brand-name span { color:var(--accent); }
     .brand-sub { font-size:10px; color:var(--muted); margin-top:3px; letter-spacing:2px; text-transform:uppercase; }
@@ -56,31 +57,45 @@
     .nav-item i[data-lucide] { width:16px; height:16px; flex-shrink:0; }
     .nav-item:hover { color:#fff; background:rgba(255,255,255,.06); }
     .nav-item.active { color:#fff; background:var(--accent); box-shadow:0 4px 12px rgba(16,185,129,.25); }
-    .nav-item .badge { margin-left:auto; background:var(--warn); color:#fff; font-size:10px; font-weight:700; padding:1px 6px; border-radius:10px; }
+    /* 배지 = 색 점 + 숫자, 점 색은 --c */
+    .nav-item .badge { --c:#fbbf24; margin-left:auto; display:inline-flex; align-items:center; gap:5px; color:#e2e8f0; font-size:12px; font-weight:600; line-height:1; font-variant-numeric:tabular-nums; }
+    .nav-item .badge::before { content:""; flex:none; width:6px; height:6px; border-radius:50%; background:var(--c); }
+    .nav-item .badge + .badge { margin-left:0; }
+    .nav-item.active .badge { color:#fff; }
     .sidebar-bottom { margin-top:auto; padding:14px 10px; border-top:1px solid rgba(255,255,255,.06); display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap; }
     .admin-info { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; min-width:0; overflow:hidden; }
     .admin-name { font-size:13px; font-weight:600; }
     .admin-role { font-size:11px; color:var(--muted); }
-    .btn-logout, .btn-collapse { display:flex; align-items:center; justify-content:center; padding:9px; border-radius:8px; cursor:pointer; color:var(--muted); transition:.2s; flex-shrink:0; }
-    .btn-logout:hover, .btn-collapse:hover { color:#fff; background:rgba(255,255,255,.06); }
+    .btn-logout { display:flex; align-items:center; justify-content:center; padding:9px; border-radius:8px; cursor:pointer; color:var(--muted); transition:.2s; flex-shrink:0; }
+    .btn-logout:hover { color:#fff; background:rgba(255,255,255,.06); }
 
     /* ── 사이드바 접기(데스크톱) ── */
     aside.collapsed { width:var(--sidebar-w-collapsed); }
-    aside.collapsed .brand-logo,
+    aside.collapsed .brand-text,
     aside.collapsed .nav-item .nav-text,
     aside.collapsed .admin-info { display:none; }
-    aside.collapsed .brand { padding:20px 0; justify-content:center; }
     /* 라벨 텍스트 대신 섹션 구분선만 남김(글자는 숨기고 위쪽 테두리만 남김) */
     aside.collapsed .nav-label { font-size:0; height:0; padding:8px 0 0; margin:8px 14px 0; border-top:1px solid rgba(255,255,255,.22); }
     aside.collapsed .nav-item { justify-content:center; padding:10px; position:relative; }
-    /* 접힌 상태에선 라벨 옆이 아니라 아이콘 위 우상단에 배지로 띄움 */
-    aside.collapsed .nav-item .badge + .badge { top:20px; }  /* 쇼핑 관리 = 접수·환불 요청 배지 2개 */
-    aside.collapsed .nav-item .badge { display:flex; position:absolute; top:4px; right:6px; margin-left:0; align-items:center; justify-content:center; min-width:14px; height:14px; padding:0 3px; font-size:9px; line-height:1; }
+    /* 접힌 상태에선 아이콘 위에 점만 — 건수는 메뉴 이름 말풍선이 보여 줌(배지 title이 겹쳐 뜨지 않게 pointer-events 끔) */
+    @media (min-width:769px) {
+      aside.collapsed .nav-item .badge { position:absolute; top:7px; right:8px; width:8px; height:8px; font-size:0; border-radius:50%; box-shadow:0 0 0 2px var(--sidebar); pointer-events:none; }
+      aside.collapsed .nav-item .badge::before { width:8px; height:8px; }
+      aside.collapsed .nav-item .badge + .badge { top:auto; bottom:7px; }  /* 쇼핑 관리 = 접수·환불 요청 배지 2개 */
+      aside.collapsed .nav-item.active .badge { box-shadow:0 0 0 2px var(--accent); }
+      aside.collapsed .nav-item.active .badge::before { background:#fff; }
+    }
     aside.collapsed .sidebar-bottom { justify-content:center; }
     aside.collapsed ~ main { margin-left:var(--sidebar-w-collapsed); }
-    /* lucide.createIcons()가 <i data-lucide>를 <svg>로 통째로 갈아치워서 <i> 셀렉터로는 못 잡음 — 버튼 자체를 돌림 */
-    .btn-collapse { transition:transform .2s ease, color .2s, background .2s; }
-    aside.collapsed .btn-collapse { transform:rotate(180deg); }
+    /* aside는 메뉴가 길면 스크롤되는 상자라 밖으로 나온 것이 잘림 — 접기 버튼·메뉴 이름 말풍선은 aside 밖에 fixed로 둠 */
+    .btn-collapse { position:fixed; top:25px; left:calc(var(--sidebar-w) - 14px); z-index:101; display:flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:2px solid var(--bg); border-radius:50%; background:var(--sidebar); color:#fff; cursor:pointer; transition:left .2s ease, background .2s; }
+    .btn-collapse:hover { background:var(--accent); }
+    /* lucide.createIcons()가 <i data-lucide>를 <svg>로 통째로 갈아치워서 <i> 셀렉터로는 못 잡음 */
+    .btn-collapse svg { width:14px; height:14px; transition:transform .2s ease; }
+    aside.collapsed ~ .btn-collapse { left:calc(var(--sidebar-w-collapsed) - 14px); }
+    aside.collapsed ~ .btn-collapse svg { transform:rotate(180deg); }
+    .nav-tip { position:fixed; z-index:101; transform:translateY(-50%); padding:6px 11px; border-radius:8px; background:var(--sidebar); color:#fff; font-size:12px; font-weight:600; white-space:nowrap; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,.2); }
+    .nav-tip[hidden] { display:none; }
 
     main { flex-grow:1; min-width:0; margin-left:var(--sidebar-w); padding:32px 36px; transition:margin-left .2s ease; }
     #content-area { animation:fadeIn .3s ease-out; }
@@ -167,10 +182,9 @@
       aside.open { transform:translateX(0); }
       /* 모바일은 접기 기능 대상 아님 — 항상 원래 너비로, 접기 버튼도 숨김 */
       aside.collapsed, aside.collapsed.open { width:var(--sidebar-w); }
-      aside.collapsed .brand-logo,
-      aside.collapsed .nav-item .nav-text, aside.collapsed .nav-item .badge,
+      aside.collapsed .brand-text,
+      aside.collapsed .nav-item .nav-text,
       aside.collapsed .admin-info { display:revert; }
-      aside.collapsed .brand { padding:28px 20px 22px; justify-content:space-between; }
       aside.collapsed .nav-label { font-size:10px; height:auto; padding:16px 10px 6px; margin:0; border-top:none; }
       aside.collapsed .nav-item { justify-content:flex-start; padding:10px 11px; }
       aside.collapsed .sidebar-bottom { justify-content:space-between; }
@@ -257,36 +271,38 @@
 <aside id="sidebar">
   <div class="brand">
     <div class="brand-logo" onclick="loadDashboard()">
-      <div class="brand-name">HIGHER <span>AD</span></div>
-      <div class="brand-sub">Admin Portal</div>
-    </div>
-    <div class="btn-collapse" onclick="toggleSidebarCollapse()" title="사이드바 접기/펼치기" aria-label="사이드바 접기/펼치기">
-      <i data-lucide="chevron-left" size="16"></i>
+      <img src="favicon.png" alt="">
+      <div class="brand-text">
+        <div class="brand-name">HIGHER <span>AD</span></div>
+        <div class="brand-sub">Admin Portal</div>
+      </div>
     </div>
   </div>
   <div class="nav-section">
     <div class="nav-label">Management</div>
-    <div class="nav-item" id="nav-slots"   onclick="loadPage('진행현황.html',this)" title="진행 현황"><i data-lucide="activity" size="16"></i><span class="nav-text"> 진행 현황</span></div>
-    <div class="nav-item" id="nav-pending" onclick="loadPage('접수관리.html',this)" title="접수 관리"><i data-lucide="inbox" size="16"></i><span class="nav-text"> 접수 관리</span><span class="badge" id="pending-badge" style="display:none">0</span></div>
-    <div class="nav-item" id="nav-shop" onclick="loadPage('쇼핑관리.html',this)" title="쇼핑 관리"><i data-lucide="shopping-bag" size="16"></i><span class="nav-text"> 쇼핑 관리</span><span class="badge" id="shop-wait-badge" style="display:none;background:#1d4ed8" title="접수(진행 전환 대기)">0</span><span class="badge" id="shop-refund-badge" style="display:none;margin-left:4px;background:var(--danger,#ef4444)" title="환불 요청">0</span></div>
+    <div class="nav-item" id="nav-slots"   onclick="loadPage('진행현황.html',this)" aria-label="진행 현황" data-tip="진행 현황"><i data-lucide="activity" size="16"></i><span class="nav-text"> 진행 현황</span></div>
+    <div class="nav-item" id="nav-pending" onclick="loadPage('접수관리.html',this)" aria-label="접수 관리" data-tip="접수 관리"><i data-lucide="inbox" size="16"></i><span class="nav-text"> 접수 관리</span><span class="badge" id="pending-badge" style="display:none">0</span></div>
+    <div class="nav-item" id="nav-shop" onclick="loadPage('쇼핑관리.html',this)" aria-label="쇼핑 관리" data-tip="쇼핑 관리"><i data-lucide="shopping-bag" size="16"></i><span class="nav-text"> 쇼핑 관리</span><span class="badge" id="shop-wait-badge" data-l="접수" style="display:none;--c:#60a5fa" title="접수(진행 전환 대기)">0</span><span class="badge" id="shop-refund-badge" data-l="환불" style="display:none;--c:#f87171" title="환불 요청">0</span></div>
     <div class="nav-label">Finance & Users</div>
-    <div class="nav-item" id="nav-settle"  onclick="loadPage('정산관리.html',this)" title="정산 관리"><i data-lucide="receipt" size="16"></i><span class="nav-text"> 정산 관리</span><span class="badge" id="settle-badge" style="display:none">0</span></div>
-    <div class="nav-item" id="nav-cost"    style="display:none" onclick="loadPage('지출관리.html',this)" title="지출 관리"><i data-lucide="wallet" size="16"></i><span class="nav-text"> 지출 관리</span></div>
-    <div class="nav-item" id="nav-users"   onclick="loadPage('회원관리.html',this)" title="회원 관리"><i data-lucide="users-round" size="16"></i><span class="nav-text"> 회원 관리</span></div>
+    <div class="nav-item" id="nav-settle"  onclick="loadPage('정산관리.html',this)" aria-label="정산 관리" data-tip="정산 관리"><i data-lucide="receipt" size="16"></i><span class="nav-text"> 정산 관리</span><span class="badge" id="settle-badge" style="display:none">0</span></div>
+    <div class="nav-item" id="nav-cost"    style="display:none" onclick="loadPage('지출관리.html',this)" aria-label="지출 관리" data-tip="지출 관리"><i data-lucide="wallet" size="16"></i><span class="nav-text"> 지출 관리</span></div>
+    <div class="nav-item" id="nav-users"   onclick="loadPage('회원관리.html',this)" aria-label="회원 관리" data-tip="회원 관리"><i data-lucide="users-round" size="16"></i><span class="nav-text"> 회원 관리</span></div>
     <div class="nav-label">Tools</div>
-    <div class="nav-item" id="nav-adclassify" onclick="loadPage('광고분류.html',this)" title="광고 분류"><i data-lucide="tags" size="16"></i><span class="nav-text"> 광고 분류</span></div>
-    <div class="nav-item" id="nav-rank" onclick="loadPage('순위조회.html',this)" title="순위 조회"><i data-lucide="trending-up" size="16"></i><span class="nav-text"> 순위 조회</span></div>
-    <div class="nav-item" id="nav-tool" onclick="window.open('https://higheradtool.kro.kr/','_blank')" title="도구 모음"><i data-lucide="wrench" size="16"></i><span class="nav-text"> 도구 모음</span></div>
+    <div class="nav-item" id="nav-adclassify" onclick="loadPage('광고분류.html',this)" aria-label="광고 분류" data-tip="광고 분류"><i data-lucide="tags" size="16"></i><span class="nav-text"> 광고 분류</span></div>
+    <div class="nav-item" id="nav-rank" onclick="loadPage('순위조회.html',this)" aria-label="순위 조회" data-tip="순위 조회"><i data-lucide="trending-up" size="16"></i><span class="nav-text"> 순위 조회</span></div>
+    <div class="nav-item" id="nav-tool" onclick="window.open('https://higheradtool.kro.kr/','_blank')" aria-label="도구 모음" data-tip="도구 모음"><i data-lucide="wrench" size="16"></i><span class="nav-text"> 도구 모음</span></div>
   </div>
   <div class="sidebar-bottom">
     <div class="admin-info">
       <div><div class="admin-name" id="sidebar-name">관리자</div><div class="admin-role" id="sidebar-role">Super Admin</div></div>
     </div>
-    <div class="btn-logout" onclick="doLogout()" title="로그아웃" aria-label="로그아웃">
+    <div class="btn-logout" onclick="doLogout()" aria-label="로그아웃" data-tip="로그아웃">
       <i data-lucide="log-out" size="15"></i>
     </div>
   </div>
 </aside>
+<button type="button" class="btn-collapse" onclick="toggleSidebarCollapse()" title="메뉴 접기/펼치기" aria-label="메뉴 접기/펼치기"><i data-lucide="chevron-left"></i></button>
+<div class="nav-tip" id="nav-tip" hidden></div>
 
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 
@@ -706,6 +722,22 @@
     const collapsed = document.getElementById('sidebar').classList.toggle('collapsed');
     localStorage.setItem('ha_sidebar_collapsed', collapsed ? '1' : '0');
   };
+
+  // 접힌 메뉴에 마우스를 올리면 이름과 배지 건수를 옆에 띄움(펼친 상태·모바일은 이름이 이미 보임)
+  {
+    const bar = document.getElementById('sidebar'), tip = document.getElementById('nav-tip');
+    const hide = () => { tip.hidden = true; };
+    bar.addEventListener('mouseover', e => {
+      const item = e.target.closest('[data-tip]');
+      if (!item || !bar.classList.contains('collapsed') || innerWidth <= 768) return hide();
+      const r = item.getBoundingClientRect();
+      const counts = [...item.querySelectorAll('.badge')].filter(b => b.style.display !== 'none').map(b => b.dataset.l ? ` · ${b.dataset.l} ${b.textContent}` : ` ${b.textContent}건`);
+      tip.textContent = item.dataset.tip + counts.join('');
+      tip.style.left = bar.getBoundingClientRect().right + 10 + 'px'; tip.style.top = r.top + r.height / 2 + 'px';
+      tip.hidden = false;
+    });
+    for (const type of ['mouseleave', 'click', 'scroll']) bar.addEventListener(type, hide);
+  }
 
   if (localStorage.getItem('ha_sidebar_collapsed') !== '0') {
     document.getElementById('sidebar').classList.add('collapsed');
