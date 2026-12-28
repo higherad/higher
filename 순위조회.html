@@ -60,7 +60,13 @@
   #rank-page .rr-pages { display:flex; justify-content:center; align-items:center; gap:12px; margin-top:14px; font-size:12px; color:var(--text2); }
   #rank-page .rr-pages button { border:1px solid var(--border); background:var(--field); border-radius:8px; padding:6px 12px; font:600 12px 'Pretendard',sans-serif; color:var(--text); cursor:pointer; }
   #rank-page .rr-pages button:disabled { opacity:.4; cursor:default; }
-  #rank-page .rr-pop { background:var(--card); border-radius:16px; padding:24px; width:640px; max-width:94vw; }
+  #rank-page .rr-pop { background:var(--card); border-radius:16px; padding:24px; width:640px; max-width:94vw; max-height:94vh; overflow-y:auto; overscroll-behavior:contain; }
+  #rank-page .rr-days { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:10px; }
+  #rank-page .rr-days > div { display:grid; grid-template-columns:1fr auto; align-items:baseline; background:var(--soft); border:1px solid transparent; border-radius:8px; padding:6px 9px; font-size:12px; }
+  #rank-page .rr-days small { grid-column:1/-1; font-size:11px; color:var(--text2); }
+  #rank-page .rr-days b { font-size:14px; }
+  #rank-page .rr-days .base { border-color:var(--mark); }
+  #rank-page .rr-days .base small { color:var(--marktext); font-weight:700; }
   #rank-page .rr-x { border:0; background:none; font-size:22px; color:var(--text2); cursor:pointer; line-height:1; }
 
   #rank-page .loading-wrap { display:flex; align-items:center; justify-content:center; height:200px; color:var(--muted); font-size:13px; gap:8px; }
@@ -73,6 +79,7 @@
     #rank-page .rr-list { grid-template-columns:minmax(0,1fr); }
     #rank-page .rr-filter input { margin-left:0; flex:1; min-width:0; }
     #rank-page .rr-kpi { grid-template-columns:1fr 1fr; gap:16px; }
+    #rank-page .rr-days { grid-template-columns:repeat(3,1fr); }
     #rank-page .rr-kpi > div + div { border:0; padding:0; }
     #rank-page .rr-box { padding:18px 16px; }
     #rank-page :is(.rr-chart svg, .rr-tag) { font-size:19px; }   /* 그래프가 화면 폭에 맞게 줄어드는 만큼 글자는 키움 */
@@ -233,12 +240,15 @@
     const start = Math.min(Math.max(0, dates.length - 14), x.base ? (dates.indexOf(x.base.date) + 1 || Infinity) - 1 : Infinity);
     const days = dates.slice(start), v = days.map(d => x.ranks[d] ?? null), known = v.filter(r => r != null), now = v.at(-1) ?? null, best = known.length ? Math.min(...known) : null;
     const base = x.base ? toRank(x.base.rank) : null;
+    const all = Object.keys(x.ranks).sort().reverse();   // 저장된 기록 전부, 최신순 — 변동은 바로 앞 기록과 비교
     const ov = document.createElement('div');
     ov.className = 'modal-overlay';
     ov.innerHTML = `<div class="rr-pop" role="dialog" aria-label="${esc(x.store)} 순위">
       <div style="display:flex;justify-content:space-between;gap:12px"><div><div class="rr-title">${esc(x.store)}</div><div class="rr-sub">${esc(x.agency)} · ${esc(x.keyword)} · MID ${esc(x.mid)}</div></div><button type="button" class="rr-x" aria-label="닫기">&times;</button></div>
       <div style="margin:18px 0">${chart(v, days, 640, x.base && { date: x.base.date, rank: base })}</div>
       <div class="rr-kpi"><div><small>${x.base ? '<i class="rr-dot"></i>' : ''}기준순위${x.base?.date ? ` (${esc(shortDate(x.base.date))})` : ''}</small><b>${text(base)}</b></div><div><small>${shortDate(days.at(-1))}</small><b>${text(now)}</b></div><div><small>최근 ${days.length}일 최고</small><b>${text(best)}</b></div><div><small>기준순위 대비</small><b>${diffHtml(base, now)}</b></div></div>
+      <div class="rr-sub" style="margin-top:20px"><b style="color:var(--text)">전체 순위</b> ${all.length}일</div>
+      <div class="rr-days">${all.map((d, i) => `<div${d === x.base?.date ? ' class="base"' : ''}><small>${shortDate(d)}${d === x.base?.date ? ' 기준' : ''}</small><b>${text(x.ranks[d])}</b>${i < all.length - 1 ? diffHtml(x.ranks[all[i + 1]], x.ranks[d]) : ''}</div>`).join('')}</div>
     </div>`;
     ov.onclick = e => { if (e.target === ov || e.target.closest('.rr-x')) ov.remove(); };
     root.appendChild(ov);
