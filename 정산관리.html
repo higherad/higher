@@ -24,8 +24,9 @@
   .agency-link:hover { color:var(--accent); }
   .paid-badge, .unpaid-badge { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; line-height:1.4; color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); white-space:nowrap; }   /* 접수관리 .status-badge와 같은 모양 */
   .paid-badge { --c:var(--accent); } .unpaid-badge { --c:var(--danger); }
-  .btn-refund   { background:rgba(239,68,68,.1); color:var(--danger); padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; margin-right:4px; }
-  .action-btn  { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; }
+  .action-btn { padding:4px 10px; border-radius:6px; border:none; font-size:11px; font-weight:600; cursor:pointer; }
+  .btn-tint, .btn-refund { color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); border:1px solid color-mix(in srgb, var(--c) 28%, var(--card)); border-radius:6px; font-weight:600; font-family:inherit; cursor:pointer; white-space:nowrap; }   /* 눌리는 옅은 색 버튼 = 배지와 같은 색 + 테두리, 색은 --c */
+  .btn-refund { --c:var(--danger); padding:4px 10px; font-size:11px; margin-right:4px; }
   .btn-toggle { transition: box-shadow .25s ease, background-color .25s ease, color .25s ease; }
   .empty-row td { height:200px; text-align:center; color:var(--muted); font-size:13px; }
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
@@ -640,7 +641,7 @@
         <td><input type="checkbox" class="settle-chk" data-snapkey="${snapKey}" ${selectedSnapKeys.has(snapKey)?'checked':''} onchange="onSettleChkChange(this)"></td>
         <td style="color:var(--text2);font-size:11px">${fmtDatetime(repTime)}</td>
         <td><span class="agency-link" onclick="openAgencyPopup(decodeURIComponent('${ea}'),decodeURIComponent('${eu}'))">${escProd(g.agencyId)}</span></td>
-        <td><button class="action-btn" style="background:#eff6ff;color:#1d4ed8" title="리워드·유입플 업체별 단가" onclick="openPricePopup(decodeURIComponent('${eu}'))">보기</button></td>
+        <td><button class="action-btn btn-tint" style="--c:var(--accepted)" title="리워드·유입플 업체별 단가" onclick="openPricePopup(decodeURIComponent('${eu}'))">보기</button></td>
         <td>${useSnap ? (savedSnap.slotCount||g.slots.length) : g.slots.length}건</td>
         <td><strong>${tot.toLocaleString()}</strong></td>
         <td style="font-weight:700;color:var(--accent)">${netAmt.toLocaleString()}원</td>

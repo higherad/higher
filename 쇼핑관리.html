@@ -94,8 +94,9 @@
   #shop-page .mid { color:var(--info); font-weight:600; } #shop-page .muted { color:#cbd5e1; }
   #shop-page .pill { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; line-height:1.4; color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); }   /* 접수관리 .status-badge와 같은 모양 */
   #shop-page .p-g { --c:var(--accent); } #shop-page .p-n { --c:var(--muted); } #shop-page .p-r { --c:var(--danger); } #shop-page .p-b { --c:var(--accepted); } #shop-page .p-rd { background:var(--danger); color:#fff; }
-  #shop-page .act { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; font-family:inherit; }
-  #shop-page .act-edit { background:#eff6ff; color:#1d4ed8; } #shop-page .act-del { background:#fef2f2; color:var(--danger); } #shop-page .act-ok { background:#ecfdf5; color:#059669; }
+  #shop-page .act { padding:4px 10px; border-radius:6px; border:none; font-size:11px; font-weight:600; cursor:pointer; font-family:inherit; }
+  #shop-page :is(.act-edit, .act-del, .act-ok) { color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); border:1px solid color-mix(in srgb, var(--c) 28%, var(--card)); border-radius:6px; font-weight:600; font-family:inherit; cursor:pointer; white-space:nowrap; }   /* 눌리는 옅은 색 버튼 = 배지와 같은 색 + 테두리, 색은 --c */
+  #shop-page .act-edit { --c:var(--accepted); } #shop-page .act-del { --c:var(--danger); } #shop-page .act-ok { --c:var(--accent); }
   #shop-page .act:disabled, #shop-page .btn-go:disabled { opacity:.5; cursor:default; }
   #shop-page .btn-go { padding:9px 20px; border:none; border-radius:7px; background:var(--accbg); color:#fff; font-weight:700; cursor:pointer; font-family:inherit; }
   #shop-page .btn-go:hover { background:var(--accbg2); }
@@ -416,7 +417,7 @@
       const from = range === '3d' ? to - 3 * DAY : range === '7d' ? to - 7 * DAY : null;
       const P = pts.map(([t, k]) => ({ t: t * 1000, k: Math.min(k, 101), raw: k })).filter(p => (from == null || p.t >= from) && p.t < to);
       m.querySelector('.rp-tabs').innerHTML = [['3d', '3일'], ['7d', '7일'], ['all', '전체']].map(([k, l]) =>
-        `<button data-r="${k}" style="padding:4px 10px;border-radius:6px;border:none;cursor:pointer;font-size:11px;font-weight:600;${k === range ? 'background:#f59e0b;color:#fff' : 'background:var(--border,#e5e7eb);color:inherit'}">${l}</button>`).join('');
+        `<button data-r="${k}" style="padding:4px 10px;border-radius:6px;border:none;cursor:pointer;font-size:11px;font-weight:600;${k === range ? 'background:var(--accbg);color:#fff' : 'background:var(--border,#e5e7eb);color:inherit'}">${l}</button>`).join('');
       const ks = P.map(p => p.k), has = ks.length > 0;
       const lo = has ? Math.min(...ks) : null, hi = has ? Math.max(...ks) : null, avg = has ? Math.floor(ks.reduce((a, b) => a + b, 0) / ks.length) : null;
       const W = 600, H = 220, L = 48, R = 18, T = 14, B = 22;
@@ -1042,7 +1043,7 @@
         <input class="cg-amt" type="text" inputmode="numeric" value="${groupAmt(g) || ''}" style="${inCss}" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
       </div>
       <div class="cg-st" style="font-size:12px;color:var(--danger);margin-bottom:12px;display:none"></div>
-      <div style="display:flex;gap:8px"><button class="cg-go" style="${btnCss('#4f46e5')}">충전</button><button class="cg-done" style="${btnCss('#64748b')}">완료</button></div>
+      <div style="display:flex;gap:8px"><button class="cg-go" style="${btnCss('var(--accbg)')}">충전</button><button class="cg-done" style="${btnCss('#64748b')}">완료</button></div>
     </div>`;
     document.body.appendChild(m);
     m.querySelector('.cg-amt').focus();

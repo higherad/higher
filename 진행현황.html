@@ -30,7 +30,8 @@
   #slots-page tbody td { padding:10px 8px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; white-space:nowrap; }
   #slots-page tbody tr:last-child td { border-bottom:none; }
   @media (hover:hover) { #slots-page tbody tr:hover { background:var(--soft); } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
-  .action-btn { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; }
+  .action-btn { padding:4px 10px; border-radius:6px; border:none; font-size:11px; font-weight:600; cursor:pointer; }
+  .btn-tint { color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); border:1px solid color-mix(in srgb, var(--c) 28%, var(--card)); border-radius:6px; font-weight:600; font-family:inherit; cursor:pointer; white-space:nowrap; }   /* 눌리는 옅은 색 버튼 = 배지와 같은 색 + 테두리, 색은 --c */
   .modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center; }
   .empty-row td { height:200px;text-align:center;color:var(--muted);font-size:13px; }
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
@@ -444,7 +445,7 @@
             <span style="font-size:11px;color:var(--muted);">${words.length}개 · 이 단어가 든 B급을 뺀 나머지 = D급</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">${words.length ? words.map((w, i) =>
-            `<span style="background:#eef2ff;color:#4338ca;border-radius:12px;padding:2px 8px;font-size:12px;">${esc(w)} <span data-rm="${i}" style="cursor:pointer;color:#94a3b8;">×</span></span>`).join('')
+            `<span class="status-badge s-wait" style="font-size:12px;">${esc(w)} <span data-rm="${i}" style="cursor:pointer;color:#94a3b8;">×</span></span>`).join('')
             : '<span style="font-size:11px;color:var(--muted);">제외 키워드 없음</span>'}</div>
           <div style="display:flex;gap:6px;">
             <input id="pb-new" placeholder="예) 가격, 위치 (쉼표로 여러 개)" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;">
@@ -687,7 +688,7 @@
             <span style="font-size:12px;color:var(--muted);">삭제 후 ${TRASH_DAYS}일간 보관 · 기간 만료 시 자동 영구삭제</span>
           </div>
           <div style="display:flex;gap:8px;">
-            <button onclick="emptyTrash()" style="padding:7px 14px;border:none;border-radius:6px;background:#ef4444;color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">전체 영구삭제</button>
+            <button onclick="emptyTrash()" style="padding:7px 14px;border:none;border-radius:6px;background:var(--danger);color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">전체 영구삭제</button>
             <button onclick="document.getElementById('trash-modal').remove()" style="padding:7px 14px;border:1px solid var(--border);border-radius:6px;background:var(--card);font-size:12px;cursor:pointer;font-family:inherit;">닫기</button>
           </div>
         </div>
@@ -752,8 +753,8 @@
               <td style="padding:10px;text-align:center;"><span class="${remCls}">${rem}일</span></td>
               <td style="padding:10px;text-align:center;">
                 <div style="display:flex;gap:5px;justify-content:center;">
-                  <button onclick="restoreFromTrash('${s._key}')" style="padding:4px 10px;border-radius:5px;border:none;font-size:11px;font-weight:600;cursor:pointer;background:rgba(16,185,129,.15);color:#059669;font-family:inherit;">복구</button>
-                  <button onclick="permanentDeleteFromTrash('${s._key}')" style="padding:4px 10px;border-radius:5px;border:none;font-size:11px;font-weight:600;cursor:pointer;background:rgba(239,68,68,.1);color:#dc2626;font-family:inherit;">영구삭제</button>
+                  <button onclick="restoreFromTrash('${s._key}')" class="action-btn btn-tint" style="--c:var(--accent)">복구</button>
+                  <button onclick="permanentDeleteFromTrash('${s._key}')" class="action-btn btn-tint" style="--c:var(--danger)">영구삭제</button>
                 </div>
               </td>
             </tr>`;

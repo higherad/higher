@@ -27,7 +27,8 @@
   .status-badge { display:inline-block; font-size:11px; font-weight:600; line-height:1.4; padding:2px 8px; border-radius:6px; white-space:nowrap; color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); }   /* 색은 --c 하나, 비율 배지(hi-store ratioBadgeHtml)와 같은 모양 */
   .s-pending { --c:var(--warn); } .s-accepted { --c:var(--accepted); } .s-active { --c:var(--accent); } .s-split { --c:var(--split); }
   .s-auto { --c:var(--daily); } .s-failed, .s-force { --c:var(--danger); } .s-expired { --c:var(--muted); }
-  .action-btn { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; transition:.15s; }
+  .action-btn { padding:4px 10px; border-radius:6px; border:none; font-size:11px; font-weight:600; cursor:pointer; transition:.15s; }
+  .btn-tint { color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); border:1px solid color-mix(in srgb, var(--c) 28%, var(--card)); border-radius:6px; font-weight:600; font-family:inherit; cursor:pointer; white-space:nowrap; }   /* 눌리는 옅은 색 버튼 = 배지와 같은 색 + 테두리, 색은 --c */
   .btn-approve { background:var(--accbg); color:#fff; }
   .btn-approve:hover { background:var(--accbg2); }
   .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:flex; align-items:center; justify-content:center; }
@@ -229,8 +230,7 @@
   .pm-btn-cancel:hover{border-color:var(--text2);}
   .pm-btn-save{padding:8px 16px;border:none;border-radius:7px;background:var(--info);color:white;cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;}
   .pm-btn-save:hover{background:var(--accbg);}
-  .pm-btn-del{padding:6px 12px;border:1px solid rgba(239,68,68,.25);border-radius:7px;background:rgba(239,68,68,.08);color:#ef4444;cursor:pointer;font-size:11px;font-family:inherit;font-weight:700;display:inline-flex;align-items:center;gap:5px;margin-right:auto;}
-  .pm-btn-del:hover{background:rgba(239,68,68,.18);}
+  .pm-btn-del{padding:6px 12px;font-size:11px;display:inline-flex;align-items:center;gap:5px;margin-right:auto;}
 </style>
 
 <style>
@@ -394,7 +394,7 @@
       </div>
     </div>
     <div class="prod-modal-footer">
-      <button class="pm-btn-del" id="pm-del-btn" onclick="deleteProdModal()">🗑 삭제</button>
+      <button class="pm-btn-del btn-tint" style="--c:var(--danger)" id="pm-del-btn" onclick="deleteProdModal()">🗑 삭제</button>
       <button class="pm-btn-cancel" onclick="closeProdModal()">취소</button>
       <button class="pm-btn-save" onclick="saveProdModal()">✔ 저장</button>
     </div>
@@ -818,19 +818,19 @@ window.toggleProdPanel = function(e) {
             ${isAuto(s) ? '<span style="font-size:11px;color:var(--daily);">자동 접수 중</span>' : `<div style="display:flex;gap:5px;justify-content:center;">
               <button class="action-btn" style="background:var(--soft);color:var(--text2);" onclick="viewDetail('${s._key}')">상세</button>
               ${s.status==='pending' ? `
-                <button class="action-btn" style="background:rgba(59,130,246,.15);color:#1d4ed8;" onclick="acceptOne('${s._key}')">접수</button>
+                <button class="action-btn btn-tint" style="--c:var(--accepted)" onclick="acceptOne('${s._key}')">접수</button>
               ` : ''}
               ${s.status==='accepted' ? `
-                <button class="action-btn" style="background:rgba(245,158,11,.15);color:#b45309;" onclick="changeStatusTo('${s._key}','pending')">대기</button>
+                <button class="action-btn btn-tint" style="--c:var(--warn)" onclick="changeStatusTo('${s._key}','pending')">대기</button>
                 <button class="action-btn btn-approve" onclick="approveOne('${s._key}', this)">승인</button>
               ` : ''}
               ${s.status==='active' ? `
-                <button class="action-btn" style="background:rgba(245,158,11,.15);color:#b45309;" onclick="changeStatusTo('${s._key}','pending')">대기</button>
-                <button class="action-btn" style="background:rgba(59,130,246,.15);color:#1d4ed8;" onclick="acceptOne('${s._key}')">접수</button>
+                <button class="action-btn btn-tint" style="--c:var(--warn)" onclick="changeStatusTo('${s._key}','pending')">대기</button>
+                <button class="action-btn btn-tint" style="--c:var(--accepted)" onclick="acceptOne('${s._key}')">접수</button>
               ` : ''}
             </div>`}
           </td>
-          <td><button class="action-btn" style="background:rgba(239,68,68,.1);color:#dc2626;font-weight:700;${isAuto(s) ? 'opacity:.35;cursor:not-allowed;' : ''}" ${isAuto(s) ? 'disabled' : ''} onclick="deleteSlotRow('${s._key}')">✕</button></td>
+          <td><button class="action-btn btn-tint" style="--c:var(--danger);${isAuto(s) ? 'opacity:.35;cursor:not-allowed;' : ''}" ${isAuto(s) ? 'disabled' : ''} onclick="deleteSlotRow('${s._key}')">✕</button></td>
         </tr>`).join('');
     }
     renderPagination(all.length);
@@ -1136,7 +1136,7 @@ window.toggleProdPanel = function(e) {
           <label style="display:flex;align-items:center;gap:6px;">블로그 URL <span id="delta-url-count-badge" class="status-badge s-accepted">${(s.deltaBlogUrl||'').split(',').map(k=>k.trim()).filter(k=>k.length>0).length}개</span></label>
           <div style="display:flex;gap:6px;align-items:center;margin-top:5px;">
             <input type="text" id="detail-delta-url-input" value="${escProd(s.deltaBlogUrl||'')}" placeholder="블로그 URL을 ,로 구분해 입력해주세요" oninput="updateDetailKwBadge(this,'delta-url-count-badge')" style="flex:1;">
-            <button type="button" onclick="applyDeltaBlogUrls('${key}')" id="delta-url-apply-btn" style="flex-shrink:0;font-size:11px;padding:6px 10px;border:1px solid #86efac;border-radius:6px;background:#f0fdf4;color:#16a34a;cursor:pointer;font-family:inherit;">적용</button>
+            <button type="button" onclick="applyDeltaBlogUrls('${key}')" id="delta-url-apply-btn" class="btn-tint" style="--c:var(--accent);flex-shrink:0;font-size:11px;padding:6px 10px;">적용</button>
           </div>
         </div>` : ''}
         <div class="modal-footer">
@@ -5072,7 +5072,7 @@ window.toggleProdPanel = function(e) {
         <div id="schedule-editor" style="display:none;margin-bottom:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
             <span id="schedule-split-count" style="font-size:12px;font-weight:700;color:#4338ca;"></span>
-            <button id="schedule-apply-btn" type="button" onclick="applyScheduleConfig()" style="margin-left:auto;padding:5px 12px;border:none;border-radius:6px;font-size:12px;font-weight:700;font-family:inherit;background:#f59e0b;color:#fff;cursor:pointer;">적용</button>
+            <button id="schedule-apply-btn" type="button" onclick="applyScheduleConfig()" style="margin-left:auto;padding:5px 12px;border:none;border-radius:6px;font-size:12px;font-weight:700;font-family:inherit;background:var(--accbg);color:#fff;cursor:pointer;">적용</button>
             <button type="button" onclick="clearScheduleConfig()" style="padding:5px 12px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;background:var(--panel);cursor:pointer;">끄기</button>
           </div>
           ${Object.keys(guideTimes).length ? `
@@ -5896,7 +5896,7 @@ window.toggleProdPanel = function(e) {
     if (btn) {
       const blocked = !!warn;
       btn.disabled = blocked;
-      btn.style.background = blocked ? 'var(--muted)' : '#f59e0b';
+      btn.style.background = blocked ? 'var(--muted)' : 'var(--accbg)';
       btn.style.cursor = blocked ? 'not-allowed' : 'pointer';
     }
   }
@@ -6635,12 +6635,12 @@ window.toggleProdPanel = function(e) {
                 : ''}
             </div>
             <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
-              ${failCount ? `<button class="ss-retry" onclick="event.stopPropagation();openScheduleRetry('${g.gid}')" style="padding:3px 9px;border:1px solid #fcd34d;border-radius:100px;background:#fffbeb;color:#b45309;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">↻ 재접수</button>` : ''}
+              ${failCount ? `<button class="ss-retry btn-tint" onclick="event.stopPropagation();openScheduleRetry('${g.gid}')" style="--c:var(--warn);padding:3px 9px;font-size:11px;">↻ 재접수</button>` : ''}
               ${editablePendCount
-                ? `<button class="ss-resplit" onclick="event.stopPropagation();toggleScheduleResplit('${g.gid}')" style="padding:3px 9px;border:1px solid #c7d2fe;border-radius:100px;background:#eef2ff;color:#4338ca;cursor:pointer;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;">🔀 ${selCount ? `선택 ${selCount}건 재분류` : '재분류'}</button>`
-                : `<button class="ss-resplit-ph" style="padding:3px 9px;border:1px solid transparent;border-radius:100px;font-size:11px;font-weight:700;font-family:inherit;white-space:nowrap;visibility:hidden;">🔀 재분류</button>`}
+                ? `<button class="ss-resplit btn-tint" onclick="event.stopPropagation();toggleScheduleResplit('${g.gid}')" style="--c:var(--accepted);padding:3px 9px;font-size:11px;">🔀 ${selCount ? `선택 ${selCount}건 재분류` : '재분류'}</button>`
+                : `<button class="ss-resplit-ph btn-tint" style="padding:3px 9px;font-size:11px;visibility:hidden;">🔀 재분류</button>`}
               <div class="ss-counts" onclick="toggleScheduleGroupAt(${i})" style="font-size:11px;color:var(--text2);white-space:nowrap;cursor:pointer;">
-                전체 ${g.items.length}건 · <span style="color:#3b82f6;">대기중 ${pendCount}</span> · <span style="color:#ef4444;">완료 ${doneCount}</span>${failCount ? ` · <span style="color:#f59e0b;font-weight:700;">⚠️ 실패 ${failCount}</span>` : ''}
+                전체 ${g.items.length}건 · <span style="color:#3b82f6;">대기중 ${pendCount}</span> · <span style="color:var(--accent);">완료 ${doneCount}</span>${failCount ? ` · <span style="color:#f59e0b;font-weight:700;">⚠️ 실패 ${failCount}</span>` : ''}
               </div>
             </div>
           </div>
@@ -6869,7 +6869,7 @@ window.toggleProdPanel = function(e) {
       else { warnEl.style.display = 'none'; warnEl.textContent = ''; }
     }
     const btnEl = document.getElementById('ss-bulk-apply-btn');
-    if (btnEl) { btnEl.disabled = v.blocked; btnEl.style.background = v.blocked?'var(--muted)':'#4338ca'; btnEl.style.cursor = v.blocked?'not-allowed':'pointer'; }
+    if (btnEl) { btnEl.disabled = v.blocked; btnEl.style.background = v.blocked?'var(--muted)':'var(--accbg)'; btnEl.style.cursor = v.blocked?'not-allowed':'pointer'; }
   }
   function renderScheduleBulkBar(groups) {
     const eligible = groups.filter(g => g.items.some(e => !isScheduleDone(e.status)));
@@ -6886,7 +6886,7 @@ window.toggleProdPanel = function(e) {
         const categories = [...new Set(_ssBulk.gradeGroups.map(gg => gg.category))];
         const v = computeBulkValidity();
         panel = `
-        <div style="margin-top:10px;padding:10px;border:1px solid #c7d2fe;border-radius:8px;background:#eef2ff;">
+        <div style="margin-top:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--soft);">
           <div style="display:flex;justify-content:flex-end;margin-bottom:-18px;"><button type="button" onclick="refreshBulkResplitGrades()" title="충전 계정에서 등급 다시 불러오기" style="border:none;background:none;cursor:pointer;font-size:13px;padding:0 2px;">🔄</button></div>
           ${categories.map(cat => `
           <div style="margin-bottom:8px;">
@@ -6932,21 +6932,21 @@ window.toggleProdPanel = function(e) {
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <span style="font-size:11px;color:var(--text2);">합계 <b id="ss-bulk-sum" style="color:${v.pctSum===100?'var(--accent)':'var(--danger)'};">${v.pctSum}</b>%</span>
             <button id="ss-bulk-apply-btn" onclick="applyBulkResplitClick()" ${v.blocked?'disabled':''}
-              style="padding:6px 14px;border:none;border-radius:7px;background:${v.blocked?'var(--muted)':'#4338ca'};color:#fff;cursor:${v.blocked?'not-allowed':'pointer'};font-size:12px;font-weight:700;font-family:inherit;">${selCount}개 일괄 재분류</button>
+              style="padding:6px 14px;border:none;border-radius:7px;background:${v.blocked?'var(--muted)':'var(--accbg)'};color:#fff;cursor:${v.blocked?'not-allowed':'pointer'};font-size:12px;font-weight:700;font-family:inherit;">${selCount}개 일괄 재분류</button>
           </div>
           <div id="ss-bulk-warn" style="margin-top:6px;font-size:11px;color:var(--danger);font-weight:600;${v.messages.length?'':'display:none;'}">${v.messages.length?'⚠ '+escProd(v.messages.join(' · ')):''}</div>
         </div>`;
       }
     }
     return `
-    <div style="padding:10px 14px;border:1.5px dashed #c7d2fe;border-radius:10px;background:var(--soft);">
+    <div style="padding:10px 14px;border:1.5px dashed var(--border);border-radius:10px;background:var(--soft);">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#4338ca;">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--text);">
           <input type="checkbox" ${allSelected?'checked':''} onchange="onBulkSelectAllToggle(this.checked)"> 전체 선택
         </label>
         <span style="font-size:12px;color:var(--text2);">${selCount}개 그룹 선택됨</span>
         <button onclick="toggleBulkResplitPanel()" ${selCount?'':'disabled'}
-          style="margin-left:auto;padding:6px 14px;border:none;border-radius:7px;background:${selCount?'#4338ca':'var(--muted)'};color:#fff;cursor:${selCount?'pointer':'not-allowed'};font-size:12px;font-weight:700;font-family:inherit;">🔀 일괄 재분류</button>
+          style="margin-left:auto;padding:6px 14px;border:none;border-radius:7px;background:${selCount?'var(--accbg)':'var(--muted)'};color:#fff;cursor:${selCount?'pointer':'not-allowed'};font-size:12px;font-weight:700;font-family:inherit;">🔀 일괄 재분류</button>
         <button onclick="bulkCancelSchedulePending()" ${selCount?'':'disabled'}
           style="padding:6px 14px;border:none;border-radius:7px;background:${selCount?'var(--danger)':'var(--muted)'};color:#fff;cursor:${selCount?'pointer':'not-allowed'};font-size:12px;font-weight:700;font-family:inherit;">✕ 일괄 삭제</button>
       </div>
@@ -7241,7 +7241,7 @@ window.toggleProdPanel = function(e) {
     const btnEl = document.getElementById(`ss-resplit-apply-${slotKey}`);
     if (btnEl) {
       btnEl.disabled = v.blocked;
-      btnEl.style.background = v.blocked ? 'var(--muted)' : '#4338ca';
+      btnEl.style.background = v.blocked ? 'var(--muted)' : 'var(--accbg)';
       btnEl.style.cursor = v.blocked ? 'not-allowed' : 'pointer';
     }
   }
@@ -7314,7 +7314,7 @@ window.toggleProdPanel = function(e) {
             · 합계 <span id="ss-resplit-sum-${slotKey}" style="font-weight:700;color:${v.pctSum>100?'var(--danger)':v.pctSum===100?'var(--accent)':'#b45309'};">${v.pctSum}</span>%
           </span>
           <button id="ss-resplit-apply-${slotKey}" onclick="applyScheduleResplitClick('${slotKey}')" ${v.blocked?'disabled':''}
-            style="padding:6px 14px;border:none;border-radius:7px;background:${v.blocked?'var(--muted)':'#4338ca'};color:#fff;cursor:${v.blocked?'not-allowed':'pointer'};font-size:12px;font-weight:700;font-family:inherit;">적용</button>
+            style="padding:6px 14px;border:none;border-radius:7px;background:${v.blocked?'var(--muted)':'var(--accbg)'};color:#fff;cursor:${v.blocked?'not-allowed':'pointer'};font-size:12px;font-weight:700;font-family:inherit;">적용</button>
         </div>
         <div id="ss-resplit-warn-${slotKey}" style="margin-top:6px;font-size:11px;color:var(--danger);font-weight:600;${v.messages.length?'':'display:none;'}">${v.messages.length?'⚠ '+escProd(v.messages.join(' · ')):''}</div>`;
     }
@@ -7493,7 +7493,7 @@ window.toggleProdPanel = function(e) {
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button id="ssr-cancel" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-family:inherit;">닫기</button>
-          <button id="ssr-ok" style="padding:7px 14px;border:none;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">재접수</button>
+          <button id="ssr-ok" style="padding:7px 14px;border:none;border-radius:8px;background:var(--accbg);color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">재접수</button>
         </div>
       </div>`;
     document.body.appendChild(ov);
@@ -7849,7 +7849,7 @@ window.toggleProdPanel = function(e) {
             <span data-del="${ci}" title="분류 삭제" style="margin-left:auto;cursor:pointer;font-size:18px;line-height:1;color:#94a3b8;">&times;</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">${c.keywords.length ? c.keywords.map((k, ki) =>
-            `<span style="background:#eef2ff;color:#4338ca;border-radius:12px;padding:2px 8px;font-size:12px;">${escProd(k)} <span data-rm="${ci}:${ki}" style="cursor:pointer;color:#94a3b8;">×</span></span>`).join('')
+            `<span class="status-badge s-accepted" style="font-size:12px;">${escProd(k)} <span data-rm="${ci}:${ki}" style="cursor:pointer;color:#94a3b8;">×</span></span>`).join('')
             : '<span style="font-size:11px;color:var(--muted);">키워드 없음</span>'}</div>
           <div style="display:flex;gap:6px;">
             <input data-inp="${ci}" placeholder="예) 맛집, 식당 (쉼표로 여러 개)" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;">
@@ -8139,8 +8139,8 @@ window.toggleProdPanel = function(e) {
         <button onclick="clearScheduleSearch()" title="검색어 지우기" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:13px;color:var(--muted);padding:2px 4px;line-height:1;">✕</button>
       </div>
       <button onclick="runScheduleSearch()" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">검색</button>
-      <button id="ss-done-toggle-btn" onclick="toggleScheduleView('done')" style="padding:7px 12px;border:1px solid #c7d2fe;border-radius:8px;background:var(--card);color:#4338ca;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">완료 목록</button>
-      <button id="ss-fail-toggle-btn" onclick="toggleScheduleView('failed')" style="padding:7px 12px;border:1px solid #fcd34d;border-radius:8px;background:#fffbeb;color:#b45309;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">실패 목록</button>
+      <button id="ss-done-toggle-btn" onclick="toggleScheduleView('done')" class="btn-tint" style="--c:var(--accent);padding:7px 12px;font-size:12px;">완료 목록</button>
+      <button id="ss-fail-toggle-btn" onclick="toggleScheduleView('failed')" class="btn-tint" style="--c:var(--warn);padding:7px 12px;font-size:12px;">실패 목록</button>
     </div>
     <div id="ss-bulk-bar" style="margin-bottom:10px;"></div>
     <div id="ss-list"></div>
