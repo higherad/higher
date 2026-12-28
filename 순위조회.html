@@ -1,6 +1,5 @@
 <div id="rank-page">
 <style>
-  #rank-page { max-width:1240px; }
   #rank-page :is(.up, .down) { font-weight:700; }
   #rank-page .up { color:#c92a2a; }
   #rank-page .down { color:#2458b8; }
@@ -104,10 +103,10 @@
   }
 
   /* 큰 그래프 — 위가 높은 순위, 순위권 밖·기록 없는 날은 점을 건너뜀 */
-  function chart(values, days) {
+  function chart(values, days, W = 640) {
     const pts = values.map((v, i) => [i, v]).filter(p => inRank(p[1]));
     if (!pts.length) return '<div class="rr-none">표시할 순위 기록이 없습니다</div>';
-    const W = 640, H = 230, L = 44, R = 14, T = 8, B = 24;
+    const H = 230, L = 44, R = 14, T = 8, B = 24;
     const lo = Math.max(1, Math.floor(Math.min(...pts.map(p => p[1]))) - 2), hi = Math.ceil(Math.max(...pts.map(p => p[1]))) + 2;
     const X = i => L + i * (W - L - R) / Math.max(1, values.length - 1), Y = v => T + (v - lo) / (hi - lo) * (H - T - B);
     const line = pts.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`), last = pts.at(-1);
@@ -171,7 +170,7 @@
         </div>
       </section>
       <div class="rr-grid">
-        <section class="rr-box"><div class="rr-h">평균 순위 흐름</div>${chart(trend, days)}</section>
+        <section class="rr-box"><div class="rr-h">평균 순위 흐름</div>${chart(trend, days, Math.max(640, Math.round(root.clientWidth * .6)))}</section>
         <section class="rr-box"><div class="rr-h">순위 구간별 매장 수</div>
           ${BANDS.map(b => `<div class="rr-band"><span>${b[0]}</span><div>${['from', 'now'].map(f => `<p><i style="width:${band(f, b) / (ok.length || 1) * 80}%"></i>${band(f, b)}곳</p>`).join('')}</div></div>`).join('')}
           <div class="rr-legend"><span><i></i>처음</span><span><i></i>${to}</span></div>

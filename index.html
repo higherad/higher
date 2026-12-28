@@ -283,9 +283,7 @@
       html:root .nav-item:not(.active):hover, html:root .btn-logout:hover { color:var(--text); background:var(--soft2); }
     }
     html:root .page-heading { font-weight:700; }
-    .page-sub { font-size:14px; color:var(--text2); margin-top:6px; }
-    .page-sub b { color:var(--text); }
-    .page-sub:empty { display:none; }
+    @media (min-width:769px) { .top-bar.home { display:none; } }   /* 메인은 제목 줄 없이 바로 카드(휴대폰은 메뉴 버튼 때문에 남김) */
     html:root .page-actions { box-shadow:var(--up); }
     html:root #content-area :is(.rc-stat, .stat-card, .dash-card, .filter-bar, .action-bar, .summary-bar, .sum-card, .summary-card, .prod-panel, .sh-stat, .stat-bar > div, .summary-grid > div, .sum-grid > div, .tbl-wrap) { box-shadow:var(--up); border-radius:12px; }
     html:root :is(.stat-card, .stat-bar > div)::after { display:none; }
@@ -334,9 +332,6 @@
     @media (max-width:768px) {
       html:root #content-area .tbl-wrap[data-card] { box-shadow:none; }
       html:root .tbl-wrap[data-card] tbody tr { box-shadow:var(--up); }
-      /* 메인 인사말이 길어도 오른쪽 버튼과 한 줄에 */
-      .top-bar:has(.page-sub:not(:empty)) > div:first-child { flex:1; min-width:0; }
-      .page-sub { font-size:12.5px; word-break:keep-all; }
     }
 
     /* ── 메인 그래프 ── */
@@ -410,10 +405,7 @@
       <div class="hamburger" id="hamburger" onclick="toggleSidebar()">
         <span></span><span></span><span></span>
       </div>
-      <div>
-        <div class="page-heading" id="page-heading"></div>
-        <div class="page-sub" id="page-sub"></div>
-      </div>
+      <div class="page-heading" id="page-heading">운영 현황</div>
       <div id="page-heading-actions" class="page-actions"></div>
     </div>
     <div id="page-actions" class="page-actions"></div>
@@ -444,9 +436,7 @@
   // ── 대시보드 렌더 ─────────────────────────────────────────
   window.renderDashboard = async function() {
     const myGen = ++navGen;
-    const area = document.getElementById('content-area'), me = HI.getCurrentUser() || {};
-    document.getElementById('page-heading').textContent = `안녕하세요, ${me.name || me.username || '관리자'} 님`;
-    document.getElementById('page-sub').textContent = '';
+    const area = document.getElementById('content-area');
     area.innerHTML = '<div class="loading-wrap"><div class="spinner"></div> 데이터 불러오는 중...</div>';
 
     // 대시보드 수치는 전부 진행 중 캠페인(대기·접수·승인·예약) 기준 — live만 받으면 됨
@@ -470,7 +460,6 @@
     const soon = ends.slice(0, 4).reduce((sum, e) => sum + e.n, 0), most = Math.max(1, ...ends.map(e => e.n));
     const card = (label, value, unit, cls = '') => `<div class="stat-card ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value.toLocaleString()}<span class="stat-unit">${unit}</span></div></div>`;
 
-    document.getElementById('page-sub').innerHTML = `3일 안에 끝나는 캠페인이 <b>${soon}건</b>, 대기 중인 접수가 <b>${count('pending')}건</b> 있어요`;
     area.innerHTML = `
       <div class="stat-grid" style="grid-template-columns:repeat(5,1fr)">
         ${card('진행중 캠페인', running.length, '개')}${card('진행중 일 목표', running.reduce((sum, sl) => sum + (sl.dailyTarget || 0), 0), '개')}${card('종료 예정(3일)', soon, '건', 'c-warn')}${card('대기', count('pending'), '건')}${card('접수', count('accepted'), '건')}
@@ -482,13 +471,14 @@
         <section class="dash-card"><div class="dash-card-title">7일 안에 끝나는 캠페인</div>
           <div class="mn-cols">${ends.map((e, i) => `<div class="mn-col${i < 4 ? ' hot' : ''}"><b>${e.n}</b><span><i style="height:${e.n / most * 100}%"></i></span><em>${e.label}</em></div>`).join('')}</div></section>
         <section class="dash-card"><div class="dash-card-title">대행사별 일 목표</div>
-          ${top.map(([name, n], i) => `<div class="mn-row${i ? '' : ' hot'}"><span title="${HI.esc(name)}">${HI.esc(name)}</span><u><i style="width:${n / (top[0][1] || 1) * 100}%"></i></u><b>${n.toLocaleString()}</b></div>`).join('') || '<div class="page-sub">진행중인 캠페인이 없습니다</div>'}</section>
+          ${top.map(([name, n], i) => `<div class="mn-row${i ? '' : ' hot'}"><span title="${HI.esc(name)}">${HI.esc(name)}</span><u><i style="width:${n / (top[0][1] || 1) * 100}%"></i></u><b>${n.toLocaleString()}</b></div>`).join('') || '<div style="margin-top:19px;font-size:13px;color:var(--text2)">진행중인 캠페인이 없습니다</div>'}</section>
       </div>
       <div class="bottom-grid">${renderSiteCard()}
         <div class="dash-card notes-card">
           <div class="dash-card-header">
             <i data-lucide="megaphone" style="color:var(--info)"></i>
             <span class="dash-card-title">업데이트 노트</span>
+            <div class="page-actions" style="margin:-8px 0 -8px auto"><button type="button" title="카톡 알림" aria-label="카톡 알림" onclick="openKakaoAlerts()"><i data-lucide="message-circle"></i><span>카톡 알림</span></button></div>
           </div>
           <div id="notes-body" style="max-height:320px;overflow:auto;font-size:13px;line-height:1.7;color:var(--text2)">불러오는 중...</div>
         </div>
@@ -537,6 +527,7 @@
   window.loadDashboard = function() {
     document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
     moveNavInd();
+    document.getElementById('page-heading').textContent = '운영 현황';
     renderPageActions('dashboard');
     renderDashboard();
     window.scrollTo(0, 0);
@@ -565,7 +556,6 @@
     // tab = 쇼핑관리 탭 이름 — 그 탭에서만 보임(탭 전환 때 쇼핑관리.html이 data-tab으로 켜고 끔)
     '쇼핑관리.html': [[['clipboard-plus', '접수', "shopOrderOpen('xlsx')", { tab: 'slots' }]], [['calculator', '정산하기', 'shopSettleReg()', { tab: 'settle' }], ['undo-2', '환불 등록', 'shopPendingRefund()', { tab: 'settle' }]],
       [['download', '엑셀 받기', 'shopExcel()', { title: '확장 업로드용 접수 엑셀 — 체크한 캠페인, 없으면 접수 현황에 보이는 접수·진행중' }]]],
-    'dashboard': [[['message-circle', '카톡 알림', 'openKakaoAlerts()']]],
     '회원관리.html': [[['refresh-cw', '단가 불러오기', 'refreshYupflVendorList(this)', { title: '가이드 시트 탭 이름으로 리워드·유입플 업체 항목만 불러옴(설정된 단가는 그대로)' }], ['user-plus', '회원 추가', 'openUserModal(null)']]],
   };
   // 페이지 제목 옆 ⓘ 설명(data-tip 문구)
@@ -579,6 +569,7 @@
     '쇼핑관리.html': [[['external-link', 'SR 어드민', "window.open('https://admin.smart-redirect.com/','_blank')"], ['clock', '접수 설정', 'openShopOrderCfg()', { title: '광고주 접수 마감(마감 시각·접수 불가 요일·휴무일)' }], ['settings', '매크로 설정', 'openShopMacroCfg()', { title: '자동 접수·템플릿 매크로 기준값(유효키워드 개수·SR 템플릿·네이버 로그인 계정)' }]]],
   };
   function renderPageActions(page) {
+    document.querySelector('.top-bar').classList.toggle('home', page === 'dashboard');
     fillPageActions(document.getElementById('page-actions'), PAGE_ACTIONS[page]);
     fillPageActions(document.getElementById('page-heading-actions'), PAGE_HEADING_ACTIONS[page]);
   }
@@ -743,7 +734,6 @@
       navEl.classList.add('active');
       moveNavInd();
     }
-    document.getElementById('page-sub').textContent = '';
     document.getElementById('page-heading').textContent = PAGE_TITLES[page] || page;
     if (PAGE_HEADING_INFO[page]) document.getElementById('page-heading').insertAdjacentHTML('beforeend', `<span class="ha-info" tabindex="0" aria-label="${PAGE_TITLES[page] || page} 설명" data-tip="${PAGE_HEADING_INFO[page]}" style="margin-left:8px;top:-2px"></span>`);
     renderPageActions(page);
