@@ -816,7 +816,7 @@
           <button class="pr-tab" data-tab="open">환불 예정</button>
           <button class="pr-tab" data-tab="done">완료</button>
         </div>
-        <div id="pr-list"></div>
+        <div id="pr-list" style="display:grid;"></div>
        </div>
       </div>`;
     document.body.appendChild(modal);
@@ -846,20 +846,24 @@
     const PR_PER=5; let prPage=1, prTab='open';
     const renderList=()=>{
       modal.querySelectorAll('.pr-tab').forEach(t=>{const on=t.dataset.tab===prTab;t.style.cssText=`border:none;background:none;padding:6px 2px;margin-bottom:-1px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;border-bottom:2px solid ${on?'var(--danger)':'transparent'};color:${on?'var(--danger)':'var(--text2)'};`;});
-      const done=prTab==='done';
+      // 두 탭의 모든 쪽을 한 칸에 겹쳐 그리고 보는 쪽만 표시 — 탭·쪽을 바꿔도 팝업 크기가 그대로
+      modal.querySelector('#pr-list').innerHTML=['open','done'].map(tabHtml).join('');
+    };
+    const tabHtml=tab=>{
+      const done=tab==='done';
       const rows=Object.entries(pendingRefunds).filter(([,p])=>done?!(p.remaining>0):p.remaining>0).sort((a,b)=>b[1].createdAt.localeCompare(a[1].createdAt));
       const pages=Math.ceil(rows.length/PR_PER)||1;
-      prPage=Math.min(prPage,pages);
-      const pg=pages>1?`<div class="pagination">${Array.from({length:pages},(_,i)=>`<button class="pg-btn ${i+1===prPage?'active':''}" data-pg="${i+1}">${i+1}</button>`).join('')}</div>`:'';
+      if(tab===prTab) prPage=Math.min(prPage,pages);
+      const pg=n=>pages>1?`<div class="pagination">${Array.from({length:pages},(_,i)=>`<button class="pg-btn ${i+1===n?'active':''}" data-pg="${i+1}">${i+1}</button>`).join('')}</div>`:'';
       const ymd=v=>v?escProd(new Date(v).toLocaleDateString('sv-SE')):'-';
       // 완료 탭: 대행사/등록 금액/등록일/완료일/상태(삭제 없음) — 비어 있어도 열 머리는 유지하고 안내 문구를 표 안에 표시
       const head=done?['대행사','등록 금액','등록일','완료일','상태']:['대행사','등록 금액','남은 금액','등록일',''];
-      const body=rows.length?rows.slice((prPage-1)*PR_PER,prPage*PR_PER).map(([id,p])=>`<tr><td>${escProd(p.agencyId)}</td><td>${p.amount.toLocaleString()}원</td>${done
+      const body=n=>rows.length?rows.slice((n-1)*PR_PER,n*PR_PER).map(([id,p])=>`<tr><td>${escProd(p.agencyId)}</td><td>${p.amount.toLocaleString()}원</td>${done
         ?`<td style="font-size:11px">${ymd(p.createdAt)}</td><td style="font-size:11px">${ymd(p.completedAt)}</td><td style="color:var(--accent);font-weight:700">완료</td>`
         :`<td style="color:var(--danger);font-weight:700">${p.remaining.toLocaleString()}원</td><td style="font-size:11px">${ymd(p.createdAt)}</td>`
       }${done?'':`<td><button class="btn-refund" data-del="${escProd(id)}">삭제</button></td>`}</tr>`).join('')
         :`<tr><td colspan="${head.length}" style="text-align:center;font-size:12px;color:var(--muted);padding:16px">${done?'완료된 환불이 없습니다.':'등록된 환불 예정이 없습니다.'}</td></tr>`;
-      modal.querySelector('#pr-list').innerHTML=`<div class="tbl-wrap" data-card="${head[0]}"><table class="sp-tbl" style="width:100%"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>${pg}`;
+      return Array.from({length:pages},(_,i)=>i+1).map(n=>`<div style="grid-area:1/1;min-width:0;${tab===prTab&&n===prPage?'':'visibility:hidden;'}"><div class="tbl-wrap" data-card="${head[0]}"><table class="sp-tbl" style="width:100%"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body(n)}</tbody></table></div>${pg(n)}</div>`).join('');
     };
     renderList();
     const unsub=HI.onPendingRefundsChange(()=>renderList());
