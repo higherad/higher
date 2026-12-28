@@ -40,7 +40,7 @@
       --text:#1d1f1f; --text2:#565a59; --muted:#6c706f;
       --head:#26292a; --headfg:#fff; --headline:#3b3f40; --h1:#7dd3fc; --h2:#c4b5fd; --hme:#1fd493;   /* 표 머리글: 바탕·글자·칸 구분선·리워드·유입플·내 열 */
       --accent:#08764f; --accent2:#065f40; --accbg:#12a672; --accbg2:#0f9060; --bar:#17a673; --barl:#a9d8c4;   /* 초록: 글자용(진함)·버튼 바탕·그래프 */
-      --info:#3d5a50; --stamp:#0b9a63; --warn:#b45309; --danger:#c92a2a; --btn:#2c3a34;
+      --info:#3d5a50; --stamp:#0b9a63; --accepted:#1d4ed8; --reserved:#b8297a; --split:#0e7490; --daily:#7c3aed; --warn:#b45309; --danger:#c92a2a; --btn:#2c3a34;
       --up:inset 0 1px 0 rgba(255,255,255,.85), 0 1px 2px rgba(25,45,38,.07), 0 6px 16px rgba(25,45,38,.075); --dn:inset 0 1px 3px rgba(25,45,38,.11);
     }
     *, *::before, *::after { box-sizing:border-box; }
@@ -134,14 +134,12 @@
 
     .stat-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:24px; }
     .stat-card { background:var(--card); border-radius:14px; padding:20px; border:1px solid var(--border); position:relative; overflow:hidden; text-align:center; }
-    .stat-card::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; }
-    .stat-card.c-green::after { background:var(--accbg); }
-    .stat-card.c-warn::after  { background:var(--warn); }
-    .stat-card.c-info::after  { background:var(--info); }
     .stat-label { font-size:11px; color:var(--text2); font-weight:600; margin-bottom:10px; text-transform:uppercase; letter-spacing:.5px; }
     .stat-value { font-size:28px; font-weight:800; color:var(--text); line-height:1; }
     .stat-unit  { font-size:13px; color:var(--muted); font-weight:400; margin-left:2px; }
-    .stat-card.c-warn  .stat-value { color:var(--warn); }
+
+    /* 팝업 안 숫자 카드(정산·지출·회원·쇼핑관리 공용) — 메뉴 위쪽 카드와 같은 모양 */
+    .sp-card { background:var(--card); border:1px solid var(--border); border-radius:12px; box-shadow:var(--up); padding:14px 16px; text-align:center; }
 
     .bottom-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; }
     .notes-card { grid-column:span 2; }
@@ -293,7 +291,6 @@
     @media (min-width:769px) { .top-bar.home { display:none; } }   /* 메인은 제목 줄 없이 바로 카드(휴대폰은 메뉴 버튼 때문에 남김) */
     html:root .page-actions { box-shadow:var(--up); }
     html:root #content-area :is(.rc-stat, .stat-card, .dash-card, .filter-bar, .action-bar, .summary-bar, .sum-card, .summary-card, .prod-panel, .sh-stat, .stat-bar > div, .summary-grid > div, .sum-grid > div, .tbl-wrap) { box-shadow:var(--up); border-radius:12px; }
-    html:root :is(.stat-card, .stat-bar > div)::after { display:none; }
     /* 표 머리글은 전 페이지 검정 — 칸 색(리워드·유입플, 내 열)만 남김 */
     html:root :is(#content-area, body) table thead th { background:var(--head) !important; color:var(--headfg) !important; font-weight:600; }
     html:root :is(#content-area, body) table thead th[style*="--h1"] { color:var(--h1) !important; }
@@ -547,10 +544,10 @@
       return { label: i ? `${d.getMonth() + 1}/${d.getDate()}` : '오늘', n: running.filter(sl => sl.endDate === localYMD(d)).length };
     });
     const soon = ends.slice(0, 4).reduce((sum, e) => sum + e.n, 0), most = Math.max(1, ...ends.map(e => e.n));
-    const card = (label, value, unit, cls = '') => `<div class="stat-card ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value.toLocaleString()}<span class="stat-unit">${unit}</span></div></div>`;
+    const card = (label, value, unit, color) => `<div class="stat-card"><div class="stat-label">${label}</div><div class="stat-value" style="color:var(${color})">${value.toLocaleString()}<span class="stat-unit">${unit}</span></div></div>`;
     return `
       <div class="stat-grid" style="grid-template-columns:repeat(5,1fr)">
-        ${card('진행중 캠페인', running.length, '개')}${card('진행중 일 목표', running.reduce((sum, sl) => sum + (sl.dailyTarget || 0), 0), '개')}${card('종료 예정(3일)', soon, '건', 'c-warn')}${card('대기', count('pending'), '건')}${card('접수', count('accepted'), '건')}
+        ${card('진행중 캠페인', running.length, '개', '--accent')}${card('진행중 일 목표', running.reduce((sum, sl) => sum + (sl.dailyTarget || 0), 0), '개', '--daily')}${card('종료 예정(3일)', soon, '건', '--danger')}${card('대기', count('pending'), '건', '--warn')}${card('접수', count('accepted'), '건', '--accepted')}
       </div>
       <div class="mn-g">
         <section class="dash-card"><div class="dash-card-title">진행중 영업점</div>
