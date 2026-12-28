@@ -36,7 +36,7 @@
   .empty-row td { height:200px;text-align:center;color:var(--muted);font-size:13px; }
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
   .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
-  .pg-btn.active { background:var(--info);color:#fff;border-color:var(--info); }
+  .pg-btn.active { background:var(--accbg);color:#fff;border-color:var(--accbg); }
   .loading-wrap { display:flex;align-items:center;justify-content:center;height:200px;color:var(--muted);font-size:13px;gap:8px; }
   .spinner { width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite; }
   @keyframes spin { to{transform:rotate(360deg)} }
@@ -83,7 +83,6 @@
   <div style="margin-left:auto;display:flex;gap:6px;">
     <input type="text" id="f-kw" placeholder="대행사/플레이스명/MID 검색" style="width:240px;" onkeydown="if(event.key==='Enter') renderSlots()">
     <button class="action-btn" style="background:var(--btn);color:#fff;padding:6px 14px;" onclick="renderSlots()">검색</button>
-    <button class="action-btn" style="background:var(--card);border:1px solid var(--border);padding:6px 12px;" onclick="resetFilter()">초기화</button>
   </div>
 </div>
 
@@ -207,7 +206,7 @@
     const BANDS = [
       {label:'3일 이내 종료',  cnt:t3,  color:'var(--danger)', minRange:3},
       {label:'7일 이내 종료',  cnt:t7,  color:'var(--warn)',   minRange:7},
-      {label:'14일 이내 종료', cnt:t14, color:'var(--info)',   minRange:14},
+      {label:'14일 이내 종료', cnt:t14, color:'var(--accepted)',   minRange:14},
       {label:'30일 이내 종료', cnt:t30, color:'var(--text2)',  minRange:Infinity},
     ];
     const rangeNum = range === 'all' ? Infinity : Number(range);
@@ -216,7 +215,7 @@
       .map(b => `<div class="sum-item"><div class="sum-label">${b.label}</div><div class="sum-val" style="color:${b.color}">${b.cnt} <small style="font-size:12px;color:var(--muted);font-weight:400">건</small></div></div>`)
       .join('');
     el.innerHTML = `
-      <div class="sum-item"><div class="sum-label">종료 예정</div><div class="sum-val" style="color:var(--info)">${activeFuture.length} <small style="font-size:12px;color:var(--muted);font-weight:400">개</small></div></div>
+      <div class="sum-item"><div class="sum-label">종료 예정</div><div class="sum-val" style="color:var(--accent)">${activeFuture.length} <small style="font-size:12px;color:var(--muted);font-weight:400">개</small></div></div>
       ${countItems}`;
   }
 
@@ -559,12 +558,6 @@
     await loadSlotsHistory();
     page = Math.ceil(getFiltered().length / PER) || 1;
     renderSlots(false);
-  };
-  window.resetFilter = () => {
-    document.getElementById('f-status').value='';
-    document.getElementById('f-kw').value='';
-    document.getElementById('ef-range').value='all';
-    page=1; renderSlots(false);
   };
 
   // ── 순위 팝업 열기 ────────────────────────────────────────

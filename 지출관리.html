@@ -21,7 +21,7 @@
   .cost-need { color:var(--danger); font-weight:700; }
   .cost-pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
   .cost-pagination .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
-  .cost-pagination .pg-btn.active { background:var(--info);color:#fff;border-color:var(--info); }
+  .cost-pagination .pg-btn.active { background:var(--accbg);color:#fff;border-color:var(--accbg); }
   .sp-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px; }
   .total-popup-box { background:var(--card);border-radius:16px;width:660px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
   .sp-title { font-size:17px;font-weight:800;margin-bottom:2px; }
@@ -184,7 +184,7 @@
     document.getElementById('cost-summary').innerHTML =
       card('', 'openCostYearPopup()', '총 지출액(VAT 별도)', all.total, 'var(--danger)', `${all.count}건 전체`)
       + card('', 'openCostMonthPopup()', `당월 지출액 (${Number(curYM.slice(5))}월)`, month.total, 'var(--danger)', `${month.count}건`)
-      + card('', 'openCostDayPopup()', `당일 지출액 (${todayStr})`, today.total, 'var(--info)', `${today.count}건`);
+      + card('', 'openCostDayPopup()', `당일 지출액 (${todayStr})`, today.total, 'var(--accepted)', `${today.count}건`);
   }
 
   let shownKw = '';   // 지금 목록에 적용된 검색어
@@ -209,13 +209,13 @@
         <td style="color:var(--text2);font-size:11px">${esc(r.t)}</td>
         <td style="font-weight:700">${esc(r.agency)}</td>
         <td>${r.count}건</td>
-        <td><a href="#" style="color:var(--info);font-weight:600;text-decoration:underline" onclick="event.preventDefault();openCostSlots(${(page - 1) * PER + i})">${(r.day || 0).toLocaleString()}</a></td>
+        <td><a href="#" style="color:var(--accent);font-weight:600;text-decoration:underline" onclick="event.preventDefault();openCostSlots(${(page - 1) * PER + i})">${(r.day || 0).toLocaleString()}</a></td>
         <td><strong>${(r.tgt || 0).toLocaleString()}</strong></td>
         <td style="color:#0284c7">${r.rewardTgt ? r.rewardTgt.toLocaleString() : '-'}</td>
         <td style="color:#0284c7">${r.missing.includes('리워드') ? '<span class="cost-need">원가 설정 필요</span>' : r.reward ? won(r.reward) : '-'}</td>
         ${vendors.map(v => `<td style="color:#7c3aed">${r.yupflTgt?.[v] ? r.yupflTgt[v].toLocaleString() : '-'}</td><td style="color:#7c3aed">${r.missing.includes(v) ? '<span class="cost-need">원가 설정 필요</span>' : r.yupfl?.[v] ? won(r.yupfl[v]) : '-'}</td>`).join('')}
         <td><strong style="color:var(--danger)">${won(r.total)}</strong></td>
-        <td style="font-weight:700;color:var(--info)">${won(HI.vat(r.total))}</td>
+        <td style="font-weight:700;color:var(--accent)">${won(HI.vat(r.total))}</td>
         <td style="font-weight:700;color:#059669">${r.deduct ? '+' + won(r.deduct) : '-'}</td>
       </tr>`;
     }).join('');
@@ -275,7 +275,7 @@
     const draw = () => {
       const pages = Math.ceil(keys.length / POP_PER) || 1;
       const slice = keys.slice((cur - 1) * POP_PER, cur * POP_PER);
-      ov.querySelector('.pp-body').innerHTML = slice.length ? slice.map(k => { const v = data[k]; return `<tr><td style="font-weight:600">${k}</td><td>${v.count}건</td><td>${v.tgt.toLocaleString()}</td><td style="color:#0284c7">${won(v.reward)}</td><td style="color:#7c3aed">${won(v.yupfl)}</td><td style="font-weight:700;color:var(--danger)">${won(v.total)}</td><td style="font-weight:700;color:var(--danger)">${won(HI.vat(v.total))}</td><td style="font-weight:700;color:var(--accent)">${won(v.settle)}</td><td style="font-weight:700;color:var(--info)">${won(HI.vat(v.settle))}</td><td style="font-weight:700;color:#059669">${v.deduct ? '+' + won(v.deduct) : '-'}</td></tr>`; }).join('')
+      ov.querySelector('.pp-body').innerHTML = slice.length ? slice.map(k => { const v = data[k]; return `<tr><td style="font-weight:600">${k}</td><td>${v.count}건</td><td>${v.tgt.toLocaleString()}</td><td style="color:#0284c7">${won(v.reward)}</td><td style="color:#7c3aed">${won(v.yupfl)}</td><td style="font-weight:700;color:var(--danger)">${won(v.total)}</td><td style="font-weight:700;color:var(--danger)">${won(HI.vat(v.total))}</td><td style="font-weight:700;color:var(--accent)">${won(v.settle)}</td><td style="font-weight:700;color:var(--accent)">${won(HI.vat(v.settle))}</td><td style="font-weight:700;color:#059669">${v.deduct ? '+' + won(v.deduct) : '-'}</td></tr>`; }).join('')
         : '<tr><td colspan="10" style="color:var(--muted);padding:16px;text-align:center">데이터 없음</td></tr>';
       ov.querySelector('.pp-pg').innerHTML = pages < 2 ? '' : Array.from({ length: pages }, (_, i) => `<button class="pg-btn${i + 1 === cur ? ' active' : ''}" data-pg="${i + 1}">${i + 1}</button>`).join('');
     };

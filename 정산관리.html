@@ -5,7 +5,7 @@
   #settle-page .sum-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
   #settle-page .sum-card .sc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #settle-page .sum-card.month .sc-value { font-size:24px; font-weight:800; color:var(--accent); line-height:1; }
-  #settle-page .sum-card.today .sc-value { font-size:24px; font-weight:800; color:var(--info); line-height:1; }
+  #settle-page .sum-card.today .sc-value { font-size:24px; font-weight:800; color:var(--accepted); line-height:1; }
   #settle-page .sum-card .sc-sub { font-size:11px; color:var(--muted); }
   #settle-page .sum-card.clickable { cursor:pointer; }
   #settle-page .sum-card.clickable:hover { border-color:#cbd5e1; background:var(--soft); }
@@ -31,7 +31,7 @@
   .empty-row td { height:200px; text-align:center; color:var(--muted); font-size:13px; }
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
   .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
-  .pg-btn.active { background:var(--info);color:#fff;border-color:var(--info); }
+  .pg-btn.active { background:var(--accbg);color:#fff;border-color:var(--accbg); }
   .loading-wrap { display:flex;align-items:center;justify-content:center;height:120px;color:var(--muted);font-size:13px;gap:8px; }
   .spinner { width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite; }
   @keyframes spin { to{transform:rotate(360deg)} }
@@ -103,7 +103,6 @@
   <div style="margin-left:auto;display:flex;gap:6px;">
     <input type="text" id="sf-kw" placeholder="접수/대행사 검색" style="width:180px;" onkeydown="if(event.key==='Enter') renderSettle()">
     <button class="action-btn" style="background:var(--btn);color:#fff;padding:6px 14px;" onclick="renderSettle()">검색</button>
-    <button class="action-btn" style="background:var(--card);border:1px solid var(--border);padding:6px 12px;" onclick="resetSettle()">초기화</button>
   </div>
 </div>
 
@@ -301,15 +300,6 @@
   };
 
   window.clearSettleDate = function() {
-    document.getElementById('sf-from').value = '';
-    document.getElementById('sf-to').value = '';
-    document.getElementById('sf-date-clear').style.display = 'none';
-    renderSettle();
-  };
-
-  window.resetSettle = function() {
-    document.getElementById('sf-paid').value = '';
-    document.getElementById('sf-kw').value = '';
     document.getElementById('sf-from').value = '';
     document.getElementById('sf-to').value = '';
     document.getElementById('sf-date-clear').style.display = 'none';
@@ -655,7 +645,7 @@
         <td>${confirmStaffCell}</td>
         <td style="white-space:nowrap;">
           <div style="display:flex;gap:4px;justify-content:center;align-items:center;">
-            <button class="action-btn btn-toggle" style="${isCharged?'background:var(--soft);color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15);':'background:var(--info);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.15);'}"
+            <button class="action-btn btn-toggle" style="${isCharged?'background:var(--soft);color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15);':'background:var(--accepted);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.15);'}"
               onclick="chargeConfirm(decodeURIComponent('${et}'),decodeURIComponent('${ea}'),decodeURIComponent('${eu}'))">충전</button>
             <button class="action-btn btn-toggle" style="${allP?'background:var(--soft);color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15);':'background:var(--accbg);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.15);'}"
               onclick="${allP?"this.style.background='var(--accbg)';this.style.color='#fff';this.style.boxShadow='0 2px 0 rgba(0,0,0,.15)';":"this.style.background='var(--soft)';this.style.color='var(--text2)';this.style.boxShadow='inset 0 2px 4px rgba(0,0,0,.15)';"}bulkRow(decodeURIComponent('${et}'),decodeURIComponent('${ea}'),decodeURIComponent('${eu}'))">입금</button>

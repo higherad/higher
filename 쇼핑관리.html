@@ -13,7 +13,7 @@
   #shop-page .sum-card .sc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #shop-page .sum-card .sc-value { font-size:24px; font-weight:800; line-height:1; }
   #shop-page .sum-card .sc-value small { font-size:14px; color:var(--muted); font-weight:400; margin-left:4px; }
-  #shop-page .sum-card.month .sc-value { color:var(--accent); } #shop-page .sum-card.today .sc-value { color:var(--info); } #shop-page .sum-card.due .sc-value { color:var(--danger); }
+  #shop-page .sum-card.month .sc-value { color:var(--accent); } #shop-page .sum-card.today .sc-value { color:var(--accepted); } #shop-page .sum-card.due .sc-value { color:var(--danger); }
   #shop-page .sum-card .sc-sub { font-size:11px; color:var(--muted); }
   #shop-page .sum-card.clickable { cursor:pointer; } #shop-page .sum-card.clickable:hover { border-color:#cbd5e1; background:var(--soft); }
   #shop-page .sum-card.clickable .sc-label::after { content:' ↗'; font-size:10px; opacity:.6; }
@@ -44,7 +44,7 @@
   .agency-copy-btn{background:var(--accbg);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit} .agency-copy-btn:hover,.agency-copy-btn.ok{background:#0f766e}
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
   .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
-  .pg-btn.active { background:var(--info);color:#fff;border-color:var(--info); }
+  .pg-btn.active { background:var(--accbg);color:#fff;border-color:var(--accbg); }
   #shop-page .stat-bar { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
   #shop-page .sb { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; position:relative; overflow:hidden; }
   #shop-page #sh-slot-stats .sb { cursor:pointer; } #shop-page #sh-slot-stats .sb:hover { background:var(--soft); } #shop-page #sh-slot-stats .sb.on { border-color:var(--text); box-shadow:0 0 0 1px var(--text) inset; }
@@ -91,7 +91,7 @@
   #shop-page .tg { color:var(--muted); font-size:11px; font-weight:600; }
 
   #shop-page .empty-row td { height:140px; color:var(--muted); }
-  #shop-page .mid { color:var(--info); font-weight:600; } #shop-page .muted { color:#cbd5e1; }
+  #shop-page .mid { color:var(--text2); font-weight:600; } #shop-page .muted { color:#cbd5e1; }
   #shop-page .pill { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; line-height:1.4; color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); }   /* 접수관리 .status-badge와 같은 모양 */
   #shop-page .p-g { --c:var(--accent); } #shop-page .p-n { --c:var(--muted); } #shop-page .p-r { --c:var(--danger); } #shop-page .p-b { --c:var(--accepted); } #shop-page .p-rd { background:var(--danger); color:#fff; }
   #shop-page .act { padding:4px 10px; border-radius:6px; border:none; font-size:11px; font-weight:600; cursor:pointer; font-family:inherit; }
@@ -100,7 +100,7 @@
   #shop-page .act:disabled, #shop-page .btn-go:disabled { opacity:.5; cursor:default; }
   #shop-page .btn-go { padding:9px 20px; border:none; border-radius:7px; background:var(--accbg); color:#fff; font-weight:700; cursor:pointer; font-family:inherit; }
   #shop-page .btn-go:hover { background:var(--accbg2); }
-  #shop-page .price-link { color:var(--info); font-weight:700; cursor:pointer; text-decoration:underline; }
+  #shop-page .price-link { color:var(--accent); font-weight:700; cursor:pointer; text-decoration:underline; }
   #shop-pl { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:none; align-items:center; justify-content:center; }
   #shop-pl.show { display:flex; }
   #shop-pl .box { background:var(--card); border-radius:16px; width:560px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
@@ -465,7 +465,7 @@
     if (!h || h.length < 2) return '-';
     const v = h.map(r => Math.min(r, 101)), lo = Math.min(...v), hi = Math.max(...v);
     const pts = v.map((r, i) => `${(i * 60 / (v.length - 1)).toFixed(1)},${(2 + (hi === lo ? 8 : (r - lo) * 16 / (hi - lo))).toFixed(1)}`).join(' ');
-    return `<svg width="60" height="20" style="vertical-align:middle"><title>${h.map(rk).join(' → ')}</title><polyline points="${pts}" fill="none" stroke="var(--info)" stroke-width="1.5"/></svg>`;
+    return `<svg width="60" height="20" style="vertical-align:middle"><title>${h.map(rk).join(' → ')}</title><polyline points="${pts}" fill="none" stroke="var(--bar)" stroke-width="1.5"/></svg>`;
   };
   // 정산 체크(정산 등록 팝업 대상) — 같은 이유로 여기서 선언
   const SPICK = new Set();
@@ -826,7 +826,7 @@
         <td style="color:var(--danger);font-weight:700">${rf ? won(rf) + '원' : '-'}</td>
         <td>${allPaid ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-r">미정산</span>'}</td>
         <td>${staffCell(S.chargedBy, S.chargedAt)}</td><td>${allPaid ? staffCell(lastPaid.paidBy || '-', lastPaid.paidAt) : '<span class="muted">-</span>'}</td>
-        <td style="white-space:nowrap"><button class="act" style="background:var(--info);color:#fff;${tgl(S.chargedBy)}" onclick="shopChargeGroup('${ek}',this)">충전</button>
+        <td style="white-space:nowrap"><button class="act" style="background:var(--accepted);color:#fff;${tgl(S.chargedBy)}" onclick="shopChargeGroup('${ek}',this)">충전</button>
           <button class="act" style="background:var(--accbg);color:#fff;${tgl(allPaid)}" onclick="shopPaidGroup('${ek}',${!allPaid},this)">입금</button>
           <button class="act" style="${S.memo ? 'background:rgba(239,68,68,.12);color:var(--danger);border:1.5px solid var(--danger)' : 'background:var(--soft);color:var(--text2);border:1.5px solid var(--border)'}" title="${esc(S.memo || '')}" onclick="shopMemoGroup('${ek}')">메모</button>
           <button class="act act-del" onclick="shopRefundGroup('${ek}')">환불</button></td></tr>`
