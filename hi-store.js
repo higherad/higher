@@ -689,9 +689,9 @@ const HI = {
     const label = s?.fsRevived ? '풀스택' : orig;
     const since = s?.fullstackOrder?.start ? `\n· ${s.fullstackOrder.start.slice(5).replace('-', '/')}부터 풀스택 진행` : '';
     const title = label !== orig ? `${orig} → ${label}${since}` : orig.includes(':') ? `리워드 ${r.reward}% · 유입플 ${r.yupfl}%` : '';
-    const color = { 리워드: 'background:#dbeafe;color:#1d4ed8;border:1px solid #bfdbfe', 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' }[label]
-      || (!label.includes(':') ? 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe' : 'background:#fef3c7;color:#b45309;border:1px solid #fde68a');
-    return `<span${title ? ` title="${HI.esc(title)}"` : ''} style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;white-space:nowrap;${color}${label !== orig ? ';background:#fff;border-color:#14b8a6' : ''}">${label}</span>`;
+    const c = { 리워드: '--accepted', 풀스택: '--reserved' }[label] || (label.includes(':') ? '--warn' : '--daily');
+    const bg = label !== orig ? 'background:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 65%,#fff)' : 'background:color-mix(in srgb,var(--c) 10%,var(--card))';
+    return `<span${title ? ` title="${HI.esc(title)}"` : ''} style="--c:var(${c});display:inline-block;font-size:11px;font-weight:600;line-height:1.4;padding:2px 8px;border-radius:6px;white-space:nowrap;color:var(--c);${bg}">${label}</span>`;
   },
   // 일 목표 상품별 수량 [{name, n, kind}] — kind reward(리워드 상품, 이름 = 캠페인 타입) · yupfl(유입플 업체 상품) · ded(차감)
   //   풀스택 = 서버가 09~21시 매시 사이트 진행 주문에서 받은 상품별 일 수량(fullstackDaily) → 없으면 풀스택 고정 비율(fullstackFix) → 없으면 업체 상품 이름에 업체 수량
@@ -741,8 +741,8 @@ const HI = {
     const parts = HI.dailySplitParts(s);
     if (!parts.length) return '';
     // 글자색 = 비율 배지(ratioBadgeHtml)와 같은 색: 리워드 파랑 · 풀스택 청록 · 그 밖 업체 보라 · 차감 흐리게
-    const color = p => p.kind === 'reward' ? 'color:#1d4ed8;' : p.kind === 'ded' ? 'color:var(--muted);'
-      : `color:${{ 풀스택: '#0f766e' }[p.vendor] || '#6d28d9'};`;
+    const color = p => p.kind === 'reward' ? 'color:var(--accepted);' : p.kind === 'ded' ? 'color:var(--muted);'
+      : `color:var(${{ 풀스택: '--reserved' }[p.vendor] || '--daily'});`;
     return `<div style="font-size:11px;font-weight:600;">${parts.map(p => `<span style="${color(p)}white-space:nowrap;">${HI.esc(p.name)} ${p.n.toLocaleString()}</span>`).join('<span style="color:var(--muted);"> · </span>')}</div>`;
   },
   // 자동 종료 대상 — 종료일 지난 승인 건, 강제종료일 다음 날부터의 강제종료 건(higherad-auto _expire_live와 같은 규칙)

@@ -92,8 +92,8 @@
 
   #shop-page .empty-row td { height:140px; color:var(--muted); }
   #shop-page .mid { color:var(--info); font-weight:600; } #shop-page .muted { color:#cbd5e1; }
-  #shop-page .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; }
-  #shop-page .p-g { background:#ecfdf5; color:#059669; } #shop-page .p-n { background:var(--soft); color:#64748b; } #shop-page .p-w { background:#fffbeb; color:#b45309; } #shop-page .p-r { background:#fef2f2; color:var(--danger); } #shop-page .p-rd { background:var(--danger); color:#fff; } #shop-page .p-b { background:#eff6ff; color:#1d4ed8; } #shop-page .p-i { background:#eef2ff; color:#4f46e5; }
+  #shop-page .pill { display:inline-block; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; line-height:1.4; color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); }   /* 접수관리 .status-badge와 같은 모양 */
+  #shop-page .p-g { --c:var(--accent); } #shop-page .p-n { --c:var(--muted); } #shop-page .p-r { --c:var(--danger); } #shop-page .p-b { --c:var(--accepted); } #shop-page .p-rd { background:var(--danger); color:#fff; }
   #shop-page .act { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; font-family:inherit; }
   #shop-page .act-edit { background:#eff6ff; color:#1d4ed8; } #shop-page .act-del { background:#fef2f2; color:var(--danger); } #shop-page .act-ok { background:#ecfdf5; color:#059669; }
   #shop-page .act:disabled, #shop-page .btn-go:disabled { opacity:.5; cursor:default; }
@@ -823,7 +823,7 @@
         <td>${agencyCell(userOf(it.payer))}</td><td>${units(L)}</td><td>${L.reduce((a, x) => a + x.qty, 0)}건</td><td>${L.reduce((a, x) => a + goalOf(x), 0).toLocaleString()}</td>
         <td style="font-weight:700;color:var(--accent)">${won(b)}원</td><td style="font-weight:700;color:var(--accent)">${won(HI.vat(b))}원</td>
         <td style="color:var(--danger);font-weight:700">${rf ? won(rf) + '원' : '-'}</td>
-        <td>${allPaid ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-w">미정산</span>'}</td>
+        <td>${allPaid ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-r">미정산</span>'}</td>
         <td>${staffCell(S.chargedBy, S.chargedAt)}</td><td>${allPaid ? staffCell(lastPaid.paidBy || '-', lastPaid.paidAt) : '<span class="muted">-</span>'}</td>
         <td style="white-space:nowrap"><button class="act" style="background:var(--info);color:#fff;${tgl(S.chargedBy)}" onclick="shopChargeGroup('${ek}',this)">충전</button>
           <button class="act" style="background:var(--accbg);color:#fff;${tgl(allPaid)}" onclick="shopPaidGroup('${ek}',${!allPaid},this)">입금</button>
@@ -876,7 +876,7 @@
       block.className = 'agency-block';
       block.innerHTML = `<div class="agency-hd"><div><div class="aname">${esc(userOf(p).company)}${userOf(p).role === 'dist' ? ' (총판)' : ''}</div><div class="ameta">총 ${qty.toLocaleString()}건 · 전체 목표 ${totalGoal.toLocaleString()}건</div></div><button class="agency-copy-btn">복사</button></div>
         <div style="overflow-x:auto"><table class="ag-table"><thead><tr><th>접수일시</th><th>광고주</th><th>캠페인 수</th><th>전체 목표 합산</th><th>단가(원)</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th><th>환불 금액</th><th>상태</th></tr></thead><tbody>
-        ${byBatch(list).map(g => ({ ...g[0], qty: gSum(g, is => is.qty), paidAt: g.every(x => x.paidAt) ? g[0].paidAt || '1' : '', _g: g })).map(is => `<tr><td>${esc(is.at)}</td><td>${esc(userOf(is.userId).company)}</td><td>${is.qty}</td><td>${gSum(is._g, goal).toLocaleString()}</td><td>${[...new Set(is._g.map(x => x.unitShown).filter(Boolean))].map(won).join(' / ') || '-'}</td><td><b>${won(gSum(is._g, billOf))}</b></td><td style="color:var(--accent);font-weight:700">${won(HI.vat(gSum(is._g, billOf)))}</td><td style="${gSum(is._g, refundOf) ? 'color:#dc2626;font-weight:700' : ''}">${gSum(is._g, refundOf) ? won(gSum(is._g, refundOf)) : '-'}</td><td>${is.paidAt ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-w">미정산</span>'}</td></tr>`).join('')}
+        ${byBatch(list).map(g => ({ ...g[0], qty: gSum(g, is => is.qty), paidAt: g.every(x => x.paidAt) ? g[0].paidAt || '1' : '', _g: g })).map(is => `<tr><td>${esc(is.at)}</td><td>${esc(userOf(is.userId).company)}</td><td>${is.qty}</td><td>${gSum(is._g, goal).toLocaleString()}</td><td>${[...new Set(is._g.map(x => x.unitShown).filter(Boolean))].map(won).join(' / ') || '-'}</td><td><b>${won(gSum(is._g, billOf))}</b></td><td style="color:var(--accent);font-weight:700">${won(HI.vat(gSum(is._g, billOf)))}</td><td style="${gSum(is._g, refundOf) ? 'color:#dc2626;font-weight:700' : ''}">${gSum(is._g, refundOf) ? won(gSum(is._g, refundOf)) : '-'}</td><td>${is.paidAt ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-r">미정산</span>'}</td></tr>`).join('')}
         </tbody></table></div>
         <div class="agency-ft"><span>정산 합계 <b>${won(amt)}원</b></span><span>입금 합계 <b>${won(dep)}원</b></span>${rf ? `<span style="color:var(--danger)">환불 <b style="color:var(--danger)">${won(rf)}원</b></span>` : ''}<span class="charge-cell" style="margin-left:auto"></span></div>`;
       block.dataset.payer = p; block.dataset.amount = amt;
@@ -1072,24 +1072,24 @@
   };
   // 정산 등록 '충전 신청' — 입금할 쪽 블록마다 합계 금액을 충전(이미 충전된 묶음이 섞이면 건너뜀)
   async function regCharge(body, btn) {
-    const badge = (bg, fg, t) => `<span style="display:inline-block;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;background:${bg === '#fff' ? 'var(--card)' : bg};color:${fg}">${t}</span>`;
+    const badge = (c, t) => `<span style="--c:var(${c});display:inline-block;padding:4px 10px;border-radius:6px;font-size:12px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 10%,var(--card))">${t}</span>`;
     btn.disabled = true; btn.textContent = '처리 중...';
     for (const bl of body.children) {
       const cell = bl.querySelector('.charge-cell'), payer = bl.dataset.payer, amount = +bl.dataset.amount, amts = JSON.parse(bl.dataset.amts), keys = Object.keys(amts);
-      if (keys.every(k => SETTLE[k]?.chargedBy)) { cell.innerHTML = badge('#f0fdf4', '#166534', '이미 충전 완료'); continue; }
-      if (keys.some(k => SETTLE[k]?.chargedBy)) { cell.innerHTML = badge('#fee2e2', '#991b1b', '일부 이미 충전됨 (충전 담당자 확인 필요)'); continue; }
-      if (amount <= 0) { cell.innerHTML = badge('#f1f5f9', '#475569', '충전할 금액 없음'); continue; }
+      if (keys.every(k => SETTLE[k]?.chargedBy)) { cell.innerHTML = badge('--accent', '이미 충전 완료'); continue; }
+      if (keys.some(k => SETTLE[k]?.chargedBy)) { cell.innerHTML = badge('--danger', '일부 이미 충전됨 (충전 담당자 확인 필요)'); continue; }
+      if (amount <= 0) { cell.innerHTML = badge('--muted', '충전할 금액 없음'); continue; }
       const ck = claimKeysOf(keys), claim = await HI.claimCharge(ck, staffName());
-      if (!claim.ok) { cell.innerHTML = badge('#fee2e2', '#991b1b', `${claim.by || '다른 직원'}님이 충전 중`); continue; }
-      cell.innerHTML = badge('#dbeafe', '#1d4ed8', `충전 중... ${won(amount)}원`);
+      if (!claim.ok) { cell.innerHTML = badge('--danger', `${claim.by || '다른 직원'}님이 충전 중`); continue; }
+      cell.innerHTML = badge('--accepted', `충전 중... ${won(amount)}원`);
       const r = await chargeAgency(payer, amount);
       if (!r.ok) {
         if (!r.unknown) await HI.releaseCharge(ck);
-        cell.innerHTML = r.noAccount ? badge('#fef9c3', '#854d0e', r.resultMsg) : badge('#fee2e2', '#991b1b', esc(r.resultMsg));
+        cell.innerHTML = r.noAccount ? badge('--warn', r.resultMsg) : badge('--danger', esc(r.resultMsg));
         continue;
       }
-      cell.innerHTML = r.confirmOk ? badge('#dcfce7', '#166534', `충전+입금완료 · ${won(amount)}원`)
-        : badge('#fef9c3', '#854d0e', `충전은 완료됐으나 입금완료 자동처리 실패(${won(amount)}원) — 비즈핏에서 수동 확인 필요: ${esc(r.confirmMsg)}`);
+      cell.innerHTML = r.confirmOk ? badge('--accent', `충전+입금완료 · ${won(amount)}원`)
+        : badge('--warn', `충전은 완료됐으나 입금완료 자동처리 실패(${won(amount)}원) — 비즈핏에서 수동 확인 필요: ${esc(r.confirmMsg)}`);
       await stampCharge(amts);  // 묶음별 충전액 = 그 묶음 정산 금액(합계 = 블록 충전액)
     }
     btn.textContent = '충전 완료';
@@ -1343,7 +1343,7 @@
     const add = (at, t, cls, userId, tg, txt) => { if ((!type || type === t) && (!uid || userId === uid || userOf(userId).parent === uid)) ev.push([at, t, cls, userId, tg, txt, ev.length]); };
     ISSUES.forEach(is => {
       const span = `${md(is.start)} ~ ${md(is.end)}`, tg = noLabel(slotNos.get(`${is.userId}|${is.no}`) || []);
-      add(is.at, '접수', 'i', is.userId, tg, `캠페인 ${is.qty0 || is.qty}건 접수 / ${span} (${termDays(is)}일 · 일 ${dailyOf(is).toLocaleString()}개)`);
+      add(is.at, '접수', 'b', is.userId, tg, `캠페인 ${is.qty0 || is.qty}건 접수 / ${span} (${termDays(is)}일 · 일 ${dailyOf(is).toLocaleString()}개)`);
       if (is.qty0 && is.qty0 > is.qty && !is.revokedAt) add(is.droppedAt || is.at, '환불', 'rd', is.userId, tg, `진행 전 ${is.qty0 - is.qty}건 삭제(전액)`);
       if (is.revokedAt) add(is.revokedAt, is.qty0 ? '환불' : '취소', is.qty0 ? 'rd' : 'r', is.userId, tg, `캠페인 ${is.qty0 || is.qty}건 ${is.qty0 ? '삭제(전액)' : '취소'} / ${span}`);
       if (is.paidAt) add(is.paidAt, '입금 확인', 'g', is.userId, tg, `${won(HI.vat(billOf(is)))}원`);

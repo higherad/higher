@@ -24,11 +24,9 @@
   }
   #receipt-page tbody tr:last-child td { border-bottom:none; }
   @media (hover:hover) { #receipt-page tbody tr:hover { background:var(--soft); } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
-  .status-badge { display:inline-block; font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; }
-  .s-pending   { background:rgba(245,158,11,.1);  color:#b45309; }
-  .s-accepted  { background:rgba(59,130,246,.1);  color:#1d4ed8; }
-  .s-active    { background:rgba(16,185,129,.1);  color:#059669; }
-  .s-expired   { background:var(--soft); color:#64748b; }
+  .status-badge { display:inline-block; font-size:11px; font-weight:600; line-height:1.4; padding:2px 8px; border-radius:6px; white-space:nowrap; color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); }   /* 색은 --c 하나, 비율 배지(hi-store ratioBadgeHtml)와 같은 모양 */
+  .s-pending { --c:var(--warn); } .s-accepted { --c:var(--accepted); } .s-active { --c:var(--accent); } .s-split { --c:var(--split); }
+  .s-auto { --c:var(--daily); } .s-failed, .s-force { --c:var(--danger); } .s-expired { --c:var(--muted); }
   .action-btn { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; transition:.15s; }
   .btn-approve { background:var(--accbg); color:#fff; }
   .btn-approve:hover { background:var(--accbg2); }
@@ -206,9 +204,6 @@
   .rex-preview-table{width:100%;border-collapse:collapse;font-size:12px;min-width:700px;}
   .rex-preview-table thead th{background:var(--head);color:#fff;padding:10px 12px;font-weight:500;text-align:left;white-space:nowrap;position:sticky;top:0;}
   .rex-preview-table tbody td{padding:9px 12px;border-bottom:1px solid var(--border);}
-  .rex-row-status{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;white-space:nowrap;display:inline-block;}
-  .rex-row-ok{background:rgba(16,185,129,.1);color:#059669;}
-  .rex-row-err{background:rgba(239,68,68,.1);color:var(--danger);}
   @media (max-width:600px){ .rex-form-row{grid-template-columns:1fr;gap:0;} .rex-card{padding:20px 16px;} }
   /* 상품 설정 모달 */
   .prod-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9500;display:none;align-items:center;justify-content:center;}
@@ -250,7 +245,7 @@
 </style>
 <div id="receipt-stat-bar">
   <div class="rc-stat" onclick="filterByCard('pending')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">대기</div><div class="rc-val" id="stat-pending" style="color:var(--warn)">-</div></div>
-  <div class="rc-stat" onclick="filterByCard('auto')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">자동</div><div class="rc-val" id="stat-auto" style="color:#6d28d9">-</div></div>
+  <div class="rc-stat" onclick="filterByCard('auto')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">자동</div><div class="rc-val" id="stat-auto" style="color:var(--daily)">-</div></div>
   <div class="rc-stat" onclick="filterByCard('failed')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">실패</div><div class="rc-val" id="stat-failed" style="color:var(--danger)">-</div></div>
   <div class="rc-stat" onclick="filterByCard('accepted')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">접수</div><div class="rc-val" id="stat-accepted" style="color:var(--accepted)">-</div></div>
   <div class="rc-stat" onclick="filterByCard('active')" title="클릭하면 이 상태만 봅니다"><div class="rc-label">승인</div><div class="rc-val" id="stat-active" style="color:var(--accent)">-</div></div>
@@ -520,8 +515,8 @@ window.toggleProdPanel = function(e) {
     accepted: '<span class="status-badge s-accepted">접수</span>',
     active:   '<span class="status-badge s-active">승인</span>',
     expired:  '<span class="status-badge s-expired">종료</span>',
-    split:    '<span class="status-badge s-pending" style="background:rgba(184,41,122,.1);color:var(--split);">분할</span>',
-    force_stopped: '<span class="status-badge s-expired" style="background:#fee2e2;color:#b91c1c;">강제종료</span>',
+    split:    '<span class="status-badge s-split">분할</span>',
+    force_stopped: '<span class="status-badge s-force">강제종료</span>',
   };
   // '실패' = 자동 접수·키워드 찾기가 끝났는데 안 된 대기·접수 건. 저장 상태(status)는 그대로라 기능은 대기·접수와 같고 화면에만 실패로 보임(autoFail = 사유)
   const AUTO_LOST = "자동 접수가 중간에 끊김 — '접수 신청'으로 접수됐는지 확인";
@@ -535,8 +530,8 @@ window.toggleProdPanel = function(e) {
   };
   // 상태 배지 — 옛 재접수 기록(isRequeue, 정산 제외)은 '재접수 | 상태'(색은 그 상태 색)
   const statusBadge = s => {
-    if (isAuto(s)) return '<span class="status-badge" style="background:#ede9fe;color:#6d28d9;" title="자동 접수 중 — 끝날 때까지 바꿀 수 없음">자동</span>';
-    if (isFailed(s)) return `<span class="status-badge" style="background:#fee2e2;color:#b91c1c;">실패</span><div style="font-size:10px;color:#b91c1c;margin-top:3px;white-space:normal;">${escProd(s.autoFail || AUTO_LOST)}</div>`;
+    if (isAuto(s)) return '<span class="status-badge s-auto" title="자동 접수 중 — 끝날 때까지 바꿀 수 없음">자동</span>';
+    if (isFailed(s)) return `<span class="status-badge s-failed">실패</span><div style="font-size:10px;color:var(--danger);margin-top:3px;white-space:normal;">${escProd(s.autoFail || AUTO_LOST)}</div>`;
     const html = stMap[s.status] || s.status;
     return s.isRequeue && stMap[s.status]
       ? html.replace('<span ', '<span title="· 정산 제외" ').replace(/>([^<]+)<\/span>$/, '>재접수 | $1</span>') : html;
@@ -616,8 +611,8 @@ window.toggleProdPanel = function(e) {
   const noteRatio = s => { const r = s?.yupflRatio; return r && (!r.yupfl || (r.vendor && !r.auto)) ? r : null; };
   const NO_NOTE_MSG = '비고가 없는 캠페인은 접수할 수 없습니다.\n비고(리워드·풀스택·업체명)를 넣어 다시 접수해 주세요.';
   // 유입플 상품 배지 — 업체별 색(풀스택 청록·그 밖 보라). vendorProducts {업체: [상품]} 없는 옛 캠페인은 fullstackType(풀스택)
-  const VENDOR_BADGE = { 풀스택: 'background:#ccfbf1;color:#0f766e;border:1px solid #99f6e4' };
-  const OTHER_VENDOR_BADGE = 'background:#ede9fe;color:#6d28d9;border:1px solid #ddd6fe';
+  const VENDOR_BADGE = { 풀스택: '--reserved' };
+  const OTHER_VENDOR_BADGE = '--daily';
   // 승인 전 '풀스택' 캠페인은 접수 때 고정한 상품(fullstackFix)을 바로 배지로 — 승인하면 같은 상품이 vendorProducts로 저장됨
   const recordVendorProducts = s => s?.vendorProducts ? Object.entries(s.vendorProducts).map(([v, l]) => [v, asList(l)])
     : fullstackLabels(s).length ? [['풀스택', fullstackLabels(s)]]
@@ -632,8 +627,8 @@ window.toggleProdPanel = function(e) {
   const yupflProductLabels = s => vendorProductsOf(s).flatMap(([, l]) => l);
   function typeBadgesHtml(s) {
     if (s.status === 'expired') return '<span style="color:#cbd5e1">-</span>';  // 종료된 캠페인은 배지 숨김(데이터는 남음 — 엑셀·필터용)
-    const badge = (l, style) => `<span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;${style}">${escProd(l)}</span>`;
-    const html = [...typeLabels(s).map(l => badge(l, 'background:var(--soft);color:#334155;border:1px solid #e2e8f0')),
+    const badge = (l, c) => `<span class="status-badge" style="--c:var(${c})">${escProd(l)}</span>`;
+    const html = [...typeLabels(s).map(l => badge(l, '--text2')),
       ...vendorProductsOf(s).flatMap(([v, l]) => l.map(n => badge(n, VENDOR_BADGE[v] || OTHER_VENDOR_BADGE)))];
     if (!html.length) return '<span style="color:#cbd5e1">-</span>';
     return `<div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:center">${html.join('')}</div>`;
@@ -818,9 +813,9 @@ window.toggleProdPanel = function(e) {
           <td style="color:var(--text2)">${s.startDate||'-'}</td>
           <td style="color:var(--text2)">${s.endDate||'-'}</td>
           <td><strong>${s.dailyTarget ? s.dailyTarget.toLocaleString() : '-'}</strong>${HI.dailySplitHtml(s)}</td>
-          <td>${statusBadge(s)}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span style="color:#b91c1c;font-size:10px;font-weight:600;" title="· 분할 예약 ${s.scheduleFailed}건 등록 실패&#10;· 그날 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:#fef2f2;color:#b91c1c;padding:2px 6px;font-size:10px;" title="· 비즈핏 캐시 차감 안 됨&#10;· 클릭하면 재시도" onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
+          <td>${statusBadge(s)}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span class="status-badge s-failed" title="· 분할 예약 ${s.scheduleFailed}건 등록 실패&#10;· 그날 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:var(--danger);color:#fff;padding:2px 8px;line-height:1.4;border-radius:6px;" title="· 비즈핏 캐시 차감 안 됨&#10;· 클릭하면 재시도" onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
           <td>
-            ${isAuto(s) ? '<span style="font-size:11px;color:#6d28d9;">자동 접수 중</span>' : `<div style="display:flex;gap:5px;justify-content:center;">
+            ${isAuto(s) ? '<span style="font-size:11px;color:var(--daily);">자동 접수 중</span>' : `<div style="display:flex;gap:5px;justify-content:center;">
               <button class="action-btn" style="background:var(--soft);color:var(--text2);" onclick="viewDetail('${s._key}')">상세</button>
               ${s.status==='pending' ? `
                 <button class="action-btn" style="background:rgba(59,130,246,.15);color:#1d4ed8;" onclick="acceptOne('${s._key}')">접수</button>
@@ -1128,7 +1123,7 @@ window.toggleProdPanel = function(e) {
         </div>
         <div class="modal-field">
           <label style="display:flex;align-items:center;justify-content:space-between;">
-            <span style="display:flex;align-items:center;gap:6px;">검색키워드 <span id="kw-count-badge" style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">${new Set([...kwSplit(s.searchKeyword), ...kwSplit(s.searchKeywordC)]).size}개</span></span>
+            <span style="display:flex;align-items:center;gap:6px;">검색키워드 <span id="kw-count-badge" class="status-badge s-accepted">${new Set([...kwSplit(s.searchKeyword), ...kwSplit(s.searchKeywordC)]).size}개</span></span>
             ${s.mid ? `<span style="display:flex;gap:4px;"><button type="button" onclick="findPlaceKeywords('${escJsAttr(s.mid)}')" id="np-find-btn" style="font-size:10px;padding:2px 8px;border:1px solid var(--accent);border-radius:4px;background:var(--card);color:var(--accent);cursor:pointer;font-family:inherit;">키워드 찾기</button><button type="button" onclick="toggleMidHistory('${escJsAttr(s.mid)}','${key}')" id="mid-hist-btn" style="font-size:10px;padding:2px 8px;border:1px solid var(--border);border-radius:4px;background:var(--soft);color:var(--text2);cursor:pointer;font-family:inherit;">이전 키워드 보기</button></span>` : ''}
           </label>
           <div style="display:flex;align-items:center;gap:6px;margin-top:5px;"><span style="font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;">A급</span><input type="text" id="detail-keyword-input" value="${escProd(kwAB.a)}" placeholder="A급 키워드" oninput="updateKwCount()" style="flex:1;min-width:0;"><span id="kw-count-a" style="font-size:11px;color:var(--text2);white-space:nowrap;min-width:30px;text-align:right;">${kwSplit(kwAB.a).length}개</span></div>
@@ -1138,7 +1133,7 @@ window.toggleProdPanel = function(e) {
         </div>
         ${(deltaShown || navyShown) ? `
         <div class="modal-field">
-          <label style="display:flex;align-items:center;gap:6px;">블로그 URL <span id="delta-url-count-badge" style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">${(s.deltaBlogUrl||'').split(',').map(k=>k.trim()).filter(k=>k.length>0).length}개</span></label>
+          <label style="display:flex;align-items:center;gap:6px;">블로그 URL <span id="delta-url-count-badge" class="status-badge s-accepted">${(s.deltaBlogUrl||'').split(',').map(k=>k.trim()).filter(k=>k.length>0).length}개</span></label>
           <div style="display:flex;gap:6px;align-items:center;margin-top:5px;">
             <input type="text" id="detail-delta-url-input" value="${escProd(s.deltaBlogUrl||'')}" placeholder="블로그 URL을 ,로 구분해 입력해주세요" oninput="updateDetailKwBadge(this,'delta-url-count-badge')" style="flex:1;">
             <button type="button" onclick="applyDeltaBlogUrls('${key}')" id="delta-url-apply-btn" style="flex-shrink:0;font-size:11px;padding:6px 10px;border:1px solid #86efac;border-radius:6px;background:#f0fdf4;color:#16a34a;cursor:pointer;font-family:inherit;">적용</button>
@@ -1225,7 +1220,7 @@ window.toggleProdPanel = function(e) {
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
           <div style="display:flex;align-items:center;gap:6px;">
             <span style="font-size:11px;font-weight:700;color:var(--text2);">${label}</span>
-            <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">${n}개</span>
+            <span class="status-badge s-accepted">${n}개</span>
           </div>
           ${n ? `<button type="button" data-kw-apply="${inputId}" style="font-size:10px;padding:2px 7px;border:1px solid var(--accent);border-radius:4px;background:var(--card);color:var(--accent);cursor:pointer;font-family:inherit;white-space:nowrap;">적용</button>` : ''}
         </div>
@@ -1377,7 +1372,7 @@ window.toggleProdPanel = function(e) {
         #np-rows td.kw { text-align:left; }
         .np-f { display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:var(--text2); cursor:pointer; margin-right:2px; }
         .np-f input { width:auto; margin:0; }
-        .np-chip { display:inline-block; padding:1px 7px; margin:2px; border-radius:9px; background:var(--soft); }
+        .np-chip { display:inline-block; padding:1px 7px; margin:2px; border-radius:6px; background:var(--soft); }
       </style>`;
     host.appendChild(panel);
     np = { mid, panel, ac: null, rows: [], out: [], sel: new Set(), busy: false };   // rows = 범위 안(유효), out = 범위 밖(완료 뒤)
@@ -3351,8 +3346,8 @@ window.toggleProdPanel = function(e) {
         <td style="color:var(--text2)">${r.days ?? '-'}</td>
         <td style="color:var(--text2)">${r.startDate||'-'}</td>
         <td style="color:var(--text2)">${r.dailyTarget!=null ? r.dailyTarget.toLocaleString() : '-'}</td>
-        <td>${r.yupflRatio ? HI.ratioBadgeHtml(r.yupflRatio) : '-'}${r.fullstackFix ? `<div style="font-size:10px;color:#0f766e">${escProd(r.fullstackFix.map(p => `${p.name} ${Math.round(p.ratio * r.dailyTarget)}`).join(' / '))}</div>` : ''}${r.fullstackTune ? `<div style="font-size:10px;color:#64748b">세부조정: ${escProd(Object.values(r.fullstackTune).join(' / '))}</div>` : ''}${r.fullstackKwPerDay ? `<div style="font-size:10px;color:#64748b">하루 키워드 ${r.fullstackKwPerDay}개</div>` : ''}</td>
-        <td>${r.valid ? `<span class="rex-row-status rex-row-ok">정상</span>${r.sameCount ? ` <span class="rex-row-status" style="background:#fef3c7;color:#b45309;" >⚠ 같은 행 ${r.sameCount}개</span>` : ''}` : `<span class="rex-row-status rex-row-err">${escProd(r.error)}</span>`}</td>
+        <td>${r.yupflRatio ? HI.ratioBadgeHtml(r.yupflRatio) : '-'}${r.fullstackFix ? `<div style="font-size:10px;color:var(--reserved)">${escProd(r.fullstackFix.map(p => `${p.name} ${Math.round(p.ratio * r.dailyTarget)}`).join(' / '))}</div>` : ''}${r.fullstackTune ? `<div style="font-size:10px;color:#64748b">세부조정: ${escProd(Object.values(r.fullstackTune).join(' / '))}</div>` : ''}${r.fullstackKwPerDay ? `<div style="font-size:10px;color:#64748b">하루 키워드 ${r.fullstackKwPerDay}개</div>` : ''}</td>
+        <td>${r.valid ? `<span class="status-badge s-active">정상</span>${r.sameCount ? ` <span class="status-badge s-pending" >⚠ 같은 행 ${r.sameCount}개</span>` : ''}` : `<span class="status-badge s-failed">${escProd(r.error)}</span>`}</td>
       </tr>`).join('');
     overlay.querySelector('#rex-zone').style.display = 'none';
     overlay.querySelector('#rex-preview').style.display = 'block';
@@ -4718,7 +4713,7 @@ window.toggleProdPanel = function(e) {
   // 키워드 칸 배지 — 리워드 접수 표(✂️50)와 같은 모양.
   const fsKwBadge = r => {
     const n = r._kwAll.length, trim = n > FS_KW_MAX, empty = n === 0;
-    return `<span title="${escProd(r._kwAll.join(','))}${trim ? ` (접수 시 앞 ${FS_KW_MAX}개만 사용)` : ''}" style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:8px;background:${empty ? '#fee2e2' : trim ? '#fef3c7' : '#eff6ff'};color:${empty ? '#dc2626' : trim ? '#b45309' : '#1d4ed8'};border:1px solid ${empty ? '#fca5a5' : trim ? '#fde68a' : '#bfdbfe'};white-space:nowrap">${trim ? `✂️${FS_KW_MAX}` : `${n}개${empty ? ' ⚠️' : ''}`}</span>`;
+    return `<span title="${escProd(r._kwAll.join(','))}${trim ? ` (접수 시 앞 ${FS_KW_MAX}개만 사용)` : ''}" class="status-badge ${empty ? 's-failed' : trim ? 's-pending' : 's-accepted'}">${trim ? `✂️${FS_KW_MAX}` : `${n}개${empty ? ' ⚠️' : ''}`}</span>`;
   };
   function buildFullstackRows(slots) {
     return slots.flatMap(s => {
@@ -4757,7 +4752,7 @@ window.toggleProdPanel = function(e) {
       const rs = rows.filter(r => (r.agencyId || '(대행사 미지정)') === ag);
       const errN = rs.filter(r => r.err).length;
       return `<div class="agency-block">
-        <div class="agency-hd"><div><div class="aname">${escProd(ag)}${errN ? ` <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;">⚠️ 오류 ${errN}건</span>` : ''}</div>
+        <div class="agency-hd"><div><div class="aname">${escProd(ag)}${errN ? ` <span class="status-badge s-failed">⚠️ 오류 ${errN}건</span>` : ''}</div>
           <div class="ameta">총 ${rs.length}건 · 일 건수 합계 ${rs.reduce((a2, r) => a2 + r.daily, 0).toLocaleString()}</div></div></div>
         <div style="width:100%"><table class="ag-table ag-table-tight" style="table-layout:fixed;width:100%"><thead><tr>
           <th style="width:98px">업체명</th><th style="width:108px">URL</th><th style="width:96px">MID</th><th style="width:84px">순위키워드</th>
@@ -4898,7 +4893,7 @@ window.toggleProdPanel = function(e) {
       const rs = rows.filter(r => (r.agencyId || '(대행사 미지정)') === ag);
       const errN = rs.filter(r => r.err).length;
       return `<div class="agency-block">
-        <div class="agency-hd"><div><div class="aname">${escProd(ag)}${errN ? ` <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;">⚠️ 오류 ${errN}건</span>` : ''}</div>
+        <div class="agency-hd"><div><div class="aname">${escProd(ag)}${errN ? ` <span class="status-badge s-failed">⚠️ 오류 ${errN}건</span>` : ''}</div>
           <div class="ameta">총 ${rs.length}건 · 일 수량 합계 ${rs.reduce((a2, r) => a2 + r.daily, 0).toLocaleString()}</div></div></div>
         <div style="width:100%"><table class="ag-table ag-table-tight" style="table-layout:fixed;width:100%"><thead><tr>
           <th style="width:110px">업체명</th><th style="width:96px">MID</th><th style="width:90px">순위키워드</th>
@@ -4912,7 +4907,7 @@ window.toggleProdPanel = function(e) {
           <td style="${ell}" title="${escProd(r.storeName)}">${escProd(r.storeName)}</td>
           <td style="${ell};font-size:11px;color:var(--text2)" title="${escProd(r.mid)}">${escProd(r.mid || '-')}</td>
           <td style="${ell}" title="${escProd(r.rankKeyword)}">${escProd(r.rankKeyword || '-')}</td>
-          ${isPrem ? `<td style="text-align:center" title="${escProd(r.workKw)}"><span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:8px;background:${kwN ? '#eff6ff' : '#fee2e2'};color:${kwN ? '#1d4ed8' : '#dc2626'};border:1px solid ${kwN ? '#bfdbfe' : '#fca5a5'}">${kwN}개</span></td>` : ''}
+          ${isPrem ? `<td style="text-align:center" title="${escProd(r.workKw)}"><span class="status-badge ${kwN ? 's-accepted' : 's-failed'}">${kwN}개</span></td>` : ''}
           <td style="text-align:right;white-space:nowrap;font-weight:700">${r.daily.toLocaleString()}</td>
           ${vendor === '부산' ? `<td style="text-align:center">${Math.ceil(r.daily / BUSAN_SLOT)}</td>` : ''}
           <td style="text-align:center">${r.days}</td><td style="white-space:nowrap">${escProd(r.start || '-')}</td>
@@ -6051,7 +6046,7 @@ window.toggleProdPanel = function(e) {
     const deductNote = p.deductTarget ? ` · 차감 ${p.deductTarget.toLocaleString()} (${(p.deductAmount||0).toLocaleString()}원)` : '';
     const { kwEmptyCount, lowTargetCount, blogUrlEmptyCount } = rowIssueCounts(p.rows, blogUrl);
     const issueCount = kwEmptyCount + lowTargetCount + blogUrlEmptyCount;
-    const issueBadge = issueCount ? ` <span style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px;background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;">⚠️ 오류 ${issueCount}건</span>` : '';
+    const issueBadge = issueCount ? ` <span class="status-badge s-failed">⚠️ 오류 ${issueCount}건</span>` : '';
     const hd = document.createElement('div');
     hd.className = 'agency-hd';
     hd.innerHTML = `<div><div class="aname">${escProd(p.agency)}${issueBadge}</div><div class="ameta">총 ${p.rows.length}건 · 목표 합계 ${totalTarget.toLocaleString()}${deductNote}</div></div>`;
@@ -6092,10 +6087,10 @@ window.toggleProdPanel = function(e) {
         <td style="${ell}" title="${escProd(r.업체URL||'')}"><a href="${escProd(r.업체URL||'')}" target="_blank" style="color:var(--info);text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escProd(r.업체URL||'-')}</a></td>
         <td style="${ell};font-size:11px;color:var(--text2)" title="${escProd(r.PID번호||r.업체PID번호||'')}">${escProd(r.PID번호||r.업체PID번호||'-')}</td>
         <td style="${ell}" title="${escProd(r.순위키워드||'')}">${escProd(r.순위키워드||'-')}</td>
-        <td style="text-align:right;white-space:nowrap">${targetLow ? `<span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:8px;background:#fee2e2;color:#dc2626;border:1px solid #fca5a5;white-space:nowrap">${(r.일목표||0).toLocaleString()} ⚠️</span>` : (r.일목표||0).toLocaleString()}</td>
+        <td style="text-align:right;white-space:nowrap">${targetLow ? `<span class="status-badge s-failed">${(r.일목표||0).toLocaleString()} ⚠️</span>` : (r.일목표||0).toLocaleString()}</td>
         <td style="white-space:nowrap">${r.일수||0}</td>
         <td style="white-space:nowrap">${escProd(r.예약일||'-')}</td>
-        <td style="text-align:center" title="${escProd(r.검색키워드||'')}${kwTrim?' (접수 시 앞 50개만 사용)':''}"><span style="font-size:10px;font-weight:700;padding:1px 5px;border-radius:8px;background:${kwEmpty?'#fee2e2':(kwTrim?'#fef3c7':'#eff6ff')};color:${kwEmpty?'#dc2626':(kwTrim?'#b45309':'#1d4ed8')};border:1px solid ${kwEmpty?'#fca5a5':(kwTrim?'#fde68a':'#bfdbfe')};white-space:nowrap">${kwTrim?'✂️50':(kwCount+'개'+(kwEmpty?' ⚠️':''))}</span></td>
+        <td style="text-align:center" title="${escProd(r.검색키워드||'')}${kwTrim?' (접수 시 앞 50개만 사용)':''}"><span class="status-badge ${kwEmpty?'s-failed':(kwTrim?'s-pending':'s-accepted')}">${kwTrim?'✂️50':(kwCount+'개'+(kwEmpty?' ⚠️':''))}</span></td>
         ${blogUrl ? `<td style="${ell};font-size:11px;${r.블로그URL?'':'color:var(--danger);'}" title="${escProd(r.블로그URL||'')}">${escProd(r.블로그URL||'미입력 ⚠️')}</td>` : ''}
       `;
       tr.appendChild(statusTd);
@@ -6511,7 +6506,7 @@ window.toggleProdPanel = function(e) {
     if (status === 'cancelled') return `<span style="color:var(--muted);font-weight:600;">취소됨</span>`;
     if (status === 'failed') return `<span style="color:#f59e0b;font-weight:700;">⚠️ 실패</span>`;
     const done = isScheduleDone(status);
-    return `<span style="color:${done?'#ef4444':'#3b82f6'};font-weight:600;">${done?'완료':'대기중'}</span>`;
+    return `<span style="color:${done?'var(--accent)':'#3b82f6'};font-weight:600;">${done?'완료':'대기중'}</span>`;
   }
 
   // 검색(업체명/PID/검색키워드/순위키워드 부분일치) + 상태 필터
@@ -6584,7 +6579,7 @@ window.toggleProdPanel = function(e) {
   function ssKwCountBadge(str) {
     const list = kwSplit(String(str||''));
     if (!list.length) return '<span style="color:#c0c8d4;font-size:11px;">-</span>';
-    return `<span title="${escProd(list.join(', '))}" style="display:inline-block;padding:1px 7px;border-radius:100px;font-size:10px;font-weight:700;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;cursor:default;">${list.length}개</span>`;
+    return `<span title="${escProd(list.join(', '))}" class="status-badge s-accepted" style="cursor:default;">${list.length}개</span>`;
   }
 
   // 검색키워드 입력칸 옆 개수 배지 — 저장(blur) 전에도 타이핑에 맞춰 즉시 갱신
