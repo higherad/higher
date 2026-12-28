@@ -9,7 +9,7 @@
  */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
-import { getDatabase, ref, query, orderByChild, equalTo, startAt,
+import { getDatabase, ref, query, orderByChild, orderByKey, equalTo, startAt,
   set as _set, get as _get, push as _push, update as _update, remove as _remove, onValue as _onValue,
   onChildAdded, onChildChanged, onChildRemoved, onDisconnect, goOffline, goOnline, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js";
@@ -929,7 +929,12 @@ const HI = {
   async removeCampaignAlarm(id) { await remove(ref(db, `${P.alarms}/${id}`)); },
   // 플레이스 키워드 시트 메인 탭 그 MID 줄(higherad-auto가 매일 01:10 복사) — {store, a, b, at} 또는 null
   async getPlaceKeyword(mid) { return (await get(ref(db, `hi/place_keywords/${safeKey(mid)}`))).val(); },
-  async getRanks(mid) { return (await get(ref(db, `${P.ranks}/${safeKey(mid)}`))).val() || {}; },
+  // 날짜별 순위 {YYYY-MM-DD: {keyword, rank}} — since(날짜)를 주면 그날부터만 읽음. 순위키워드를 바꾼 MID엔 옛 키워드 날짜가 남아 있어 마지막 키워드 것만 돌려줌
+  async getRanks(mid, since) {
+    const node = ref(db, `${P.ranks}/${safeKey(mid)}`), all = (await get(since ? query(node, orderByKey(), startAt(since)) : node)).val() || {};
+    const n = r => String(r?.keyword || '').replace(/\s+/g, ''), last = n(all[Object.keys(all).sort().at(-1)]);
+    return Object.fromEntries(Object.entries(all).filter(([, r]) => n(r) === last));
+  },
   async getRankBase() { return (await get(ref(db, P.rankBase))).val() || {}; },
   // 구글시트 '접수 가이드' 전 탭 원본 값 {sheets:[{title, values}]}(higherad-auto /guide-sheet, 직원만)
   getGuideSheet() { return callServer('/guide-sheet'); },

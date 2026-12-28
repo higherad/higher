@@ -33,6 +33,8 @@ style.textContent = `
   .rr-days b { font-size:14px; }
   .rr-days .base { border-color:var(--mark); }
   .rr-days .base small { color:var(--marktext); font-weight:700; }
+  .rr-days:not(.open) > .old { display:none; }
+  .rr-more { display:block; width:100%; margin-top:10px; padding:9px; border:1px solid var(--border); border-radius:8px; background:var(--field); font:600 12px 'Pretendard',sans-serif; color:var(--text); cursor:pointer; }
   .rr-x { border:0; background:none; font-size:22px; color:var(--text2); cursor:pointer; line-height:1; }
   @media (max-width:768px) {
     :is(#rank-page, .rr-pop) .rr-kpi { grid-template-columns:1fr 1fr; gap:16px; }
@@ -101,13 +103,14 @@ export function bindTip(el) {
   el.addEventListener('mouseleave', () => el.querySelectorAll('.rr-tip').forEach(t => { t.style.display = 'none'; }));
 }
 
-/* x = {store, agency, keyword, mid, base: {date, rank}, ranks: {날짜: toRank 값}}, dates = 그래프 가로축 날짜(오래된 순) */
-export function openDetail(x, dates) {
+/* x = {store, agency, keyword, mid, base: {date, rank}, ranks: {날짜: toRank 값}}, dates = 그래프 가로축 날짜(오래된 순), show = 처음에 보여 줄 날짜별 순위 일수(나머지는 더보기) */
+function openDetail(x, dates, show) {
   // 기준일이 14일보다 전이면 그날부터 보여 줌
   const start = Math.min(Math.max(0, dates.length - 14), x.base ? (dates.indexOf(x.base.date) + 1 || Infinity) - 1 : Infinity);
   const days = dates.slice(start), v = days.map(d => x.ranks[d] ?? null), known = v.filter(r => r != null), now = v.at(-1) ?? null, best = known.length ? Math.min(...known) : null;
   const base = x.base ? toRank(x.base.rank) : null;
   const all = Object.keys(x.ranks).sort().reverse();   // 저장된 기록 전부, 최신순 — 변동은 바로 앞 기록과 비교
+  const day = d => d.slice(0, 4) === all[0].slice(0, 4) ? shortDate(d) : d.slice(2).replaceAll('-', '/');   // 해가 다르면 연도까지
   const ov = document.createElement('div');
   ov.className = 'modal-overlay';
   ov.innerHTML = `<div class="rr-pop" role="dialog" aria-label="${esc(x.store)} 순위">
@@ -115,22 +118,29 @@ export function openDetail(x, dates) {
     <div style="margin:18px 0">${chart(v, days, 640, x.base && { date: x.base.date, rank: base })}</div>
     <div class="rr-kpi"><div><small>${x.base ? '<i class="rr-dot"></i>' : ''}기준순위${x.base?.date ? ` (${esc(shortDate(x.base.date))})` : ''}</small><b>${text(base)}</b></div><div><small>${shortDate(days.at(-1))}</small><b>${text(now)}</b></div><div><small>최근 ${days.length}일 최고</small><b>${text(best)}</b></div><div><small>기준순위 대비</small><b>${diffHtml(base, now)}</b></div></div>
     <div class="rr-sub" style="margin-top:20px"><b style="color:var(--text)">전체 순위</b> ${all.length}일</div>
-    <div class="rr-days">${all.map((d, i) => `<div${d === x.base?.date ? ' class="base"' : ''}><small>${shortDate(d)}${d === x.base?.date ? ' 기준' : ''}</small><b>${text(x.ranks[d])}</b>${i < all.length - 1 ? diffHtml(x.ranks[all[i + 1]], x.ranks[d]) : ''}</div>`).join('')}</div>
+    <div class="rr-days">${all.map((d, i) => `<div class="${d === x.base?.date ? 'base' : ''}${i < show ? '' : ' old'}"><small>${day(d)}${d === x.base?.date ? ' 기준' : ''}</small><b>${text(x.ranks[d])}</b>${i < all.length - 1 ? diffHtml(x.ranks[all[i + 1]], x.ranks[d]) : ''}</div>`).join('')}</div>
+    ${all.length > show ? `<button type="button" class="rr-more" aria-expanded="false">더보기 (${all.length - show}일)</button>` : ''}
   </div>`;
   ov.onclick = e => { if (e.target === ov || e.target.closest('.rr-x')) ov.remove(); };
+  ov.querySelector('.rr-more')?.addEventListener('click', e => {
+    const open = ov.querySelector('.rr-days').classList.toggle('open');
+    e.target.textContent = open ? '접기' : `더보기 (${all.length - show}일)`;
+    e.target.setAttribute('aria-expanded', open);
+  });
   bindTip(ov);
+  document.querySelector('.rr-pop')?.parentElement.remove();   // 불러오는 동안 두 번 눌러도 하나만
   document.body.appendChild(ov);
   ov.querySelector('.rr-x').focus();
 }
 
-/* 진행현황 순위 버튼 — 이 매장 기록만 읽어 같은 팝업을 띄움 */
-export async function openRankPopup(slot) {
+/* 매장 하나의 전체 기록을 읽어 팝업을 띄움(순위조회 목록·진행현황 순위 버튼) */
+export async function openRankPopup(slot, show = 30) {
   if (!slot?.mid) { alert('MID 정보가 없습니다.'); return; }
   const [saved, bases] = await Promise.all([window.HI.getRanks(slot.mid), window.HI.getRankBase().catch(() => ({}))]);
   const ranks = Object.fromEntries(Object.entries(saved).map(([d, r]) => [d, toRank(r?.rank)])), days = Object.keys(ranks).sort();
   if (!days.length) { alert('저장된 순위 기록이 없습니다.'); return; }
-  // 가로축 = 첫 기록일~마지막 기록일을 하루씩(최소 14일) — 기록이 빈 날도 자리를 둬 순위조회와 같은 모양
-  const ms = d => Date.parse(`${d}T00:00:00Z`), last = ms(days.at(-1)), n = Math.max(14, (last - ms(days[0])) / 864e5 + 1);
+  // 가로축 = 마지막 기록일까지 14~31일을 하루씩 — 기록이 빈 날도 자리를 둠
+  const ms = d => Date.parse(`${d}T00:00:00Z`), last = ms(days.at(-1)), n = Math.min(31, Math.max(14, (last - ms(days[0])) / 864e5 + 1));
   const dates = Array.from({ length: n }, (_, i) => new Date(last - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
-  openDetail({ store: slot.storeName || '-', agency: slot.agencyId || '-', keyword: String(slot.rankKeyword || '-'), mid: String(slot.mid), base: bases[String(slot.mid).trim()], ranks }, dates);
+  openDetail({ store: slot.storeName || '-', agency: slot.agencyId || '-', keyword: String(slot.rankKeyword || '-'), mid: String(slot.mid), base: bases[String(slot.mid).trim()], ranks }, dates, show);
 }

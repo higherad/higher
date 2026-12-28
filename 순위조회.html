@@ -66,7 +66,7 @@
   const RP = await import(new URL(`rank-popup.js?v=${Date.now()}`, document.baseURI).href).catch(() => null);
   if (!root.isConnected) return;
   if (!RP) { $('#rr-body').innerHTML = '<div class="rr-box" style="color:var(--danger)">로드 실패: 새로고침해 주세요</div>'; return; }
-  const { OUT, toRank, inRank, text, shortDate, diffHtml, chart, bindTip, openDetail } = RP;
+  const { OUT, toRank, inRank, text, shortDate, diffHtml, chart, bindTip, openRankPopup } = RP;
   bindTip(root);
   const BANDS = [['1~5위', 1, 5], ['6~10위', 6, 10], ['11~20위', 11, 20], ['21위~', 21, OUT - 1], ['순위권 밖', OUT, Infinity]];
   let items = [], dates = [], agency = '', kind = '', word = '', sort = 'up', page = 1;
@@ -144,7 +144,10 @@
     $('#rr-word').oninput = e => { word = e.target.value.trim(); page = 1; drawList(); };
     $('#rr-sort').onchange = e => { sort = e.target.value; page = 1; drawList(); };
     $('#rr-pages').onclick = e => { const b = e.target.closest('[data-go]'); if (b) { page += +b.dataset.go; drawList(); } };
-    $('#rr-list').onclick = e => { const b = e.target.closest('[data-i]'); if (b) openDetail(items[b.dataset.i], dates); };
+    $('#rr-list').onclick = e => {
+      const x = items[e.target.closest('[data-i]')?.dataset.i];
+      if (x) openRankPopup({ mid: x.mid, storeName: x.store, agencyId: x.agency, rankKeyword: x.keyword }, 30).catch(err => alert('순위 불러오기 실패: ' + err.message));
+    };
   }
   const bare = s => s.replace(/^\[.*?\]/, '').trim() || s;
 
@@ -154,11 +157,12 @@
       // 진행현황 isRunning과 같은 기준 — split은 자동 만료가 안 되는 경우가 있어 종료일 지난 건 제외. 대행사·매장·MID·키워드가 모두 같으면 한 번만
       const active = (await HI.getLive()).filter(s => (s.status === 'active' || s.status === 'split') && !(s.endDate && s.endDate < today) && s.mid && s.rankKeyword)
         .filter(s => { const k = `${s.agencyId || ''}_${s.storeName || ''}_${s.mid}_${s.rankKeyword}`; return !seen.has(k) && seen.add(k); });
-      const [ranks, bases] = await Promise.all([Promise.all(active.map(s => HI.getRanks(s.mid).catch(() => ({})))), HI.getRankBase().catch(() => ({}))]);
+      const since = new Date(Date.now() - 30 * 864e5).toLocaleDateString('sv-SE');   // 리포트는 최근 14일만 씀 — 전체 기록은 매장을 눌렀을 때 읽음
+      const ranks = await Promise.all(active.map(s => HI.getRanks(s.mid, since).catch(() => ({}))));
       if (!root.isConnected) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단
       dates = [...new Set(ranks.flatMap(r => Object.keys(r)))].sort();
       items = active.map((s, i) => ({ i, agency: s.agencyId || '-', store: s.storeName || '-', keyword: String(s.rankKeyword), mid: String(s.mid),
-        base: bases[String(s.mid).trim()], ranks: Object.fromEntries(Object.entries(ranks[i]).map(([d, r]) => [d, toRank(r?.rank)])) }));
+        ranks: Object.fromEntries(Object.entries(ranks[i]).map(([d, r]) => [d, toRank(r?.rank)])) }));
       if (!items.length || !dates.length) { $('#rr-body').innerHTML = `<div class="rr-box rr-none">${items.length ? '저장된 순위 기록이 없습니다.' : '진행중인 캠페인이 없습니다.'}</div>`; return; }
       const pick = document.getElementById('page-heading-actions');
       pick.innerHTML = `<select id="rr-agency" aria-label="대행사"><option value="">대행사 전체 (${items.length})</option>${[...new Set(items.map(x => x.agency))].sort((a, b) => bare(a).localeCompare(bare(b), 'ko'))
