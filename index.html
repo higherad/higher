@@ -315,8 +315,7 @@
     /* 떠 있는 둥근 메뉴 — PC만 */
     @media (min-width:769px) {
       html:root { --sidebar-w:212px; --sidebar-w-collapsed:68px; }
-      html:root aside { top:16px; left:16px; height:calc(100vh - 32px); border-radius:24px; border:1px solid #fff; box-shadow:var(--up), 0 14px 34px rgba(25,45,38,.12); }
-      html:root aside.collapsed { border-radius:34px; }
+      html:root aside { top:16px; left:16px; height:calc(100vh - 32px); border-radius:16px; border:1px solid #fff; box-shadow:var(--up), 0 14px 34px rgba(25,45,38,.12); }
       html:root main { margin-left:calc(var(--sidebar-w) + 16px); }
       html:root aside.collapsed ~ main { margin-left:calc(var(--sidebar-w-collapsed) + 16px); }
       html:root .btn-collapse { top:38px; left:calc(var(--sidebar-w) + 2px); background:var(--card); color:var(--text); border:1px solid var(--border); box-shadow:0 2px 8px rgba(25,45,38,.16); }
@@ -455,7 +454,7 @@
     // 오늘부터 7일 뒤까지 날짜별 종료 수, 앞 4칸(오늘~+3일) 합 = 종료 예정(3일)
     const ends = Array.from({ length: 8 }, (_, i) => {
       const d = new Date(); d.setDate(d.getDate() + i);
-      return { label: i ? d.getDate() + '일' : '오늘', n: running.filter(sl => sl.endDate === localYMD(d)).length };
+      return { label: i ? `${d.getMonth() + 1}/${d.getDate()}` : '오늘', n: running.filter(sl => sl.endDate === localYMD(d)).length };
     });
     const soon = ends.slice(0, 4).reduce((sum, e) => sum + e.n, 0), most = Math.max(1, ...ends.map(e => e.n));
     const card = (label, value, unit, cls = '') => `<div class="stat-card ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value.toLocaleString()}<span class="stat-unit">${unit}</span></div></div>`;

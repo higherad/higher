@@ -26,6 +26,9 @@
   #rank-page .rr-chart { position:relative; }
   #rank-page .rr-chart svg { display:block; width:100%; height:auto; overflow:visible; font:11px 'Pretendard',sans-serif; }
   #rank-page .rr-tip { position:absolute; display:none; pointer-events:none; background:var(--text); color:var(--card); border-radius:7px; padding:5px 9px; font-size:12px; white-space:nowrap; transform:translate(-50%,-135%); }
+  #rank-page { --mark:#f28c1e; --marktext:#b4530a; }   /* 기준순위 표시(주황) */
+  #rank-page .rr-tag { font-size:13px; font-weight:700; paint-order:stroke; stroke:var(--card); stroke-width:4px; stroke-linejoin:round; }
+  #rank-page .rr-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--mark); margin-right:5px; }
   #rank-page .rr-none { height:180px; display:grid; place-items:center; color:var(--text2); font-size:13px; }
   #rank-page .rr-band { display:grid; grid-template-columns:64px 1fr; gap:10px; font-size:12px; margin-top:13px; align-items:center; }
   #rank-page .rr-band p { display:flex; align-items:center; gap:8px; margin:3px 0; }
@@ -72,7 +75,7 @@
     #rank-page .rr-kpi { grid-template-columns:1fr 1fr; gap:16px; }
     #rank-page .rr-kpi > div + div { border:0; padding:0; }
     #rank-page .rr-box { padding:18px 16px; }
-    #rank-page .rr-chart svg { font-size:19px; }   /* 그래프가 화면 폭에 맞게 줄어드는 만큼 글자는 키움 */
+    #rank-page :is(.rr-chart svg, .rr-tag) { font-size:19px; }   /* 그래프가 화면 폭에 맞게 줄어드는 만큼 글자는 키움 */
   }
 </style>
 
@@ -103,20 +106,33 @@
   }
 
   /* 큰 그래프 — 위가 높은 순위, 순위권 밖·기록 없는 날은 점을 건너뜀 */
-  function chart(values, days, W = 640) {
+  /* base = 기준순위 {date, rank} — 주면 기준일은 주황, 마지막 날은 초록으로 날짜·순위를 적음 */
+  function chart(values, days, W = 640, base = null) {
     const pts = values.map((v, i) => [i, v]).filter(p => inRank(p[1]));
     if (!pts.length) return '<div class="rr-none">표시할 순위 기록이 없습니다</div>';
-    const H = 230, L = 44, R = 14, T = 8, B = 24;
-    const lo = Math.max(1, Math.floor(Math.min(...pts.map(p => p[1]))) - 2), hi = Math.ceil(Math.max(...pts.map(p => p[1]))) + 2;
+    const H = base ? 256 : 230, L = 44, R = 14, T = base ? 34 : 8, B = 24, bi = base ? days.indexOf(base.date) : -1;
+    const shown = [...pts.map(p => p[1]), ...(bi >= 0 && inRank(base.rank) ? [base.rank] : [])];
+    const lo = Math.max(1, Math.floor(Math.min(...shown)) - 2), hi = Math.ceil(Math.max(...shown)) + 2;
     const X = i => L + i * (W - L - R) / Math.max(1, values.length - 1), Y = v => T + (v - lo) / (hi - lo) * (H - T - B);
     const line = pts.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`), last = pts.at(-1);
     const ticks = [...new Set([0, 1, 2, 3].map(i => Math.round(lo + (hi - lo) * i / 3)))], step = Math.ceil(values.length / 7);
+    // 순위권 밖은 맨 아래 선에 찍음
+    const end = values.length - 1, at = (i, v) => [X(i), inRank(v) ? Y(v) : H - B];
+    const tag = ([x, y], label, color, below) => `<text x="${Math.min(Math.max(x, L), W - R)}" y="${below ? y + 22 : y - 13}" text-anchor="${x < L + 80 ? 'start' : x > W - R - 80 ? 'end' : 'middle'}" class="rr-tag" fill="${color}">${label}</text>`;
+    let marks = '';
+    if (base) {
+      const now = values[end], b = bi >= 0 ? at(bi, base.rank) : null, n = now == null ? null : at(end, now);
+      const near = b && n && n[0] - b[0] < 230 && Math.abs(n[1] - b[1]) < 30, low = b && n && b[1] >= n[1];   // 두 글자가 겹칠 거리면 순위가 낮은 쪽을 점 아래에
+      const isToday = days[end] === new Date().toLocaleDateString('sv-SE');
+      if (b) marks += `<line x1="${b[0]}" x2="${b[0]}" y1="${b[1]}" y2="${H - B}" stroke="var(--mark)" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="${b[0]}" cy="${b[1]}" r="6.5" fill="var(--mark)" stroke="var(--card)" stroke-width="2"/>${tag(b, `기준 ${shortDate(base.date)} · ${text(base.rank)}`, 'var(--marktext)', near && low && b[1] + 24 < H - B)}`;
+      if (n) marks += `<circle cx="${n[0]}" cy="${n[1]}" r="6.5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>${tag(n, `${isToday ? '오늘 ' : ''}${shortDate(days[end])} · ${text(now)}`, 'var(--accent)', near && !low && n[1] + 24 < H - B)}`;
+    }
     return `<div class="rr-chart"><svg viewBox="0 0 ${W} ${H}" data-pts='${JSON.stringify(pts.map(p => [X(p[0]) / W, Y(p[1]) / H, shortDate(days[p[0]]), p[1]]))}'>
       ${ticks.map(k => `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--border)"/><text x="${L - 8}" y="${Y(k) + 4}" text-anchor="end" fill="var(--text2)">${k}위</text>`).join('')}
-      ${days.map((d, i) => i % step ? '' : `<text x="${X(i)}" y="${H - 4}" text-anchor="middle" fill="var(--text2)">${shortDate(d)}</text>`).join('')}
+      ${days.map((d, i) => i !== bi && (i % step || (bi >= 0 && Math.abs(X(i) - X(bi)) < 45)) ? '' : `<text x="${X(i)}" y="${H - 4}" text-anchor="middle" ${i === bi ? 'fill="var(--marktext)" font-weight="700"' : 'fill="var(--text2)"'}>${shortDate(d)}</text>`).join('')}
       <path d="M${X(pts[0][0])},${H - B}L${line.join('L')}L${X(last[0])},${H - B}Z" fill="var(--bar)" opacity=".13"/>
       <polyline points="${line.join(' ')}" fill="none" stroke="var(--bar)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="${X(last[0])}" cy="${Y(last[1])}" r="5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/></svg><div class="rr-tip"></div></div>`;
+      ${marks || `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>`}</svg><div class="rr-tip"></div></div>`;
   }
   /* 그래프 안 어디든 마우스 = 가장 가까운 날의 순위 */
   root.addEventListener('mousemove', e => {
@@ -213,14 +229,16 @@
   const bare = s => s.replace(/^\[.*?\]/, '').trim() || s;
 
   function openDetail(x) {
-    const days = dates.slice(-14), v = days.map(d => x.ranks[d] ?? null), known = v.filter(r => r != null), now = v.at(-1) ?? null, best = known.length ? Math.min(...known) : null;
+    // 기준일이 14일보다 전이면 그날부터 보여 줌
+    const start = Math.min(Math.max(0, dates.length - 14), x.base ? (dates.indexOf(x.base.date) + 1 || Infinity) - 1 : Infinity);
+    const days = dates.slice(start), v = days.map(d => x.ranks[d] ?? null), known = v.filter(r => r != null), now = v.at(-1) ?? null, best = known.length ? Math.min(...known) : null;
     const base = x.base ? toRank(x.base.rank) : null;
     const ov = document.createElement('div');
     ov.className = 'modal-overlay';
     ov.innerHTML = `<div class="rr-pop" role="dialog" aria-label="${esc(x.store)} 순위">
       <div style="display:flex;justify-content:space-between;gap:12px"><div><div class="rr-title">${esc(x.store)}</div><div class="rr-sub">${esc(x.agency)} · ${esc(x.keyword)} · MID ${esc(x.mid)}</div></div><button type="button" class="rr-x" aria-label="닫기">&times;</button></div>
-      <div style="margin:18px 0">${chart(v, days)}</div>
-      <div class="rr-kpi"><div><small>기준순위${x.base?.date ? ` (${esc(shortDate(x.base.date))})` : ''}</small><b>${text(base)}</b></div><div><small>${shortDate(days.at(-1))}</small><b>${text(now)}</b></div><div><small>최근 14일 최고</small><b>${text(best)}</b></div><div><small>기준순위 대비</small><b>${diffHtml(base, now)}</b></div></div>
+      <div style="margin:18px 0">${chart(v, days, 640, x.base && { date: x.base.date, rank: base })}</div>
+      <div class="rr-kpi"><div><small>${x.base ? '<i class="rr-dot"></i>' : ''}기준순위${x.base?.date ? ` (${esc(shortDate(x.base.date))})` : ''}</small><b>${text(base)}</b></div><div><small>${shortDate(days.at(-1))}</small><b>${text(now)}</b></div><div><small>최근 ${days.length}일 최고</small><b>${text(best)}</b></div><div><small>기준순위 대비</small><b>${diffHtml(base, now)}</b></div></div>
     </div>`;
     ov.onclick = e => { if (e.target === ov || e.target.closest('.rr-x')) ov.remove(); };
     root.appendChild(ov);
