@@ -2,33 +2,33 @@
 <style>
   /* 카드·팝업은 정산관리와 같은 모양(sum-card·sp-*) */
   #cost-page .summary-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
-  #cost-page .sum-card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
+  #cost-page .sum-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
   #cost-page .sum-card .sc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #cost-page .sum-card .sc-value { font-size:24px; font-weight:800; line-height:1; }
   #cost-page .sum-card .sc-sub { font-size:11px; color:var(--muted); }
   #cost-page .sum-card.clickable { cursor:pointer; }
-  #cost-page .sum-card.clickable:hover { border-color:#cbd5e1; background:#f8fafc; }
+  #cost-page .sum-card.clickable:hover { border-color:#cbd5e1; background:var(--soft); }
   #cost-page .sum-card.clickable .sc-label::after { content:' ↗'; font-size:10px; opacity:.6; }
-  #cost-page .filter-bar { background:#fff; border:1px solid var(--border); border-radius:10px; padding:12px 16px; display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
-  #cost-page input { padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px; font-family:inherit; color:var(--text); background:#fff; outline:none; }
-  #cost-page .tbl-wrap { background:#fff; border:1px solid var(--border); border-radius:10px; overflow-x:auto; }
+  #cost-page .filter-bar { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  #cost-page input { padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px; font-family:inherit; color:var(--text); background:var(--card); outline:none; }
+  #cost-page .tbl-wrap { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow-x:auto; }
   #cost-page table { width:100%; border-collapse:collapse; font-size:12px; }
-  #cost-page thead th { background:#1e293b; color:#fff; padding:11px 7px; font-weight:500; border-right:1px solid #2d3f55; white-space:nowrap; text-align:center; font-size:11px; }
-  #cost-page thead tr:first-child th[colspan] { border-bottom:1px solid #2d3f55; }
+  #cost-page thead th { background:var(--head); color:#fff; padding:11px 7px; font-weight:500; border-right:1px solid var(--headline); white-space:nowrap; text-align:center; font-size:11px; }
+  #cost-page thead tr:first-child th[colspan] { border-bottom:1px solid var(--headline); }
   #cost-page tbody td { padding:10px 7px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; white-space:nowrap; }
-  @media (hover:hover) { #cost-page tbody tr:hover { background:#f8fafc; } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
+  @media (hover:hover) { #cost-page tbody tr:hover { background:var(--soft); } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
   #cost-page .action-btn { padding:6px 14px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; }
   .cost-need { color:var(--danger); font-weight:700; }
   .cost-pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
-  .cost-pagination .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:#fff;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
+  .cost-pagination .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
   .cost-pagination .pg-btn.active { background:var(--info);color:#fff;border-color:var(--info); }
   .sp-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px; }
-  .total-popup-box { background:#fff;border-radius:16px;width:660px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .total-popup-box { background:var(--card);border-radius:16px;width:660px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
   .sp-title { font-size:17px;font-weight:800;margin-bottom:2px; }
   .sp-sub { font-size:12px;color:var(--muted);margin-bottom:16px; }
   .sp-cards { display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px; }
   .sp-card.c-green::after { background:#059669; }
-  .sp-card { background:#f8fafc;border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;text-align:center; }
+  .sp-card { background:var(--soft);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;text-align:center; }
   .sp-card::after { content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--border); }
   .sp-card.c-red::after   { background:var(--danger); }
   .sp-card.c-blue::after  { background:var(--info); }
@@ -37,11 +37,11 @@
   .sp-card-value { font-size:20px;font-weight:800;line-height:1; }
   .sp-section { font-size:13px;font-weight:700;margin-bottom:8px;margin-top:16px;color:var(--text); }
   .sp-tbl { width:100%;border-collapse:collapse;font-size:12px; }
-  .sp-tbl th { background:#1e293b;color:#fff;padding:8px 8px;font-weight:500;text-align:center;white-space:nowrap; }
+  .sp-tbl th { background:var(--head);color:#fff;padding:8px 8px;font-weight:500;text-align:center;white-space:nowrap; }
   .sp-tbl td { padding:8px 8px;border-bottom:1px solid var(--border);text-align:center;color:var(--text2);white-space:nowrap; }
   .sp-tbl tr:last-child td { border-bottom:none; }
   .sp-footer { display:flex;justify-content:flex-end;gap:10px;margin-top:20px; }
-  .btn-close-sp { padding:9px 24px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit; }
+  .btn-close-sp { padding:9px 24px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit; }
   .cost-row { display:flex; gap:6px; align-items:center; margin-bottom:6px; }
   .cost-row input { padding:7px 10px; border:1px solid var(--border); border-radius:7px; font-size:13px; font-family:inherit; box-sizing:border-box; }
   .cost-row .c-name { width:110px; }
@@ -50,7 +50,7 @@
   @keyframes yp-spin { to { transform:rotate(360deg); } }
   .yp-refresh.spinning svg { animation:yp-spin .8s linear infinite; }
   .yp-refresh.done { border-color:#059669 !important; color:#059669 !important; }
-  .btn-save-sp { padding:9px 24px;border:none;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit; }
+  .btn-save-sp { padding:9px 24px;border:none;border-radius:8px;background:var(--accbg);color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit; }
   @media (max-width: 768px) { #cost-page .sum-card .sc-value { font-size:18px; white-space:nowrap; } }   /* 9자리 금액+원이 한 줄에 */
   @media (max-width: 900px) { #cost-page .summary-grid { grid-template-columns:repeat(2,1fr); } .sp-cards { grid-template-columns:1fr; } }
 </style>
@@ -64,7 +64,7 @@
   <input type="date" id="cf-to" onchange="renderCost()" style="width:130px;">
   <div style="margin-left:auto;display:flex;gap:6px;">
     <input type="text" id="cf-kw" placeholder="대행사 검색" style="width:180px;" onkeydown="if(event.key==='Enter') renderCost()">
-    <button class="action-btn" style="background:#475569;color:#fff;" onclick="renderCost()">검색</button>
+    <button class="action-btn" style="background:var(--btn);color:#fff;" onclick="renderCost()">검색</button>
   </div>
 </div>
 
@@ -203,8 +203,8 @@
     rows = allRows.filter(r => { const d = r.t.slice(0, 10); return !((from && d < from) || (to && d > to)) && (!kw || (r.agency || '').toLowerCase().includes(kw)); });
     vendors = vendorNames();
     const r2 = t => `<th rowspan="2">${t}</th>`, sub = c => `<th style="color:${c}">전체 목표</th><th style="color:${c}">금액</th>`;
-    document.getElementById('cost-head').innerHTML = `<tr>${r2('접수일시')}${r2('대행사')}${r2('캠페인 수')}<th rowspan="2">일 목표<span class="ha-info" tabindex="0" aria-label="일 목표 설명" data-tip="· 클릭: 캠페인별 접수내역(업체명·키워드·기간·목표)"></span></th>${r2('전체 목표 합산')}<th colspan="2" style="color:#7dd3fc">리워드</th>${vendors.map(v => `<th colspan="2" style="color:#c4b5fd">${esc(v)}</th>`).join('')}${r2('지출 합계(VAT 별도)')}${r2('지출 합계(VAT 포함)')}<th rowspan="2" style="color:#6ee7b7">차감(수입)</th></tr>
-      <tr>${sub('#7dd3fc')}${vendors.map(() => sub('#c4b5fd')).join('')}</tr>`;
+    document.getElementById('cost-head').innerHTML = `<tr>${r2('접수일시')}${r2('대행사')}${r2('캠페인 수')}<th rowspan="2">일 목표<span class="ha-info" tabindex="0" aria-label="일 목표 설명" data-tip="· 클릭: 캠페인별 접수내역(업체명·키워드·기간·목표)"></span></th>${r2('전체 목표 합산')}<th colspan="2" style="color:var(--h1)">리워드</th>${vendors.map(v => `<th colspan="2" style="color:var(--h2)">${esc(v)}</th>`).join('')}${r2('지출 합계(VAT 별도)')}${r2('지출 합계(VAT 포함)')}<th rowspan="2" style="color:#6ee7b7">차감(수입)</th></tr>
+      <tr>${sub('var(--h1)')}${vendors.map(() => sub('var(--h2)')).join('')}</tr>`;
     const body = document.getElementById('cost-body');
     const list = rows.slice((page - 1) * PER, page * PER);
     if (!list.length) { body.innerHTML = `<tr><td colspan="${10 + vendors.length * 2}" style="padding:40px;color:var(--muted)">데이터가 없습니다.</td></tr>`; document.getElementById('cost-pg').innerHTML = ''; return; }
@@ -267,7 +267,7 @@
       </div>
       <div class="sp-section">${keyLabel}별 합산</div>
       <div class="tbl-wrap" data-card="${keyLabel}"><table class="sp-tbl">
-        <thead><tr><th>${keyLabel}</th><th>캠페인 수</th><th>전체 목표 합산</th><th style="color:#7dd3fc">리워드</th><th style="color:#c4b5fd">유입플</th><th>지출 합계(VAT 별도)</th><th>지출 합계(VAT 포함)</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th><th style="color:#6ee7b7">차감</th></tr></thead>
+        <thead><tr><th>${keyLabel}</th><th>캠페인 수</th><th>전체 목표 합산</th><th style="color:var(--h1)">리워드</th><th style="color:var(--h2)">유입플</th><th>지출 합계(VAT 별도)</th><th>지출 합계(VAT 포함)</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th><th style="color:#6ee7b7">차감</th></tr></thead>
         <tbody class="pp-body"></tbody>
       </table></div>
       <div class="cost-pagination pp-pg" style="margin-top:12px;"></div>
@@ -306,7 +306,7 @@
     const ov = document.createElement('div');
     ov.className = 'sp-overlay';
     ov.innerHTML = `<div class="total-popup-box" style="width:auto;max-width:96vw">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div class="sp-title">원가 설정</div><button type="button" class="yp-refresh" title="가이드 항목 다시 불러오기" aria-label="가이드 항목 다시 불러오기" style="border:1px solid var(--border);background:#fff;border-radius:7px;width:30px;height:30px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:var(--text2)"><i data-lucide="refresh-cw" style="width:14px;height:14px"></i></button></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><div class="sp-title">원가 설정</div><button type="button" class="yp-refresh" title="가이드 항목 다시 불러오기" aria-label="가이드 항목 다시 불러오기" style="border:1px solid var(--border);background:var(--card);border-radius:7px;width:30px;height:30px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:var(--text2)"><i data-lucide="refresh-cw" style="width:14px;height:14px"></i></button></div>
       <div class="sp-section">리워드</div>
       <div class="cost-rows" data-grp="reward">${rewardRowsHtml(Object.fromEntries(rewardList.slice(1).map(r => [r.name, r.price])))}</div>
       <div class="sp-section">유입플</div>

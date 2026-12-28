@@ -2,24 +2,24 @@
 <style>
   #settle-page .summary-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px; }
   /* 금액 카드 — 접수관리 카드와 같은 모양(가운데 정렬), 금액은 조금 크게 */
-  #settle-page .sum-card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
+  #settle-page .sum-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
   #settle-page .sum-card .sc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #settle-page .sum-card.month .sc-value { font-size:24px; font-weight:800; color:var(--accent); line-height:1; }
   #settle-page .sum-card.today .sc-value { font-size:24px; font-weight:800; color:var(--info); line-height:1; }
   #settle-page .sum-card .sc-sub { font-size:11px; color:var(--muted); }
   #settle-page .sum-card.clickable { cursor:pointer; }
-  #settle-page .sum-card.clickable:hover { border-color:#cbd5e1; background:#f8fafc; }
+  #settle-page .sum-card.clickable:hover { border-color:#cbd5e1; background:var(--soft); }
   #settle-page .sum-card.clickable .sc-label::after { content:' ↗'; font-size:10px; opacity:.6; }
-  .total-popup-box { background:#fff;border-radius:16px;width:660px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
-  #settle-page .filter-bar { background:#fff; border:1px solid var(--border); border-radius:10px; padding:12px 16px; display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
-  #settle-page select, #settle-page input { padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px; font-family:inherit; color:var(--text); background:#fff; outline:none; }
+  .total-popup-box { background:var(--card);border-radius:16px;width:660px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  #settle-page .filter-bar { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap; }
+  #settle-page select, #settle-page input { padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px; font-family:inherit; color:var(--text); background:var(--card); outline:none; }
   #settle-page #sf-paid { width:92px; }
-  #settle-page .tbl-wrap { background:#fff; border:1px solid var(--border); border-radius:10px; overflow-x:auto; }
+  #settle-page .tbl-wrap { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow-x:auto; }
   #settle-page table { width:100%; border-collapse:collapse; font-size:12px; }
-  #settle-page thead th { background:#1e293b; color:#fff; padding:11px 7px; font-weight:500; border-right:1px solid #2d3f55; white-space:nowrap; text-align:center; font-size:11px; }
+  #settle-page thead th { background:var(--head); color:#fff; padding:11px 7px; font-weight:500; border-right:1px solid var(--headline); white-space:nowrap; text-align:center; font-size:11px; }
   #settle-page tbody td { padding:10px 7px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; white-space:nowrap; }
   #settle-page tbody tr:last-child td { border-bottom:none; }
-  @media (hover:hover) { #settle-page tbody tr:hover { background:#f8fafc; } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
+  @media (hover:hover) { #settle-page tbody tr:hover { background:var(--soft); } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
   .agency-link { color:var(--info); font-weight:700; cursor:pointer; text-decoration:underline; }
   .agency-link:hover { color:var(--accent); }
   .paid-badge   { background:rgba(16,185,129,.1); color:#059669; padding:2px 8px; border-radius:10px; font-size:10px; font-weight:700; }
@@ -29,19 +29,19 @@
   .btn-toggle { transition: box-shadow .25s ease, background-color .25s ease, color .25s ease; }
   .empty-row td { height:200px; text-align:center; color:var(--muted); font-size:13px; }
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
-  .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:#fff;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
+  .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
   .pg-btn.active { background:var(--info);color:#fff;border-color:var(--info); }
   .loading-wrap { display:flex;align-items:center;justify-content:center;height:120px;color:var(--muted);font-size:13px;gap:8px; }
   .spinner { width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite; }
   @keyframes spin { to{transform:rotate(360deg)} }
   .sp-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px; }
-  .sp-box { background:#fff;border-radius:16px;width:860px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .sp-box { background:var(--card);border-radius:16px;width:860px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
   .sp-title { font-size:17px;font-weight:800;margin-bottom:2px; }
   .sp-sub { font-size:12px;color:var(--muted);margin-bottom:16px; }
   .sp-cards { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px; }
-  .sp-card { background:#f8fafc;border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;text-align:center; }
+  .sp-card { background:var(--soft);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;text-align:center; }
   .sp-card::after { content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--border); }
-  .sp-card.c-green::after { background:var(--accent); }
+  .sp-card.c-green::after { background:var(--accbg); }
   .sp-card.c-blue::after  { background:var(--info); }
   .sp-card.c-red::after   { background:var(--danger); }
   .sp-card.c-purple::after { background:#7c3aed; }
@@ -49,11 +49,11 @@
   .sp-card-value { font-size:20px;font-weight:800;line-height:1; }
   .sp-section { font-size:13px;font-weight:700;margin-bottom:8px;margin-top:16px;color:var(--text); }
   .sp-tbl { width:100%;border-collapse:collapse;font-size:12px; }
-  .sp-tbl th { background:#1e293b;color:#fff;padding:8px 8px;font-weight:500;text-align:center;white-space:nowrap; }
+  .sp-tbl th { background:var(--head);color:#fff;padding:8px 8px;font-weight:500;text-align:center;white-space:nowrap; }
   .sp-tbl td { padding:8px 8px;border-bottom:1px solid var(--border);text-align:center;color:var(--text2);white-space:nowrap; }
   .sp-tbl tr:last-child td { border-bottom:none; }
   .sp-footer { display:flex;justify-content:flex-end;gap:10px;margin-top:20px; }
-  .btn-close-sp { padding:9px 24px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit; }
+  .btn-close-sp { padding:9px 24px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit; }
 
   .agency-block{margin-bottom:16px;border:1.5px solid #c7d2fe;border-radius:14px;overflow:hidden}
   .agency-block:last-child{margin-bottom:0}
@@ -61,7 +61,7 @@
   .agency-hd .aname{font-size:15px;font-weight:800;color:var(--info)}
   .agency-hd .ameta{font-size:12px;color:#6366f1;margin-top:1px}
   .ag-table{width:100%;border-collapse:collapse;font-size:13px}
-  .ag-table thead th{background:#f8fafc;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.3px;padding:9px 14px;text-align:left;border-bottom:1px solid var(--border)}
+  .ag-table thead th{background:var(--soft);color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.3px;padding:9px 14px;text-align:left;border-bottom:1px solid var(--border)}
   .ag-table tbody tr{border-bottom:1px solid var(--border)}
   .ag-table tbody tr:last-child{border-bottom:none}
   .ag-table tbody td{padding:10px 14px}
@@ -71,7 +71,7 @@
   .agency-ft{background:#f0f4ff;border-top:1.5px solid #c7d2fe;padding:11px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
   .agency-ft .totals{display:flex;gap:20px;font-size:13px;color:var(--muted);flex-wrap:wrap}
   .agency-ft .totals span b{color:var(--info)}
-  .agency-copy-btn{background:#0d9488;color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s}
+  .agency-copy-btn{background:var(--accbg);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s}
   .agency-copy-btn:hover{background:#0f766e}
   .agency-copy-btn.ok{background:#0f766e}
   #settle-reg-overlay .sp-box{width:960px}
@@ -110,8 +110,8 @@
   </div>
   <div style="margin-left:auto;display:flex;gap:6px;">
     <input type="text" id="sf-kw" placeholder="접수/대행사 검색" style="width:180px;" onkeydown="if(event.key==='Enter') renderSettle()">
-    <button class="action-btn" style="background:#475569;color:#fff;padding:6px 14px;" onclick="renderSettle()">검색</button>
-    <button class="action-btn" style="background:#fff;border:1px solid var(--border);padding:6px 12px;" onclick="resetSettle()">초기화</button>
+    <button class="action-btn" style="background:var(--btn);color:#fff;padding:6px 14px;" onclick="renderSettle()">검색</button>
+    <button class="action-btn" style="background:var(--card);border:1px solid var(--border);padding:6px 12px;" onclick="resetSettle()">초기화</button>
   </div>
 </div>
 
@@ -121,7 +121,7 @@
       <tr>
         <th><input type="checkbox" id="settle-chk-all" title="전체선택" onchange="toggleAllSettle(this)"></th>
         <th>접수일시</th><th>대행사<span class="ha-info" tabindex="0" aria-label="대행사 설명" data-tip="· 클릭: 대행사 정산 금액 확인"></span></th><th>단가(원)</th><th>캠페인 수</th>
-        <th>전체 목표 합산</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th><th style="color:#7dd3fc;width:100px;min-width:100px;">리워드</th><th style="color:#a78bfa;width:100px;min-width:100px;">유입플<span class="ha-info" tabindex="0" aria-label="유입플 설명" data-tip="· 금액 클릭: 업체별 금액&#10;· 단가 설정 필요: 회원관리에 업체 단가 없음"></span></th><th style="color:#f87171;width:100px;min-width:100px;">차감</th><th>환불 금액</th><th>정산상태</th><th>충전 담당자</th><th>입금 담당자</th><th>액션</th>
+        <th>전체 목표 합산</th><th>정산 금액(VAT 별도)</th><th>입금액(VAT 포함)</th><th style="color:var(--h1);width:100px;min-width:100px;">리워드</th><th style="color:var(--h2);width:100px;min-width:100px;">유입플<span class="ha-info" tabindex="0" aria-label="유입플 설명" data-tip="· 금액 클릭: 업체별 금액&#10;· 단가 설정 필요: 회원관리에 업체 단가 없음"></span></th><th style="color:#f87171;width:100px;min-width:100px;">차감</th><th>환불 금액</th><th>정산상태</th><th>충전 담당자</th><th>입금 담당자</th><th>액션</th>
       </tr>
     </thead>
     <tbody id="settle-body">
@@ -140,7 +140,7 @@
     <div id="settle-reg-body"></div>
     <div class="sp-footer">
       <button class="btn-close-sp" onclick="if(!window.settleCharging)document.getElementById('settle-reg-overlay').style.display='none'">닫기</button>
-      <button id="settle-charge-btn" onclick="startSettleCharge()" style="background:#4f46e5;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap;">충전 신청</button>
+      <button id="settle-charge-btn" onclick="startSettleCharge()" style="background:var(--accbg);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap;">충전 신청</button>
     </div>
   </div>
 </div>
@@ -662,10 +662,10 @@
         <td>${confirmStaffCell}</td>
         <td style="white-space:nowrap;">
           <div style="display:flex;gap:4px;justify-content:center;align-items:center;">
-            <button class="action-btn btn-toggle" style="${isCharged?'background:#f1f5f9;color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15);':'background:var(--info);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.15);'}"
+            <button class="action-btn btn-toggle" style="${isCharged?'background:var(--soft);color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15);':'background:var(--info);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.15);'}"
               onclick="chargeConfirm(decodeURIComponent('${et}'),decodeURIComponent('${ea}'),decodeURIComponent('${eu}'))">충전</button>
-            <button class="action-btn btn-toggle" style="${allP?'background:#f1f5f9;color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15);':'background:var(--accent);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.15);'}"
-              onclick="${allP?"this.style.background='var(--accent)';this.style.color='#fff';this.style.boxShadow='0 2px 0 rgba(0,0,0,.15)';":"this.style.background='#f1f5f9';this.style.color='var(--text2)';this.style.boxShadow='inset 0 2px 4px rgba(0,0,0,.15)';"}bulkRow(decodeURIComponent('${et}'),decodeURIComponent('${ea}'),decodeURIComponent('${eu}'))">입금</button>
+            <button class="action-btn btn-toggle" style="${allP?'background:var(--soft);color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15);':'background:var(--accbg);color:#fff;box-shadow:0 2px 0 rgba(0,0,0,.15);'}"
+              onclick="${allP?"this.style.background='var(--accbg)';this.style.color='#fff';this.style.boxShadow='0 2px 0 rgba(0,0,0,.15)';":"this.style.background='var(--soft)';this.style.color='var(--text2)';this.style.boxShadow='inset 0 2px 4px rgba(0,0,0,.15)';"}bulkRow(decodeURIComponent('${et}'),decodeURIComponent('${ea}'),decodeURIComponent('${eu}'))">입금</button>
             <button class="action-btn" style="background:${memo?'rgba(239,68,68,.12)':'#f1f5f9'};color:${memo?'var(--danger)':'var(--text2)'};border:1.5px solid ${memo?'var(--danger)':'var(--border)'};"
               onclick="openMemoPopup('${snapKey}',decodeURIComponent('${et}'),decodeURIComponent('${ea}'),decodeURIComponent('${eu}'))">메모</button>
             <button class="btn-refund" onclick="setRefund(decodeURIComponent('${et}'),decodeURIComponent('${ea}'),decodeURIComponent('${eu}'))">환불</button>
@@ -712,10 +712,10 @@
     modal.id='refund-modal';
     modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
     modal.innerHTML=`
-      <div style="background:#fff;border-radius:16px;padding:28px;width:340px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+      <div style="background:var(--card);border-radius:16px;padding:28px;width:340px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
         <div style="font-size:15px;font-weight:700;margin-bottom:6px;">환불 금액 입력</div>
         <div style="font-size:12px;color:var(--text2);margin-bottom:20px;">${escProd(agencyId)} · ${escProd(timeKey)}</div>
-        <div style="background:#f8fafc;border-radius:10px;padding:14px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+        <div style="background:var(--soft);border-radius:10px;padding:14px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
           <span style="font-size:12px;color:var(--text2);">현재 환불 금액</span>
           <span style="font-weight:700;color:var(--danger);">${current.toLocaleString()}원</span>
         </div>
@@ -727,7 +727,7 @@
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
           <button onclick="document.getElementById('refund-modal').remove()"
-            style="padding:9px 20px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit;">취소</button>
+            style="padding:9px 20px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit;">취소</button>
           <button id="refund-confirm-btn"
             style="padding:9px 20px;border:none;border-radius:8px;background:var(--danger);color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;">저장</button>
         </div>
@@ -800,19 +800,19 @@
     modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
     const inputCss='width:100%;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;box-sizing:border-box;';
     modal.innerHTML=`
-      <div style="background:#fff;border-radius:16px;padding:28px;width:min(820px,calc(100vw - 32px));max-height:86vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);display:flex;flex-wrap:wrap;gap:24px;">
+      <div style="background:var(--card);border-radius:16px;padding:28px;width:min(820px,calc(100vw - 32px));max-height:86vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.2);display:flex;flex-wrap:wrap;gap:24px;">
        <div style="flex:0 0 240px;">
         <div style="font-size:15px;font-weight:700;margin-bottom:6px;">환불 등록</div>
         <div style="font-size:12px;color:var(--text2);margin-bottom:20px;">익일 정산부터 자동 차감됩니다.</div>
         <label style="display:block;font-size:12px;color:var(--text2);font-weight:600;margin-bottom:6px;">대행사</label>
         <div style="position:relative;margin-bottom:14px;">
           <input id="pr-agency" type="text" placeholder="대행사명 검색..." autocomplete="off" style="${inputCss}">
-          <div id="pr-agency-list" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1.5px solid var(--accent);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:1;max-height:220px;overflow-y:auto;"></div>
+          <div id="pr-agency-list" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--card);border:1.5px solid var(--accent);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:1;max-height:220px;overflow-y:auto;"></div>
         </div>
         <label style="display:block;font-size:12px;color:var(--text2);font-weight:600;margin-bottom:6px;">환불 금액</label>
         <input id="pr-amount" type="text" inputmode="numeric" style="${inputCss}margin-bottom:20px;">
         <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button id="pr-close" style="padding:9px 20px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit;">닫기</button>
+          <button id="pr-close" style="padding:9px 20px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit;">닫기</button>
           <button id="pr-save" style="padding:9px 20px;border:none;border-radius:8px;background:var(--danger);color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;">등록</button>
         </div>
        </div>
@@ -889,7 +889,7 @@
     const modal=document.createElement('div');
     modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
     modal.innerHTML=`
-      <div style="background:#fff;border-radius:16px;padding:28px;width:360px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+      <div style="background:var(--card);border-radius:16px;padding:28px;width:360px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
         <div style="font-size:15px;font-weight:700;margin-bottom:4px;">메모</div>
         <div style="font-size:12px;color:var(--text2);margin-bottom:16px;">${escProd(agencyId)}</div>
         <textarea id="memo-input" rows="4" placeholder="메모를 입력해주세요."
@@ -897,9 +897,9 @@
         >${escProd(currentMemo)}</textarea>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px;">
           <button onclick="this.closest('[style*=fixed]').remove()"
-            style="padding:9px 20px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit;">취소</button>
+            style="padding:9px 20px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit;">취소</button>
           <button id="memo-save-btn"
-            style="padding:9px 20px;border:none;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;">저장</button>
+            style="padding:9px 20px;border:none;border-radius:8px;background:var(--accbg);color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;">저장</button>
         </div>
       </div>`;
     document.body.appendChild(modal);
@@ -1002,11 +1002,11 @@
     modal.id='charge-amount-modal';
     modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
     modal.innerHTML=`
-      <div style="background:#fff;border-radius:16px;padding:28px;width:340px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+      <div style="background:var(--card);border-radius:16px;padding:28px;width:340px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
           <div style="font-size:15px;font-weight:700;">충전 금액 입력<span class="ha-info" tabindex="0" aria-label="완료 버튼 설명" data-tip="· 완료: 비즈핏에서 직접 충전한 경우 금액·담당자만 기록"></span></div>
           <button id="charge-amount-cancel-btn" title="취소"
-            style="flex-shrink:0;width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-size:12px;color:var(--text2);line-height:1;">✕</button>
+            style="flex-shrink:0;width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:var(--card);cursor:pointer;font-size:12px;color:var(--text2);line-height:1;">✕</button>
         </div>
         <div style="font-size:12px;color:var(--text2);margin-bottom:20px;">${escProd(agencyId)} · ${escProd(timeKey)}</div>
         <div style="margin-bottom:20px;">
@@ -1018,7 +1018,7 @@
         <div id="charge-amount-status" style="font-size:12px;color:var(--danger);margin-bottom:12px;display:none;"></div>
         <div style="display:flex;gap:8px;">
           <button id="charge-amount-confirm-btn"
-            style="flex:1;padding:9px 0;border:none;border-radius:8px;background:#4f46e5;color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;">충전</button>
+            style="flex:1;padding:9px 0;border:none;border-radius:8px;background:var(--accbg);color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;">충전</button>
           <button id="charge-amount-done-btn"
             style="flex:1;padding:9px 0;border:none;border-radius:8px;background:#64748b;color:#fff;cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;">완료</button>
         </div>
@@ -1415,8 +1415,8 @@
     const cBtn=document.getElementById('settle-charge-btn');
     if(!window.settleCharging){
       const allCharged=rows.every(r=>snapshotMap[snapKeyOf(r.timeKey,r.agencyId,r.userId)]?.chargeConfirmedByName);
-      if(allCharged){cBtn.disabled=true;cBtn.textContent='충전 완료';cBtn.style.background='#475569';cBtn.style.cursor='default';}
-      else{cBtn.disabled=false;cBtn.textContent='충전 신청';cBtn.style.background='#4f46e5';cBtn.style.cursor='pointer';}
+      if(allCharged){cBtn.disabled=true;cBtn.textContent='충전 완료';cBtn.style.background='var(--btn)';cBtn.style.cursor='default';}
+      else{cBtn.disabled=false;cBtn.textContent='충전 신청';cBtn.style.background='var(--accbg)';cBtn.style.cursor='pointer';}
     }
     regBody.innerHTML='';
     regBody.appendChild(container);
@@ -1464,7 +1464,7 @@
         .map(r=>stampCharge(snapKeyOf(r.timeKey,r.agencyId,r.userId),r.userId,ensureSnapshot(r.timeKey,r.agencyId,r.userId),{chargeApiDone:true})));
     }
     window.settleCharging=false;
-    btn.textContent='충전 완료';btn.style.background='#475569';
+    btn.textContent='충전 완료';btn.style.background='var(--btn)';
   };
 
   renderSettle(false);

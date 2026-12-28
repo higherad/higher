@@ -32,20 +32,20 @@ function injectRankPopupStyle() {
   st.id = 'rank-popup-style';
   st.textContent = `
     .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:flex; align-items:center; justify-content:center; }
-    .rank-modal-box { background:#fff; border-radius:16px; width:480px; max-height:80vh; overflow-y:auto; padding:24px; box-shadow:0 20px 60px rgba(0,0,0,.25); }
+    .rank-modal-box { background:var(--card); border-radius:16px; width:480px; max-height:80vh; overflow-y:auto; padding:24px; box-shadow:0 20px 60px rgba(0,0,0,.25); }
     .rank-modal-title { font-size:16px; font-weight:700; margin-bottom:6px; }
     .rank-modal-sub { font-size:12px; color:var(--text2); margin-bottom:16px; }
     .rank-tbl { width:100%; border-collapse:collapse; font-size:12px; }
-    .rank-tbl thead th { background:#1e293b; color:#fff; padding:9px 10px; text-align:center; font-weight:500; }
+    .rank-tbl thead th { background:var(--head); color:#fff; padding:9px 10px; text-align:center; font-weight:500; }
     .rank-tbl tbody td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; }
     .rank-tbl tbody tr:last-child td { border-bottom:none; }
-    .rank-tbl tbody tr:hover { background:#f8fafc; }
-    .rank-num { display:inline-block; font-weight:700; font-size:13px; padding:2px 10px; border-radius:5px; background:#f1f5f9; }
+    .rank-tbl tbody tr:hover { background:var(--soft); }
+    .rank-num { display:inline-block; font-weight:700; font-size:13px; padding:2px 10px; border-radius:5px; background:var(--soft); }
     .rank-up   { color:#dc2626; }
     .rank-down { color:#2563eb; }
     .rank-same { color:var(--text); }
     .rank-empty { text-align:center; padding:40px 0; color:var(--muted); font-size:13px; }
-    .rank-modal-box .btn-cancel { padding:8px 20px; border:1px solid var(--border); border-radius:7px; background:#fff; cursor:pointer; font-size:13px; font-family:inherit; }
+    .rank-modal-box .btn-cancel { padding:8px 20px; border:1px solid var(--border); border-radius:7px; background:var(--card); cursor:pointer; font-size:13px; font-family:inherit; }
   `;
   document.head.appendChild(st);
 }

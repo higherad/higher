@@ -1,39 +1,39 @@
 <div id="receipt-page">
 <style>
   #receipt-page .filter-bar {
-    background:#fff; border:1px solid var(--border); border-radius:10px;
+    background:var(--card); border:1px solid var(--border); border-radius:10px;
     padding:14px 16px; display:flex; gap:10px; align-items:center; margin-bottom:14px; flex-wrap:wrap;
   }
   #receipt-page .filter-bar .action-btn { white-space:nowrap; }
   #receipt-page select, #receipt-page input[type=text] {
     padding:6px 10px; border:1px solid var(--border); border-radius:6px;
-    font-size:12px; font-family:inherit; color:var(--text); background:#fff; outline:none;
+    font-size:12px; font-family:inherit; color:var(--text); background:var(--card); outline:none;
   }
   #receipt-page #filter-status { width:112px; }
   #receipt-page .ss-items { border:0; border-radius:0; }   /* 분할 팝업 예약 건 표 — 카드용 상자일 뿐 PC 모양은 그대로 */
   #receipt-page .tbl-wrap {
-    background:#fff; border:1px solid var(--border); border-radius:10px; overflow-x:auto;
+    background:var(--card); border:1px solid var(--border); border-radius:10px; overflow-x:auto;
   }
   #receipt-page table { width:100%; border-collapse:collapse; font-size:12px; }
   #receipt-page thead th {
-    background:#1e293b; color:#fff; padding:11px 10px; font-weight:500;
-    border-right:1px solid #2d3f55; white-space:nowrap; text-align:center;
+    background:var(--head); color:#fff; padding:11px 10px; font-weight:500;
+    border-right:1px solid var(--headline); white-space:nowrap; text-align:center;
   }
   #receipt-page tbody td {
     padding:11px 10px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; white-space:nowrap;
   }
   #receipt-page tbody tr:last-child td { border-bottom:none; }
-  @media (hover:hover) { #receipt-page tbody tr:hover { background:#f8fafc; } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
+  @media (hover:hover) { #receipt-page tbody tr:hover { background:var(--soft); } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
   .status-badge { display:inline-block; font-size:10px; font-weight:700; padding:2px 8px; border-radius:10px; }
   .s-pending   { background:rgba(245,158,11,.1);  color:#b45309; }
   .s-accepted  { background:rgba(59,130,246,.1);  color:#1d4ed8; }
   .s-active    { background:rgba(16,185,129,.1);  color:#059669; }
-  .s-expired   { background:#f1f5f9; color:#64748b; }
+  .s-expired   { background:var(--soft); color:#64748b; }
   .action-btn { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; transition:.15s; }
-  .btn-approve { background:var(--accent); color:#fff; }
-  .btn-approve:hover { background:var(--accent2); }
+  .btn-approve { background:var(--accbg); color:#fff; }
+  .btn-approve:hover { background:var(--accbg2); }
   .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:flex; align-items:center; justify-content:center; }
-  .modal-box { background:#fff; border-radius:16px; width:520px; max-height:80vh; overflow-y:auto; overscroll-behavior:contain; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .modal-box { background:var(--card); border-radius:16px; width:520px; max-height:80vh; overflow-y:auto; overscroll-behavior:contain; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
   .modal-title { font-size:17px; font-weight:700; margin-bottom:20px; }
   .modal-field { margin-bottom:14px; }
   .modal-field label { display:block; font-size:12px; color:var(--text2); font-weight:600; margin-bottom:5px; }
@@ -48,7 +48,7 @@
   .agency-hd .aname{font-size:15px;font-weight:800;color:var(--info)}
   .agency-hd .ameta{font-size:12px;color:#6366f1;margin-top:1px}
   .ag-table{width:100%;border-collapse:collapse;font-size:13px}
-  .ag-table thead th{background:#f8fafc;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.3px;padding:9px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+  .ag-table thead th{background:var(--soft);color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.3px;padding:9px 14px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
   .ag-table tbody tr{border-bottom:1px solid var(--border)}
   .ag-table tbody tr:last-child{border-bottom:none}
   .ag-table tbody td{padding:10px 14px}
@@ -56,13 +56,13 @@
   .ag-table.ag-table-tight tbody td{padding:10px 10px}
   .agency-ft{background:#f0f4ff;border-top:1.5px solid #c7d2fe;padding:11px 16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
   .agency-ft .totals{display:flex;gap:20px;font-size:13px;color:var(--muted);flex-wrap:wrap}
-  .btn-cancel { padding:8px 20px; border:1px solid var(--border); border-radius:7px; background:#fff; cursor:pointer; font-size:13px; }
-  .btn-save   { padding:8px 20px; border:none; border-radius:7px; background:var(--accent); color:#fff; cursor:pointer; font-size:13px; font-weight:600; }
-  .btn-save:hover { background:var(--accent2); }
-  .btn-save.np-save { background:var(--info); } .btn-save.np-save:hover { background:#2563eb; }   /* 키워드 찾기 '설정 저장'(상세·일괄) */
+  .btn-cancel { padding:8px 20px; border:1px solid var(--border); border-radius:7px; background:var(--card); cursor:pointer; font-size:13px; }
+  .btn-save   { padding:8px 20px; border:none; border-radius:7px; background:var(--accbg); color:#fff; cursor:pointer; font-size:13px; font-weight:600; }
+  .btn-save:hover { background:var(--accbg2); }
+  .btn-save.np-save { background:var(--info); } .btn-save.np-save:hover { background:var(--accbg); }   /* 키워드 찾기 '설정 저장'(상세·일괄) */
   .empty-row td { height:200px; text-align:center; color:var(--muted); font-size:13px; }
   .pagination { display:flex; justify-content:center; gap:5px; margin-top:16px; }
-  .pg-btn { width:30px; height:30px; border:1px solid var(--border); background:#fff; border-radius:6px; font-size:12px; cursor:pointer; color:var(--text2); display:flex; align-items:center; justify-content:center; }
+  .pg-btn { width:30px; height:30px; border:1px solid var(--border); background:var(--card); border-radius:6px; font-size:12px; cursor:pointer; color:var(--text2); display:flex; align-items:center; justify-content:center; }
   .pg-btn.active { background:var(--info); color:#fff; border-color:var(--info); }
   .loading-wrap { display:flex; align-items:center; justify-content:center; height:200px; color:var(--muted); font-size:13px; gap:8px; }
   .spinner { width:16px; height:16px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .6s linear infinite; }
@@ -77,7 +77,7 @@
     /* 예약 분할 현황 팝업: 전체 화면, 제목 줄 고정 */
     #split-schedule-modal { padding:0 !important; }
     #split-schedule-modal .ss-box { width:100% !important; min-height:100%; border-radius:0 !important; padding:0 14px 16px !important; }
-    #split-schedule-modal .ss-head { position:sticky; top:0; z-index:2; background:#fff; margin:0 -14px 10px !important; padding:12px 14px; border-bottom:1px solid var(--border); }
+    #split-schedule-modal .ss-head { position:sticky; top:0; z-index:2; background:var(--card); margin:0 -14px 10px !important; padding:12px 14px; border-bottom:1px solid var(--border); }
     #split-schedule-modal .ss-filter > select { flex:1 1 25%; }
     #split-schedule-modal .ss-filter > div { flex:1 1 60% !important; min-width:0 !important; }
     #split-schedule-modal .ss-filter > button { flex:1 1 40%; }
@@ -112,9 +112,9 @@
   }
 
   /* ── 상품 패널 ── */
-  .prod-panel{background:#fff;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;}
-  .prod-ph{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;background:#f8fafc;cursor:pointer;user-select:none;transition:background .15s;}
-  .prod-ph:hover{background:#f1f5f9;}
+  .prod-panel{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:16px;}
+  .prod-ph{padding:11px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;background:var(--soft);cursor:pointer;user-select:none;transition:background .15s;}
+  .prod-ph:hover{background:var(--soft);}
   .prod-ph-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;}
   .prod-pb{padding:14px 16px;}
   .prod-panel.collapsed .prod-ph{border-bottom:none;}
@@ -122,12 +122,12 @@
   .prod-panel.collapsed .prod-ph-actions{display:none !important;}
   .prod-toggle-icon{margin-left:2px;color:var(--text2);transition:transform .2s;display:inline-flex;}
   .prod-ph svg{width:15px;height:15px;color:var(--text2);flex-shrink:0;}
-  .prod-ph-actions button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:#fff;color:var(--text2);font-size:12px;font-weight:600;font-family:inherit;padding:5px 10px;border-radius:7px;cursor:pointer;}
-  .prod-ph-actions button:hover{color:var(--text);background:#f1f5f9;}
+  .prod-ph-actions button{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:var(--card);color:var(--text2);font-size:12px;font-weight:600;font-family:inherit;padding:5px 10px;border-radius:7px;cursor:pointer;}
+  .prod-ph-actions button:hover{color:var(--text);background:var(--soft);}
   .prod-ph-actions button svg{width:13px;height:13px;}
   .prod-panel.collapsed .prod-toggle-icon{transform:rotate(-90deg);}
-  .prod-grp-btn{display:inline-flex;align-items:center;gap:7px;background:#f8fafc;border:1.5px solid var(--border);border-radius:8px;padding:5px 8px 5px 12px;cursor:pointer;transition:all .2s;user-select:none;}
-  .prod-grp-btn:hover{border-color:rgba(0,0,0,.2);background:white;}
+  .prod-grp-btn{display:inline-flex;align-items:center;gap:7px;background:var(--soft);border:1.5px solid var(--border);border-radius:8px;padding:5px 8px 5px 12px;cursor:pointer;transition:all .2s;user-select:none;}
+  .prod-grp-btn:hover{border-color:rgba(0,0,0,.2);background:var(--card);}
   .prod-grp-btn.active-g{border-color:var(--info);background:#eff6ff;box-shadow:0 0 0 2px rgba(59,130,246,.12);}
   .prod-grp-name-wrap{display:flex;flex-direction:column;align-items:flex-start;gap:2px;}
   .prod-grp-name{font-size:12px;font-weight:700;line-height:1.2;color:var(--text);}
@@ -145,17 +145,17 @@
   .ps-row-inner::-webkit-scrollbar{display:none;}
   .ps-sect-lbl{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;min-width:26px;}
   .ps-divider-h{height:1px;background:var(--border);margin:9px 0;}
-  .ps-nav-btn{width:22px;height:22px;border-radius:5px;border:1px solid var(--border);background:#f8fafc;color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:all .15s;flex-shrink:0;line-height:1;padding:0;}
+  .ps-nav-btn{width:22px;height:22px;border-radius:5px;border:1px solid var(--border);background:var(--soft);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;transition:all .15s;flex-shrink:0;line-height:1;padding:0;}
   .ps-nav-btn:hover:not(:disabled){border-color:var(--info);color:var(--info);}
   .ps-nav-btn:disabled{opacity:.2;cursor:not-allowed;}
-  .ps-item{display:flex;align-items:center;gap:7px;background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:6px 12px;transition:all .2s;cursor:pointer;user-select:none;flex-shrink:0;}
-  .ps-item:hover{border-color:rgba(0,0,0,.15);background:white;}
+  .ps-item{display:flex;align-items:center;gap:7px;background:var(--soft);border:1px solid var(--border);border-radius:8px;padding:6px 12px;transition:all .2s;cursor:pointer;user-select:none;flex-shrink:0;}
+  .ps-item:hover{border-color:rgba(0,0,0,.15);background:var(--card);}
   .ps-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;border:2px solid rgba(0,0,0,.08);}
   .ps-name{font-size:13px;font-weight:700;white-space:nowrap;}
   .ps-tog{width:30px;height:17px;border-radius:9px;border:none;cursor:pointer;position:relative;transition:background .2s;flex-shrink:0;}
   .ps-tog.on{background:var(--info);}
   .ps-tog.off{background:#cbd5e1;}
-  .ps-tog::after{content:'';position:absolute;top:2.5px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .2s;}
+  .ps-tog::after{content:'';position:absolute;top:2.5px;width:12px;height:12px;border-radius:50%;background:var(--card);transition:left .2s;}
   .ps-tog.on::after{left:16px;}
   .ps-tog.off::after{left:2px;}
   /* 접수 모달 탭 */
@@ -166,44 +166,44 @@
   /* 엑셀 접수 모달 */
   .rex-shell{width:min(96vw,720px);max-height:92vh;overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-radius:24px;padding:24px;box-shadow:0 24px 64px rgba(0,0,0,.3);}
   .rex-close-btn{border:none;background:rgba(255,255,255,.95);border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.15);}
-  .rex-branch-card{background:#fff;border:2px solid var(--accent);border-radius:16px;padding:24px 28px;margin-bottom:20px;box-shadow:0 4px 16px rgba(16,185,129,.08);}
+  .rex-branch-card{background:var(--card);border:2px solid var(--accent);border-radius:16px;padding:24px 28px;margin-bottom:20px;box-shadow:0 4px 16px rgba(16,185,129,.08);}
   .rex-branch-hd{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
   .rex-branch-icon{width:36px;height:36px;border-radius:50%;background:rgba(16,185,129,.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--accent);}
   .rex-branch-title{font-size:15px;font-weight:800;color:var(--text);}
   .rex-branch-desc{font-size:12px;color:var(--text2);margin-top:1px;}
-  .rex-branch-input-wrap{position:relative;display:flex;align-items:center;border:1.5px solid var(--border);border-radius:9px;background:#fff;transition:.2s;cursor:text;}
+  .rex-branch-input-wrap{position:relative;display:flex;align-items:center;border:1.5px solid var(--border);border-radius:9px;background:var(--card);transition:.2s;cursor:text;}
   .rex-branch-input-wrap input{flex:1;padding:11px 10px;border:none;outline:none;font-size:14px;font-family:inherit;color:var(--text);background:transparent;cursor:text;}
-  .rex-branch-info{display:none;margin-top:12px;padding:10px 16px;background:#f1f5f9;border-radius:8px;font-size:13px;align-items:center;gap:8px;}
-  .rex-branch-list{display:none;position:fixed;background:#fff;border:1.5px solid var(--accent);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:9999;max-height:240px;overflow-y:auto;}
+  .rex-branch-info{display:none;margin-top:12px;padding:10px 16px;background:var(--soft);border-radius:8px;font-size:13px;align-items:center;gap:8px;}
+  .rex-branch-list{display:none;position:fixed;background:var(--card);border:1.5px solid var(--accent);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:9999;max-height:240px;overflow-y:auto;}
   .rex-branch-option{padding:10px 16px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;align-items:center;transition:.15s;}
   .rex-tab-bar{display:flex;gap:8px;margin-bottom:20px;}
-  .rex-tab-btn{padding:10px 24px;border-radius:10px;border:1.5px solid var(--border);background:#fff;color:var(--text2);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.2s;display:flex;align-items:center;gap:6px;}
-  .rex-tab-btn.active{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 4px 12px rgba(16,185,129,.25);}
+  .rex-tab-btn{padding:10px 24px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);color:var(--text2);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:.2s;display:flex;align-items:center;gap:6px;}
+  .rex-tab-btn.active{background:var(--accbg);color:#fff;border-color:var(--accbg);box-shadow:0 4px 12px rgba(16,185,129,.25);}
   /* 키워드 찾기 창 탭(키워드 찾기·자동 접수) */
   .rx-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;}
   .rx-tab{border:none;background:none;padding:8px 14px;font-size:14px;font-weight:700;color:var(--text2);cursor:pointer;font-family:inherit;border-bottom:2px solid transparent;margin-bottom:-1px;}
   .rx-tab.on{color:#7c3aed;border-bottom-color:#7c3aed;}
   .rx-tab:disabled,#kf-set-btn:disabled{opacity:.45;cursor:not-allowed;}
-  .rex-card{background:#fff;border:1px solid var(--border);border-radius:20px;padding:32px;box-shadow:0 4px 24px rgba(0,0,0,.04);}
+  .rex-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:32px;box-shadow:0 4px 24px rgba(0,0,0,.04);}
   .rex-card-title{font-size:18px;font-weight:800;margin-bottom:6px;}
   .rex-form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
   .rex-form-field{margin-bottom:14px;}
   .rex-form-field label{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px;}
   .rex-required-dot{width:5px;height:5px;border-radius:50%;background:var(--danger);display:inline-block;flex-shrink:0;}
-  .rex-form-field input,.rex-form-field select,.rex-form-field textarea{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:9px;font-size:13px;font-family:inherit;color:var(--text);background:#fff;outline:none;box-sizing:border-box;}
+  .rex-form-field input,.rex-form-field select,.rex-form-field textarea{width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:9px;font-size:13px;font-family:inherit;color:var(--text);background:var(--card);outline:none;box-sizing:border-box;}
   .rex-form-field textarea{resize:vertical;min-height:38px;}
   .rex-form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:20px;border-top:1px solid var(--border);}
-  .rex-btn-cancel{padding:11px 22px;border:1.5px solid var(--border);border-radius:10px;background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:6px;}
-  .rex-btn-next{padding:11px 26px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 4px 16px rgba(16,185,129,.25);display:flex;align-items:center;gap:6px;}
+  .rex-btn-cancel{padding:11px 22px;border:1.5px solid var(--border);border-radius:10px;background:var(--card);color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:6px;}
+  .rex-btn-next{padding:11px 26px;border:none;border-radius:10px;background:var(--accbg);color:#fff;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 4px 16px rgba(16,185,129,.25);display:flex;align-items:center;gap:6px;}
   .rex-btn-next:disabled{background:var(--muted);box-shadow:none;cursor:not-allowed;}
   .rex-btn-template{padding:7px 16px;background:var(--info);color:#fff;border:none;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;}
   .rex-zone{border:2px dashed var(--border);border-radius:14px;padding:40px;text-align:center;cursor:pointer;transition:.2s;}
   .rex-zone:hover,.rex-zone.drag{border-color:var(--accent);background:rgba(16,185,129,.03);}
   .rex-zone input[type=file]{display:none;}
   .rex-preview-info{font-size:13px;color:var(--text2);margin-bottom:12px;}
-  .rex-preview-wrap{background:#fff;border:1px solid var(--border);border-radius:12px;overflow:auto;margin-bottom:20px;max-height:320px;}
+  .rex-preview-wrap{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:auto;margin-bottom:20px;max-height:320px;}
   .rex-preview-table{width:100%;border-collapse:collapse;font-size:12px;min-width:700px;}
-  .rex-preview-table thead th{background:#1e293b;color:#fff;padding:10px 12px;font-weight:500;text-align:left;white-space:nowrap;position:sticky;top:0;}
+  .rex-preview-table thead th{background:var(--head);color:#fff;padding:10px 12px;font-weight:500;text-align:left;white-space:nowrap;position:sticky;top:0;}
   .rex-preview-table tbody td{padding:9px 12px;border-bottom:1px solid var(--border);}
   .rex-row-status{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;white-space:nowrap;display:inline-block;}
   .rex-row-ok{background:rgba(16,185,129,.1);color:#059669;}
@@ -212,27 +212,27 @@
   /* 상품 설정 모달 */
   .prod-modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9500;display:none;align-items:center;justify-content:center;}
   .prod-modal-bg.show{display:flex;}
-  .prod-modal{background:white;border-radius:14px;width:460px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.2);}
-  .prod-modal-head{padding:13px 18px;background:#f8fafc;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+  .prod-modal{background:var(--card);border-radius:14px;width:460px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.2);}
+  .prod-modal-head{padding:13px 18px;background:var(--soft);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
   .prod-modal-head h3{font-size:13px;font-weight:700;flex:1;}
-  .prod-modal-close{width:24px;height:24px;border:none;background:#e2e8f0;border-radius:5px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;}
+  .prod-modal-close{width:24px;height:24px;border:none;background:var(--soft2);border-radius:5px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;}
   .prod-modal-close:hover{background:rgba(239,68,68,.15);color:#ef4444;}
   .prod-modal-body{padding:18px;display:flex;flex-direction:column;gap:14px;}
   .pmf label{display:block;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
   .ratio-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
-  .ratio-item{background:#f8fafc;border:1px solid var(--border);border-radius:7px;padding:6px 10px;display:flex;align-items:center;gap:6px;}
+  .ratio-item{background:var(--soft);border:1px solid var(--border);border-radius:7px;padding:6px 10px;display:flex;align-items:center;gap:6px;}
   .ri-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
   .ri-name{font-size:11px;font-weight:700;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-  .ratio-item input[type=number]{width:52px;border:1px solid var(--border);border-radius:5px;padding:3px 6px;font-size:12px;font-family:monospace;outline:none;text-align:center;background:white;}
+  .ratio-item input[type=number]{width:52px;border:1px solid var(--border);border-radius:5px;padding:3px 6px;font-size:12px;font-family:monospace;outline:none;text-align:center;background:var(--card);}
   .ratio-item input[type=number]:focus{border-color:var(--info);}
   .ratio-note{font-size:11px;color:var(--muted);text-align:right;margin-top:4px;font-family:monospace;}
   .ratio-note.ok{color:#10b981;}
   .ratio-note.ng{color:#ef4444;}
-  .prod-modal-footer{padding:12px 18px;background:#f8fafc;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;}
-  .pm-btn-cancel{padding:8px 16px;border:1px solid var(--border);border-radius:7px;background:white;cursor:pointer;font-size:13px;font-family:inherit;}
+  .prod-modal-footer{padding:12px 18px;background:var(--soft);border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;}
+  .pm-btn-cancel{padding:8px 16px;border:1px solid var(--border);border-radius:7px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit;}
   .pm-btn-cancel:hover{border-color:var(--text2);}
   .pm-btn-save{padding:8px 16px;border:none;border-radius:7px;background:var(--info);color:white;cursor:pointer;font-size:13px;font-weight:700;font-family:inherit;}
-  .pm-btn-save:hover{background:#2563eb;}
+  .pm-btn-save:hover{background:var(--accbg);}
   .pm-btn-del{padding:6px 12px;border:1px solid rgba(239,68,68,.25);border-radius:7px;background:rgba(239,68,68,.08);color:#ef4444;cursor:pointer;font-size:11px;font-family:inherit;font-weight:700;display:inline-flex;align-items:center;gap:5px;margin-right:auto;}
   .pm-btn-del:hover{background:rgba(239,68,68,.18);}
 </style>
@@ -240,11 +240,11 @@
 <style>
   /* 상단 카드 — 가운데 정렬 6칸 */
   #receipt-stat-bar { display:grid; grid-template-columns:repeat(7,1fr); gap:10px; margin-bottom:16px; }
-  #receipt-stat-bar .rc-stat { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
+  #receipt-stat-bar .rc-stat { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center; }
   #receipt-stat-bar .rc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #receipt-stat-bar .rc-val { font-size:22px; font-weight:800; line-height:1; }
   #receipt-stat-bar .rc-stat[onclick] { cursor:pointer; }
-  #receipt-stat-bar .rc-stat[onclick]:hover { border-color:#cbd5e1; background:#f8fafc; }
+  #receipt-stat-bar .rc-stat[onclick]:hover { border-color:#cbd5e1; background:var(--soft); }
   @media (max-width:768px) { #receipt-stat-bar { gap:6px; } #receipt-stat-bar .rc-stat { padding:12px 2px; } }
 </style>
 <div id="receipt-stat-bar">
@@ -294,8 +294,8 @@
         <button class="ps-nav-btn" id="psNavFL" onclick="psScrollProd(-1,'psWrapFixed')">&#8249;</button>
         <div class="ps-row-inner" id="psWrapFixed"></div>
         <button class="ps-nav-btn" id="psNavFR" onclick="psScrollProd(1,'psWrapFixed')">&#8250;</button>
-        <button class="action-btn" id="dl-main-btn" style="background:#0d9488;color:#fff;padding:7px 16px;font-size:12px;flex-shrink:0;" onclick="downloadExcel()">시트 분류</button>
-        <button class="action-btn" id="adlog-btn" style="background:#2563eb;color:#fff;padding:7px 16px;font-size:12px;flex-shrink:0;" onclick="submitAdlog()">애드로그</button>
+        <button class="action-btn" id="dl-main-btn" style="background:var(--accbg);color:#fff;padding:7px 16px;font-size:12px;flex-shrink:0;" onclick="downloadExcel()">시트 분류</button>
+        <button class="action-btn" id="adlog-btn" style="background:var(--accbg);color:#fff;padding:7px 16px;font-size:12px;flex-shrink:0;" onclick="submitAdlog()">애드로그</button>
         <button class="action-btn" id="dl-submit-btn" style="background:#EA580C;color:#fff;padding:7px 16px;font-size:12px;flex-shrink:0;" onclick="submitDirect()">접수</button>
       </div>
     </div>
@@ -320,14 +320,14 @@
     <option value="">전체 등급</option>
   </select>
   <div id="date-filter-wrap" style="position:relative;display:flex;align-items:center;">
-    <button id="date-pick-btn" onclick="document.getElementById('filter-date-from').showPicker?document.getElementById('filter-date-from').showPicker():document.getElementById('filter-date-from').focus()" style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-size:12px;font-family:inherit;color:var(--text2);white-space:nowrap;">
+    <button id="date-pick-btn" onclick="document.getElementById('filter-date-from').showPicker?document.getElementById('filter-date-from').showPicker():document.getElementById('filter-date-from').focus()" style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:var(--card);cursor:pointer;font-size:12px;font-family:inherit;color:var(--text2);white-space:nowrap;">
       📅 <span id="date-label">접수일</span>
     </button>
     <input type="date" id="filter-date-from" style="position:absolute;opacity:0;pointer-events:none;width:0;height:0;" onchange="onDateChange()">
     <button id="date-clear-btn" onclick="clearDateFilter()" style="display:none;margin-left:4px;border:none;background:none;cursor:pointer;color:var(--muted);font-size:13px;padding:2px 4px;" title="날짜 초기화">✕</button>
   </div>
   <div id="start-date-filter-wrap" style="position:relative;display:flex;align-items:center;">
-    <button id="start-date-pick-btn" onclick="document.getElementById('filter-start-date').showPicker?document.getElementById('filter-start-date').showPicker():document.getElementById('filter-start-date').focus()" style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-size:12px;font-family:inherit;color:var(--text2);white-space:nowrap;">
+    <button id="start-date-pick-btn" onclick="document.getElementById('filter-start-date').showPicker?document.getElementById('filter-start-date').showPicker():document.getElementById('filter-start-date').focus()" style="display:flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid var(--border);border-radius:6px;background:var(--card);cursor:pointer;font-size:12px;font-family:inherit;color:var(--text2);white-space:nowrap;">
       📅 <span id="start-date-label">시작일</span>
     </button>
     <input type="date" id="filter-start-date" style="position:absolute;right:0;opacity:0;pointer-events:none;width:0;height:0;" onchange="onStartDateChange()">
@@ -338,8 +338,8 @@
       <option value="">전체 분할</option>
     </select>
     <input type="text" id="receipt-search" placeholder="대행사/ID/플레이스명/MID (콤마 구분)" style="width:240px;" onkeydown="if(event.key==='Enter') renderReceipts()">
-    <button class="action-btn" style="background:#475569;color:#fff;padding:6px 14px;" onclick="renderReceipts()">검색</button>
-    <button class="action-btn" style="background:#fff;border:1px solid var(--border);padding:6px 12px;" onclick="resetReceipts()">초기화</button>
+    <button class="action-btn" style="background:var(--btn);color:#fff;padding:6px 14px;" onclick="renderReceipts()">검색</button>
+    <button class="action-btn" style="background:var(--card);border:1px solid var(--border);padding:6px 12px;" onclick="resetReceipts()">초기화</button>
   </div>
 </div>
 
@@ -632,7 +632,7 @@ window.toggleProdPanel = function(e) {
   function typeBadgesHtml(s) {
     if (s.status === 'expired') return '<span style="color:#cbd5e1">-</span>';  // 종료된 캠페인은 배지 숨김(데이터는 남음 — 엑셀·필터용)
     const badge = (l, style) => `<span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:10px;${style}">${escProd(l)}</span>`;
-    const html = [...typeLabels(s).map(l => badge(l, 'background:#f1f5f9;color:#334155;border:1px solid #e2e8f0')),
+    const html = [...typeLabels(s).map(l => badge(l, 'background:var(--soft);color:#334155;border:1px solid #e2e8f0')),
       ...vendorProductsOf(s).flatMap(([v, l]) => l.map(n => badge(n, VENDOR_BADGE[v] || OTHER_VENDOR_BADGE)))];
     if (!html.length) return '<span style="color:#cbd5e1">-</span>';
     return `<div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:center">${html.join('')}</div>`;
@@ -809,7 +809,7 @@ window.toggleProdPanel = function(e) {
           <td style="color:var(--text2)">${s.createdAt ? ymd(new Date(s.createdAt)) : '-'}</td>
           <td style="font-weight:600">${escProd(s.agencyId||'-')}</td>
           <td>${HI.ratioBadgeHtml(s.yupflRatio, s)}</td>
-          <td>${s.url ? `<a href="${escProd(s.url)}" target="_blank" style="color:var(--accent);font-weight:500;text-decoration:none;">${escProd(s.storeName||'-')}</a>` : `<span style="font-weight:500">${escProd(s.storeName||'-')}</span>`}${s.adlogSubmitted ? '<span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#2563eb;margin-left:4px;vertical-align:1px;" title="애드로그 등록 완료"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>' : ''}</td>
+          <td>${s.url ? `<a href="${escProd(s.url)}" target="_blank" style="color:var(--accent);font-weight:500;text-decoration:none;">${escProd(s.storeName||'-')}</a>` : `<span style="font-weight:500">${escProd(s.storeName||'-')}</span>`}${s.adlogSubmitted ? '<span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:var(--accbg);margin-left:4px;vertical-align:1px;" title="애드로그 등록 완료"><svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>' : ''}</td>
           <td style="color:var(--text2);font-size:11px">${escProd(s.mid||'-')}</td>
           <td style="color:var(--text2)">${s.rankKeyword ? `<a href="https://m.search.naver.com/search.naver?where=m&query=${encodeURIComponent(s.rankKeyword)}" target="_blank" style="color:var(--text2);text-decoration:none;" onmouseover="this.style.color='var(--accent)'" onmouseout="this.style.color='var(--text2)'">${escProd(s.rankKeyword)}</a>` : '-'}</td>
           <td style="color:var(--text2)">${s.category ? escProd(s.category) : '<span style="color:#dc2626;font-weight:700;">-</span>'}</td>
@@ -820,7 +820,7 @@ window.toggleProdPanel = function(e) {
           <td>${statusBadge(s)}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span style="color:#b91c1c;font-size:10px;font-weight:600;" title="· 분할 예약 ${s.scheduleFailed}건 등록 실패&#10;· 그날 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:#fef2f2;color:#b91c1c;padding:2px 6px;font-size:10px;" title="· 비즈핏 캐시 차감 안 됨&#10;· 클릭하면 재시도" onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
           <td>
             ${isAuto(s) ? '<span style="font-size:11px;color:#6d28d9;">자동 접수 중</span>' : `<div style="display:flex;gap:5px;justify-content:center;">
-              <button class="action-btn" style="background:#f1f5f9;color:var(--text2);" onclick="viewDetail('${s._key}')">상세</button>
+              <button class="action-btn" style="background:var(--soft);color:var(--text2);" onclick="viewDetail('${s._key}')">상세</button>
               ${s.status==='pending' ? `
                 <button class="action-btn" style="background:rgba(59,130,246,.15);color:#1d4ed8;" onclick="acceptOne('${s._key}')">접수</button>
               ` : ''}
@@ -1128,7 +1128,7 @@ window.toggleProdPanel = function(e) {
         <div class="modal-field">
           <label style="display:flex;align-items:center;justify-content:space-between;">
             <span style="display:flex;align-items:center;gap:6px;">검색키워드 <span id="kw-count-badge" style="font-size:10px;font-weight:700;padding:1px 7px;border-radius:10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">${new Set([...kwSplit(s.searchKeyword), ...kwSplit(s.searchKeywordC)]).size}개</span></span>
-            ${s.mid ? `<span style="display:flex;gap:4px;"><button type="button" onclick="findPlaceKeywords('${escJsAttr(s.mid)}')" id="np-find-btn" style="font-size:10px;padding:2px 8px;border:1px solid var(--accent);border-radius:4px;background:#fff;color:var(--accent);cursor:pointer;font-family:inherit;">키워드 찾기</button><button type="button" onclick="toggleMidHistory('${escJsAttr(s.mid)}','${key}')" id="mid-hist-btn" style="font-size:10px;padding:2px 8px;border:1px solid var(--border);border-radius:4px;background:#f8fafc;color:var(--text2);cursor:pointer;font-family:inherit;">이전 키워드 보기</button></span>` : ''}
+            ${s.mid ? `<span style="display:flex;gap:4px;"><button type="button" onclick="findPlaceKeywords('${escJsAttr(s.mid)}')" id="np-find-btn" style="font-size:10px;padding:2px 8px;border:1px solid var(--accent);border-radius:4px;background:var(--card);color:var(--accent);cursor:pointer;font-family:inherit;">키워드 찾기</button><button type="button" onclick="toggleMidHistory('${escJsAttr(s.mid)}','${key}')" id="mid-hist-btn" style="font-size:10px;padding:2px 8px;border:1px solid var(--border);border-radius:4px;background:var(--soft);color:var(--text2);cursor:pointer;font-family:inherit;">이전 키워드 보기</button></span>` : ''}
           </label>
           <div style="display:flex;align-items:center;gap:6px;margin-top:5px;"><span style="font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;">A급</span><input type="text" id="detail-keyword-input" value="${escProd(kwAB.a)}" placeholder="A급 키워드" oninput="updateKwCount()" style="flex:1;min-width:0;"><span id="kw-count-a" style="font-size:11px;color:var(--text2);white-space:nowrap;min-width:30px;text-align:right;">${kwSplit(kwAB.a).length}개</span></div>
           <div style="display:flex;align-items:center;gap:6px;margin-top:5px;"><span style="font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap;">B급</span><input type="text" id="detail-keyword-b-input" value="${escProd(kwAB.b)}" placeholder="B급 키워드" oninput="updateKwCount()" style="flex:1;min-width:0;"><span id="kw-count-b" style="font-size:11px;color:var(--text2);white-space:nowrap;min-width:30px;text-align:right;">${kwSplit(kwAB.b).length}개</span></div>
@@ -1226,12 +1226,12 @@ window.toggleProdPanel = function(e) {
             <span style="font-size:11px;font-weight:700;color:var(--text2);">${label}</span>
             <span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:8px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">${n}개</span>
           </div>
-          ${n ? `<button type="button" data-kw-apply="${inputId}" style="font-size:10px;padding:2px 7px;border:1px solid var(--accent);border-radius:4px;background:#fff;color:var(--accent);cursor:pointer;font-family:inherit;white-space:nowrap;">적용</button>` : ''}
+          ${n ? `<button type="button" data-kw-apply="${inputId}" style="font-size:10px;padding:2px 7px;border:1px solid var(--accent);border-radius:4px;background:var(--card);color:var(--accent);cursor:pointer;font-family:inherit;white-space:nowrap;">적용</button>` : ''}
         </div>
-        <div style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:#475569;background:#f1f5f9;padding:4px 8px;border-radius:5px;user-select:all;" title="${escProd(kw)}">${escProd(kw) || '-'}</div>
+        <div style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:#475569;background:var(--soft);padding:4px 8px;border-radius:5px;user-select:all;" title="${escProd(kw)}">${escProd(kw) || '-'}</div>
       </div>`;
     };
-    area.innerHTML = head + `<div style="background:#f8fafc;border-radius:7px;padding:2px 12px;border:1px solid var(--border);">
+    area.innerHTML = head + `<div style="background:var(--soft);border-radius:7px;padding:2px 12px;border:1px solid var(--border);">
       ${kwRow('A급', row.a, 'detail-keyword-input')}${kwRow('B급', row.b, 'detail-keyword-b-input')}${kwRow('C급', row.c || '', 'detail-keyword-c-input')}
     </div>`;
     const byInput = { 'detail-keyword-input': row.a, 'detail-keyword-b-input': row.b, 'detail-keyword-c-input': row.c || '' };
@@ -1366,17 +1366,17 @@ window.toggleProdPanel = function(e) {
       </div>
       <div style="flex:1;min-height:120px;overflow-y:auto;border:1px solid var(--border);border-radius:7px;">
         <table style="width:100%;border-collapse:collapse;font-size:12px;">
-          <thead><tr style="background:#f8fafc;position:sticky;top:0;"><th style="width:28px;"><input type="checkbox" id="np-all" onchange="npSelAll(this.checked)"></th><th style="text-align:left;">키워드</th><th id="np-rank-th" onclick="npSortBy('rank')" style="cursor:pointer;user-select:none;" title="누를 때마다 높은 순위 → 낮은 순위 → 기본">순위 ↑↓</th><th id="np-vol-th" onclick="npSortBy('vol')" style="cursor:pointer;user-select:none;" title="누를 때마다 많은 순 → 적은 순 → 기본">월검색량 ↑↓</th></tr></thead>
+          <thead><tr style="background:var(--soft);position:sticky;top:0;"><th style="width:28px;"><input type="checkbox" id="np-all" onchange="npSelAll(this.checked)"></th><th style="text-align:left;">키워드</th><th id="np-rank-th" onclick="npSortBy('rank')" style="cursor:pointer;user-select:none;" title="누를 때마다 높은 순위 → 낮은 순위 → 기본">순위 ↑↓</th><th id="np-vol-th" onclick="npSortBy('vol')" style="cursor:pointer;user-select:none;" title="누를 때마다 많은 순 → 적은 순 → 기본">월검색량 ↑↓</th></tr></thead>
           <tbody id="np-rows"><tr><td colspan="4" style="text-align:center;color:var(--muted);padding:14px;">시작을 누르면 찾은 키워드가 여기에 나옵니다</td></tr></tbody>
         </table>
       </div>
       <style>
-        .np-tb { font-size:11px; padding:4px 9px; border:1px solid var(--border); border-radius:5px; background:#fff; cursor:pointer; font-family:inherit; }
+        .np-tb { font-size:11px; padding:4px 9px; border:1px solid var(--border); border-radius:5px; background:var(--card); cursor:pointer; font-family:inherit; }
         #np-rows td { padding:5px 6px; border-top:1px solid var(--border); text-align:center; }
         #np-rows td.kw { text-align:left; }
         .np-f { display:flex; align-items:center; gap:4px; font-size:11px; font-weight:600; color:var(--text2); cursor:pointer; margin-right:2px; }
         .np-f input { width:auto; margin:0; }
-        .np-chip { display:inline-block; padding:1px 7px; margin:2px; border-radius:9px; background:#f1f5f9; }
+        .np-chip { display:inline-block; padding:1px 7px; margin:2px; border-radius:9px; background:var(--soft); }
       </style>`;
     host.appendChild(panel);
     np = { mid, panel, ac: null, rows: [], out: [], sel: new Set(), busy: false };   // rows = 범위 안(유효), out = 범위 밖(완료 뒤)
@@ -2707,7 +2707,7 @@ window.toggleProdPanel = function(e) {
   //   KF_MAX = 권장 개수(기본 체크·안내만, 제한 없음). 규칙은 저장 설정(hi/np_rules), 없으면 등록툴 설정. 유효키워드 0개면 전환 안 함. 다른 사람이 쓰는 중이면 30초마다 다시 시도
   const KF_MAX = 50;
   const kfTabsHtml = tab => `<div class="rx-tabs">${[['kf', '키워드 찾기'], ['auto', '자동 접수']].map(([t, name]) => `<button type="button" class="rx-tab${t === tab ? ' on' : ''}" data-tab="${t}">${name}</button>`).join('')}
-    <button type="button" id="kf-set-btn" class="np-tb" style="margin-left:auto;align-self:center;font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-family:inherit;">⚙ 키워드 설정</button></div>`;
+    <button type="button" id="kf-set-btn" class="np-tb" style="margin-left:auto;align-self:center;font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--card);cursor:pointer;font-family:inherit;">⚙ 키워드 설정</button></div>`;
   // keys = 자동 접수 탭에서 처음 체크할 캠페인(없으면 목록에서 체크한 것)
   window.openKeywordModal = function(tab = 'kf', keys = getCheckedKeys()) {
     const auto = tab === 'auto';
@@ -2725,7 +2725,7 @@ window.toggleProdPanel = function(e) {
         <input id="kf-q" placeholder="MID 검색 (콤마로 여러 개)" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;margin-bottom:6px;">
         <div style="max-height:46vh;overflow-y:auto;border:1px solid var(--border);border-radius:7px;">
           <table style="width:100%;border-collapse:collapse;font-size:12px;">
-            <thead><tr style="background:#f8fafc;position:sticky;top:0;"><th style="width:28px;padding:6px;"><input type="checkbox" id="kf-all" aria-label="전체 고르기"></th><th style="text-align:left;">플레이스명</th><th style="text-align:left;">대행사</th><th>MID</th><th style="text-align:left;">${auto ? '비고' : '결과'}</th></tr></thead>
+            <thead><tr style="background:var(--soft);position:sticky;top:0;"><th style="width:28px;padding:6px;"><input type="checkbox" id="kf-all" aria-label="전체 고르기"></th><th style="text-align:left;">플레이스명</th><th style="text-align:left;">대행사</th><th>MID</th><th style="text-align:left;">${auto ? '비고' : '결과'}</th></tr></thead>
             <tbody id="kf-rows"></tbody>
           </table>
         </div>
@@ -2998,7 +2998,7 @@ window.toggleProdPanel = function(e) {
           </div>
           <div class="rex-form-row">
             <div class="rex-form-field"><label><span class="rex-required-dot"></span> URL</label><input id="rex-s-url" type="url" placeholder="https://m.place.naver.com/..." oninput="rexOnUrlInput()"></div>
-            <div class="rex-form-field"><label>MID (URL에서 자동 추출)</label><input id="rex-s-mid" type="text" readonly style="background:#f8fafc;color:var(--text2);"></div>
+            <div class="rex-form-field"><label>MID (URL에서 자동 추출)</label><input id="rex-s-mid" type="text" readonly style="background:var(--soft);color:var(--text2);"></div>
           </div>
           <div class="rex-form-row">
             <div class="rex-form-field"><label><span class="rex-required-dot"></span> 일 수</label><input id="rex-s-days" type="number" min="1" placeholder="예: 7" oninput="rexAutoCalcEndDate()"></div>
@@ -3006,7 +3006,7 @@ window.toggleProdPanel = function(e) {
           </div>
           <div class="rex-form-row">
             <div class="rex-form-field"><label>시작일</label><input id="rex-s-start" type="date" oninput="rexAutoCalcEndDate()"></div>
-            <div class="rex-form-field"><label>종료일 (자동 계산)</label><input id="rex-s-end" type="text" readonly style="background:#f8fafc;color:var(--text2);"></div>
+            <div class="rex-form-field"><label>종료일 (자동 계산)</label><input id="rex-s-end" type="text" readonly style="background:var(--soft);color:var(--text2);"></div>
           </div>
           <div class="rex-form-field"><label><span class="rex-required-dot"></span> 비고</label><select id="rex-s-note"><option value="">선택</option>${SINGLE_NOTES.map(n => `<option>${n}</option>`).join('')}<option disabled>풀스택 (엑셀 접수만)</option></select></div>
           <div class="rex-form-field"><label>메모 / 특이사항</label><textarea id="rex-s-memo" rows="1" placeholder="운영 시 참고해야 할 사항이 있으면 입력해주세요."></textarea></div>
@@ -3567,7 +3567,7 @@ window.toggleProdPanel = function(e) {
       </div>`;
     document.body.appendChild(ov);
     const $ = id => ov.querySelector('#' + id);
-    const boxS = 'height:28px;box-sizing:border-box;padding:0 4px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;background:#fff;';
+    const boxS = 'height:28px;box-sizing:border-box;padding:0 4px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;background:var(--card);';
     const warnS = 'border-color:#f59e0b;background:#fffbeb;';
     const smallBtn = 'height:28px;padding:0 6px;border-radius:5px;font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;';
     const prodNames = () => [...new Set([...guideRules.flatMap(r => r.reward.map(p => p.name)), ...prods.filter(p => !p.fixedAlloc && !FIXED_PROD_IDS.has(p.id)).map(p => p.name)])];
@@ -3597,7 +3597,7 @@ window.toggleProdPanel = function(e) {
           <select data-fs="${i}" data-k="name" data-j="${j}" aria-label="상품" style="${boxS}flex:1;min-width:0;${n ? '' : warnS}">${opts(HI.FS_PROD_NAMES || [], String(n ?? '').trim(), '상품 고르기')}</select>
           <input type="number" min="1" data-fs="${i}" data-k="qty" data-j="${j}" aria-label="일 수량" value="${escProd(q)}" style="${boxS}width:50px;text-align:center;">
           <button type="button" data-del="${i}" data-j="${j}" aria-label="상품 빼기" ${f.pairs.length < 2 ? 'disabled' : ''} style="${smallBtn}border:none;background:none;color:var(--text2);">✕</button></div>`).join('')
-          + (f.pairs.length < 4 ? `<button type="button" data-plus="${i}" style="${smallBtn}margin-top:5px;border:1px dashed var(--muted);background:#fff;color:var(--text2);">+ 상품 추가</button>` : ''),
+          + (f.pairs.length < 4 ? `<button type="button" data-plus="${i}" style="${smallBtn}margin-top:5px;border:1px dashed var(--muted);background:var(--card);color:var(--text2);">+ 상품 추가</button>` : ''),
         `<input type="number" min="1" data-fs="${i}" data-k="kpd" aria-label="하루 키워드 수" placeholder="전부" value="${escProd(f.kpd)}" style="${boxS}width:56px;text-align:center;">`,
         tuneSel('timing', '언제 오나', (t.from || t.to) && !t.timing ? '고르기' : '') + (custom ? `<div style="display:flex;align-items:center;gap:4px;margin-top:5px;">${tuneSel('from', '시작 시각', '시작')}~${tuneSel('to', '끝 시각', '끝')}</div>` : ''),
         tuneSel('dwell', '얼마나 머무나'), tuneSel('focus', '어디에 쓰나')];
@@ -3643,7 +3643,7 @@ window.toggleProdPanel = function(e) {
               <b style="${!list || mixed ? 'color:#b45309;' : ''}">${!list ? '업체를 체크하면 상품을 바꿀 수 있음' : ss.length === 1 ? `${escProd(ss[0].slot.storeName)} 상품` : `체크한 업체 ${ss.length}곳 상품${mixed ? ' (서로 다름 — 바꾸면 모두 같아짐)' : ''}`}</b>
               ${list ? optSel('auto-set', '상품 그룹', [['', '고르기'], ['cur', '현재 설정'], ...prodGroups.map(g => [g.id, g.name])]) : ''}
               <div style="margin-left:auto;text-align:right;white-space:nowrap;font-size:12px;"><b id="auto-pct"></b><div style="color:var(--text2);margin-top:2px;">이번 접수에만 적용</div></div></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;${list ? '' : 'opacity:.45;'}">${[...st.prodIds].map(id => (list || cur).find(p => p.id === id)).filter(Boolean).map(p => { const on = !!list && p.active; return `<div style="display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};border-radius:7px;background:#fff;font-size:12px;font-weight:600;color:${on ? 'var(--text)' : 'var(--text2)'};">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;${list ? '' : 'opacity:.45;'}">${[...st.prodIds].map(id => (list || cur).find(p => p.id === id)).filter(Boolean).map(p => { const on = !!list && p.active; return `<div style="display:flex;align-items:center;gap:7px;height:34px;padding:0 10px;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};border-radius:7px;background:var(--card);font-size:12px;font-weight:600;color:${on ? 'var(--text)' : 'var(--text2)'};">
               <label class="ha-switch"><input type="checkbox" data-pon="${escProd(p.id)}" aria-label="${escProd(p.name)} 사용" ${on ? 'checked' : ''} ${list ? '' : 'disabled'}><span class="ha-switch-track"></span></label>${escProd(p.name)}
               ${on ? `<input type="number" min="1" max="100" data-pct="${escProd(p.id)}" aria-label="${escProd(p.name)} 비율" value="${p.ratio || ''}" style="${boxS}width:42px;text-align:center;">%` : ''}</div>`; }).join('')}</div>`;
         }
@@ -4087,7 +4087,7 @@ window.toggleProdPanel = function(e) {
         <td style="${ell};font-weight:700" title="${escProd(r.group)}">${escProd(r.group)}</td>
         <td style="${ell}" title="${escProd(r.keyword)}">${escProd(r.keyword||'-')}</td>
         <td style="${ell};font-size:11px;color:var(--text2)" title="${escProd(r.mid)}">${escProd(r.mid||'-')}</td>
-        <td style="padding:2px 4px"><input type="text" value="${escProd(r.memo)}" style="width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:4px;padding:3px 5px;font-size:12px;font-family:inherit;background:#fff;color:inherit"></td>
+        <td style="padding:2px 4px"><input type="text" value="${escProd(r.memo)}" style="width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:4px;padding:3px 5px;font-size:12px;font-family:inherit;background:var(--card);color:inherit"></td>
       `;
       tr.appendChild(statusTd);
       tbody.appendChild(tr);
@@ -4168,7 +4168,7 @@ window.toggleProdPanel = function(e) {
       if (!hadFailure) {
         const batchNote = chunks.length > 1 ? ` (${chunks.length}개 배치로 전송)` : '';
         subEl.innerHTML = `<span style="color:var(--accent);font-weight:600;">✅ 총${totalCount}개 중 ${totalRegistered}개 등록 되었습니다.${batchNote}</span>`;
-        applyBtn.textContent = '✅ 등록 완료'; applyBtn.style.background = '#475569'; applyBtn.style.cursor = 'default';
+        applyBtn.textContent = '✅ 등록 완료'; applyBtn.style.background = 'var(--btn)'; applyBtn.style.cursor = 'default';
       } else {
         subEl.innerHTML = `<span style="color:var(--danger);font-weight:600;">❌ 일부 배치 실패: ${escProd(failMessages.join(' / '))}</span>`;
         applyBtn.textContent = '❌ 등록 실패'; applyBtn.style.background = '#b91c1c'; applyBtn.style.cursor = 'default';
@@ -4515,7 +4515,7 @@ window.toggleProdPanel = function(e) {
 
   // "접수 신청" 버튼을 완료 상태로 잠금 — wireSubmitTab/lockDoneButtons 공용
   function markApplyBtnDone(btn, text = '✅ 전체 완료') {
-    btn.disabled = true; btn.textContent = text; btn.style.background = '#475569'; btn.style.cursor = 'default';
+    btn.disabled = true; btn.textContent = text; btn.style.background = 'var(--btn)'; btn.style.cursor = 'default';
   }
   // 분할 예약해 둔 행(풀스택 대기로 상태 보류 중 포함) — 다시 열어도 '분할 완료'로 남김
   const SPLIT_DONE_HTML = '<span style="color:#b45309;font-weight:600;">⏰ 분할 완료</span>';
@@ -5162,7 +5162,7 @@ window.toggleProdPanel = function(e) {
             </div>
             <div style="display:flex;gap:8px;flex-shrink:0;">
               <button class="btn-cancel" id="fsub-close-btn">닫기</button>
-              <button id="fsub-apply-btn" style="background:#0d9488;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap;">접수 신청</button>
+              <button id="fsub-apply-btn" style="background:var(--accbg);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;flex-shrink:0;white-space:nowrap;">접수 신청</button>
             </div>
           </div>
           <div id="fsub-body"></div>
@@ -6625,7 +6625,7 @@ window.toggleProdPanel = function(e) {
         const selCount = (_ssResplit[g.gid]?.selectedKeys || new Set()).size;
         return `
         <div style="border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden;">
-          <div class="ss-ghead" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;background:#f8fafc;">
+          <div class="ss-ghead" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;background:var(--soft);">
             <div onclick="toggleScheduleGroupAt(${i})" style="display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer;flex:1;">
               ${editablePendCount ? `<input type="checkbox" class="ss-chk" onclick="event.stopPropagation()" ${_ssBulkSelected.has(g.gid)?'checked':''} onchange="onBulkGroupCheck('${g.gid}',this.checked)">` : ''}
               <span class="ss-arrow" style="font-size:10px;color:var(--muted);flex-shrink:0;">${collapsed?'▶':'▼'}</span>
@@ -6680,13 +6680,13 @@ window.toggleProdPanel = function(e) {
                     <input type="text" value="${escProd(row.검색키워드||'')}" placeholder="검색키워드" ${done?'disabled':''}
                       oninput="updateScheduleKwCount('${e._key}',this.value)"
                       onblur="saveScheduleKeyword('${e._key}',this)" onkeydown="if(event.key==='Enter')this.blur()"
-                      style="width:100%;font-size:12px;font-family:inherit;padding:3px 6px;border:1px solid var(--border);border-radius:5px;text-align:center;box-sizing:border-box;${done?'background:#f8fafc;color:var(--text2);':''}">
+                      style="width:100%;font-size:12px;font-family:inherit;padding:3px 6px;border:1px solid var(--border);border-radius:5px;text-align:center;box-sizing:border-box;${done?'background:var(--soft);color:var(--text2);':''}">
                   </td>
                   <td class="ss-kwc" style="text-align:center"><span id="ss-kwcnt-${e._key}">${ssKwCountBadge(row.검색키워드)}</span></td>
                   <td class="ss-q" style="text-align:center">
                     <input type="number" min="1" value="${row.일목표||0}" ${done?'disabled':''}
                       onblur="saveScheduleTarget('${e._key}',this)" onkeydown="if(event.key==='Enter')this.blur()"
-                      style="width:100%;font-size:12px;font-family:inherit;padding:3px 4px;border:1px solid var(--border);border-radius:5px;text-align:center;box-sizing:border-box;${done?'background:#f8fafc;color:var(--text2);':''}">
+                      style="width:100%;font-size:12px;font-family:inherit;padding:3px 4px;border:1px solid var(--border);border-radius:5px;text-align:center;box-sizing:border-box;${done?'background:var(--soft);color:var(--text2);':''}">
                   </td>
                   <td id="ss-days-${e._key}" class="ss-q" style="text-align:center">${row.일수||0}</td>
                   <td class="ss-q" style="text-align:center">${escProd(row.예약일||'-')}</td>
@@ -6929,7 +6929,7 @@ window.toggleProdPanel = function(e) {
               ${_ssBulk.timeRows.length>1 ? `<button type="button" onclick="removeBulkTimeRow(${i})" style="border:none;background:none;color:var(--danger);cursor:pointer;font-size:13px;">✕</button>` : ''}
             </div>`).join('')}
             <div style="display:flex;align-items:center;gap:8px;">
-              <button type="button" onclick="addBulkTimeRow()" style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;background:#fff;cursor:pointer;">+ 시간 추가</button>
+              <button type="button" onclick="addBulkTimeRow()" style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;background:var(--card);cursor:pointer;">+ 시간 추가</button>
               <span style="font-size:12px;color:var(--text2);">합계 <span id="ss-bulk-timesum" style="font-weight:700;color:${v.timePctSum===100?'var(--accent)':'var(--danger)'};">${v.timePctSum}</span>%</span>
             </div>
           </div>` : ''}
@@ -6943,7 +6943,7 @@ window.toggleProdPanel = function(e) {
       }
     }
     return `
-    <div style="padding:10px 14px;border:1.5px dashed #c7d2fe;border-radius:10px;background:#f8fafc;">
+    <div style="padding:10px 14px;border:1.5px dashed #c7d2fe;border-radius:10px;background:var(--soft);">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#4338ca;">
           <input type="checkbox" ${allSelected?'checked':''} onchange="onBulkSelectAllToggle(this.checked)"> 전체 선택
@@ -6959,7 +6959,7 @@ window.toggleProdPanel = function(e) {
         <div class="modal-box" style="width:min(96vw,560px);max-height:88vh;padding:20px 22px;">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
             <div style="font-size:15px;font-weight:700;">🔀 일괄 재분류 — ${selCount}개 그룹</div>
-            <button onclick="toggleBulkResplitPanel()" aria-label="닫기" style="border:none;background:#f1f5f9;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
+            <button onclick="toggleBulkResplitPanel()" aria-label="닫기" style="border:none;background:var(--soft);border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
           </div>
           <div style="font-size:11px;color:var(--text2);">· 대상: 선택 그룹의 대기 전부</div>
           ${panel}
@@ -7292,7 +7292,7 @@ window.toggleProdPanel = function(e) {
           <div style="font-size:11px;color:var(--text2);margin-bottom:6px;">※ OFF - 원본 키워드를 복제, ON - [등급 수×남은 일수]만큼 자동으로 나눠 배정</div>
           <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">📋 상세에 저장된 키워드 <span id="ss-resplit-kwcount-${slotKey}" style="color:#1d4ed8;font-weight:700;">${kwSplit(st.kwText).length}</span>개</div>
           <textarea id="ss-resplit-kwtext-${slotKey}" oninput="onScheduleResplitKwTextInput('${slotKey}',this.value)"
-            style="width:100%;height:44px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;resize:vertical;box-sizing:border-box;background:#f8fafc;">${escProd(st.kwText)}</textarea>
+            style="width:100%;height:44px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;font-family:inherit;resize:vertical;box-sizing:border-box;background:var(--soft);">${escProd(st.kwText)}</textarea>
         </div>`) : ''}
         <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#92400e;margin:8px 0 6px;">
           <span>⏰ 예약 시각 재설정</span>
@@ -7308,7 +7308,7 @@ window.toggleProdPanel = function(e) {
             ${st.timeRows.length>1 ? `<button type="button" onclick="removeResplitTimeRow('${slotKey}',${i})" style="border:none;background:none;color:var(--danger);cursor:pointer;font-size:13px;">✕</button>` : ''}
           </div>`).join('')}
           <div style="display:flex;align-items:center;gap:8px;">
-            <button type="button" onclick="addResplitTimeRow('${slotKey}')" style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;background:#fff;cursor:pointer;">+ 시간 추가</button>
+            <button type="button" onclick="addResplitTimeRow('${slotKey}')" style="padding:4px 10px;border:1px solid var(--border);border-radius:5px;font-size:12px;font-family:inherit;background:var(--card);cursor:pointer;">+ 시간 추가</button>
             <span style="font-size:12px;color:var(--text2);">합계 <span id="ss-resplit-timesum-${slotKey}" style="font-weight:700;color:${v.timePctSum===100?'var(--accent)':'var(--danger)'};">${v.timePctSum}</span>%</span>
           </div>
         </div>` : ''}
@@ -7328,7 +7328,7 @@ window.toggleProdPanel = function(e) {
       <div class="modal-box" style="width:min(96vw,560px);max-height:88vh;padding:20px 22px;">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;">
           <div style="font-size:15px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔀 재분류 — ${escProd(g.store||'-')}</div>
-          <button onclick="toggleScheduleResplit('${slotKey}')" aria-label="닫기" style="flex-shrink:0;border:none;background:#f1f5f9;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
+          <button onclick="toggleScheduleResplit('${slotKey}')" aria-label="닫기" style="flex-shrink:0;border:none;background:var(--soft);border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
         </div>
         <div style="font-size:11px;color:var(--text2);margin-bottom:10px;">· 대상: ${selN ? `체크한 ${selN}건` : '대기 전부'}</div>
         ${body}
@@ -7496,7 +7496,7 @@ window.toggleProdPanel = function(e) {
           <select id="ssr-mm" style="${sel}">${scheduleTimeSelectOptions(60, mm)}</select>
         </div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button id="ssr-cancel" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-family:inherit;">닫기</button>
+          <button id="ssr-cancel" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-family:inherit;">닫기</button>
           <button id="ssr-ok" style="padding:7px 14px;border:none;border-radius:8px;background:#f59e0b;color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">재접수</button>
         </div>
       </div>`;
@@ -7567,7 +7567,7 @@ window.toggleProdPanel = function(e) {
         <div style="font-weight:700;font-size:15px;margin-bottom:10px;">${escProd(title)}</div>
         <div style="font-size:12px;color:var(--text2);white-space:pre-line;margin-bottom:16px;">${escProd(body)}</div>
         <div style="display:flex;gap:8px;justify-content:flex-end;">
-          <button data-v="0" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-family:inherit;">닫기</button>
+          <button data-v="0" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-family:inherit;">닫기</button>
           <button data-v="1" style="padding:7px 14px;border:none;border-radius:8px;background:var(--danger);color:#fff;font-weight:700;cursor:pointer;font-family:inherit;">${escProd(okLabel || '확인')}</button>
         </div></div>`;
       ov.onclick = ev => { const v = ev.target.dataset?.v; if (v == null && ev.target !== ov) return; ov.remove(); resolve(v === '1'); };
@@ -7834,7 +7834,7 @@ window.toggleProdPanel = function(e) {
         <div id="kc-list"><div class="loading-wrap"><div class="spinner"></div> 불러오는 중...</div></div>
         <div style="display:flex;gap:6px;margin-top:12px;">
           <input id="kc-new" placeholder="새 분류 이름" style="flex:1;padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;">
-          <button class="action-btn" id="kc-add" style="background:#4f46e5;color:#fff;">분류 추가</button>
+          <button class="action-btn" id="kc-add" style="background:var(--accbg);color:#fff;">분류 추가</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
@@ -7857,7 +7857,7 @@ window.toggleProdPanel = function(e) {
             : '<span style="font-size:11px;color:var(--muted);">키워드 없음</span>'}</div>
           <div style="display:flex;gap:6px;">
             <input data-inp="${ci}" placeholder="예) 맛집, 식당 (쉼표로 여러 개)" style="flex:1;padding:6px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;font-family:inherit;">
-            <button class="action-btn" data-add="${ci}" style="background:#f1f5f9;color:var(--text2);">추가</button>
+            <button class="action-btn" data-add="${ci}" style="background:var(--soft);color:var(--text2);">추가</button>
           </div>
         </div>`).join('') : '<div style="font-size:12px;color:var(--muted);padding:10px 0;">분류가 없습니다. 아래에서 추가하세요.</div>';
     };
@@ -7917,8 +7917,8 @@ window.toggleProdPanel = function(e) {
       <div class="modal-box" style="width:min(96vw,760px);max-height:84vh;overflow-y:auto;">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
           <div class="modal-title" style="margin-bottom:0;">🛑 강제종료</div>
-          <button type="button" id="fs-tpl" class="action-btn" style="background:#f1f5f9;color:var(--text2);">양식 받기</button>
-          <label class="action-btn" style="background:#0d9488;color:#fff;cursor:pointer;">📂 엑셀 올리기<input type="file" id="fs-file" accept=".xlsx,.xls" style="display:none"></label>
+          <button type="button" id="fs-tpl" class="action-btn" style="background:var(--soft);color:var(--text2);">양식 받기</button>
+          <label class="action-btn" style="background:var(--accbg);color:#fff;cursor:pointer;">📂 엑셀 올리기<input type="file" id="fs-file" accept=".xlsx,.xls" style="display:none"></label>
         </div>
         <div style="font-size:11px;color:var(--text2);margin-bottom:10px;line-height:1.6;">
           · 성공한 MID의 진행 중 캠페인은 <b>강제종료</b> → 다음 날 자동 종료
@@ -8118,13 +8118,13 @@ window.toggleProdPanel = function(e) {
 
 <!-- ── 예약 분할 현황 모달 ───────────────────────────────────────── -->
 <div id="split-schedule-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9300;align-items:flex-start;justify-content:center;overflow-y:auto;overscroll-behavior:contain;padding:40px 16px;">
-  <div class="ss-box" style="background:#fff;border-radius:14px;width:1100px;max-width:100%;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.25);margin:auto;">
+  <div class="ss-box" style="background:var(--card);border-radius:14px;width:1100px;max-width:100%;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.25);margin:auto;">
     <div class="ss-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
       <div style="display:flex;align-items:center;gap:8px;">
         <div style="font-size:15px;font-weight:700;">⏰ 예약 분할 현황</div>
         <span id="ss-count" style="font-size:12px;color:var(--text2);"></span>
       </div>
-      <button onclick="closeSplitScheduleModal()" style="border:none;background:#f1f5f9;border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
+      <button onclick="closeSplitScheduleModal()" style="border:none;background:var(--soft);border-radius:6px;width:26px;height:26px;cursor:pointer;font-size:13px;line-height:1;">✕</button>
     </div>
     <div class="ss-filter" style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap;">
       <select id="ss-status-filter" onchange="runScheduleSearch()"
@@ -8138,14 +8138,14 @@ window.toggleProdPanel = function(e) {
           style="width:100%;box-sizing:border-box;padding:7px 28px 7px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;outline:none;">
         <button onclick="clearScheduleSearch()" title="검색어 지우기" style="position:absolute;right:6px;top:50%;transform:translateY(-50%);border:none;background:none;cursor:pointer;font-size:13px;color:var(--muted);padding:2px 4px;line-height:1;">✕</button>
       </div>
-      <button onclick="runScheduleSearch()" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">검색</button>
-      <button id="ss-done-toggle-btn" onclick="toggleScheduleView('done')" style="padding:7px 12px;border:1px solid #c7d2fe;border-radius:8px;background:#fff;color:#4338ca;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">완료 목록</button>
+      <button onclick="runScheduleSearch()" style="padding:7px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">검색</button>
+      <button id="ss-done-toggle-btn" onclick="toggleScheduleView('done')" style="padding:7px 12px;border:1px solid #c7d2fe;border-radius:8px;background:var(--card);color:#4338ca;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">완료 목록</button>
       <button id="ss-fail-toggle-btn" onclick="toggleScheduleView('failed')" style="padding:7px 12px;border:1px solid #fcd34d;border-radius:8px;background:#fffbeb;color:#b45309;font-weight:700;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap;">실패 목록</button>
     </div>
     <div id="ss-bulk-bar" style="margin-bottom:10px;"></div>
     <div id="ss-list"></div>
     <div style="display:flex;justify-content:flex-end;margin-top:16px;">
-      <button onclick="closeSplitScheduleModal()" style="padding:9px 20px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit;">닫기</button>
+      <button onclick="closeSplitScheduleModal()" style="padding:9px 20px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit;">닫기</button>
     </div>
   </div>
 </div>

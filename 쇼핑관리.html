@@ -1,73 +1,75 @@
 <style>
-  #shop-page .tabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:18px; }
+  #shop-page .tabs { position:relative; display:flex; gap:4px; border-bottom:1px solid var(--border); margin-bottom:18px; }
   #shop-page .tab { padding:10px 16px; cursor:pointer; color:var(--text2); font-weight:600; font-size:13px; border-bottom:2px solid transparent; margin-bottom:-1px; display:flex; align-items:center; gap:6px; }
   #shop-page .tab svg { width:14px; height:14px; }
-  #shop-page .tab.on { color:var(--text); border-color:var(--accent); }
+  #shop-page .tab.on { color:var(--text); }
+  #shop-page .tab-ind { position:absolute; left:0; bottom:-1px; height:2px; background:var(--bar); transition:transform .28s cubic-bezier(.3,1.25,.5,1), width .28s; }
+  @media (prefers-reduced-motion:reduce) { #shop-page .tab-ind { transition:none; } }
   @media (max-width:768px) { #shop-page .tab { flex:auto; justify-content:center; padding:10px 4px; white-space:nowrap; } #shop-page .tab svg { display:none; } }
   #shop-page .tab .cnt { background:var(--warn); color:#fff; font-size:10px; padding:0 6px; border-radius:8px; }
   #shop-page .pane { display:none; } #shop-page .pane.on { display:block; }
   #shop-page .sum-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; margin-bottom:16px; }
-  #shop-page .sum-card { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
+  #shop-page .sum-card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 10px; display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
   #shop-page .sum-card .sc-label { font-size:11px; color:var(--text2); font-weight:600; white-space:nowrap; }
   #shop-page .sum-card .sc-value { font-size:24px; font-weight:800; line-height:1; }
   #shop-page .sum-card .sc-value small { font-size:14px; color:var(--muted); font-weight:400; margin-left:4px; }
   #shop-page .sum-card.month .sc-value { color:var(--accent); } #shop-page .sum-card.today .sc-value { color:var(--info); } #shop-page .sum-card.due .sc-value { color:var(--warn); }
   #shop-page .sum-card .sc-sub { font-size:11px; color:var(--muted); }
-  #shop-page .sum-card.clickable { cursor:pointer; } #shop-page .sum-card.clickable:hover { border-color:#cbd5e1; background:#f8fafc; }
+  #shop-page .sum-card.clickable { cursor:pointer; } #shop-page .sum-card.clickable:hover { border-color:#cbd5e1; background:var(--soft); }
   #shop-page .sum-card.clickable .sc-label::after { content:' ↗'; font-size:10px; opacity:.6; }
   /* 매출 팝업 — 정산관리.html과 같은 규칙 */
-  .total-popup-box { background:#fff;border-radius:16px;width:660px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .total-popup-box { background:var(--card);border-radius:16px;width:660px;max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
   .sp-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px; }
   .sp-title { font-size:17px;font-weight:800;margin-bottom:2px; }
   .sp-sub { font-size:12px;color:var(--muted);margin-bottom:16px; }
   .sp-cards { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px; }
-  .sp-card { background:#f8fafc;border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;text-align:center; }
+  .sp-card { background:var(--soft);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;text-align:center; }
   .sp-card::after { content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--border); }
-  .sp-card.c-green::after { background:var(--accent); } .sp-card.c-blue::after { background:var(--info); }
+  .sp-card.c-green::after { background:var(--accbg); } .sp-card.c-blue::after { background:var(--info); }
   .sp-card-label { font-size:11px;color:var(--text2);font-weight:600;margin-bottom:8px; }
   .sp-card-value { font-size:20px;font-weight:800;line-height:1; }
   .sp-section { font-size:13px;font-weight:700;margin-bottom:8px;margin-top:16px;color:var(--text); }
   .sp-tbl { width:100%;border-collapse:collapse;font-size:12px; }
-  .sp-tbl th { background:#1e293b;color:#fff;padding:8px 8px;font-weight:500;text-align:center;white-space:nowrap; }
+  .sp-tbl th { background:var(--head);color:#fff;padding:8px 8px;font-weight:500;text-align:center;white-space:nowrap; }
   .sp-tbl td { padding:8px 8px;border-bottom:1px solid var(--border);text-align:center;color:var(--text2);white-space:nowrap; }
   .sp-tbl tr:last-child td { border-bottom:none; }
   .sp-footer { display:flex;justify-content:flex-end;gap:10px;margin-top:20px; }
-  .btn-close-sp { padding:9px 24px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit; }
+  .btn-close-sp { padding:9px 24px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit; }
   /* 정산 등록 팝업 — 정산관리.html과 같은 규칙 */
-  .reg-box { background:#fff;border-radius:16px;width:960px;max-width:calc(100vw - 32px);max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .reg-box { background:var(--card);border-radius:16px;width:960px;max-width:calc(100vw - 32px);max-height:85vh;overflow-y:auto;overscroll-behavior:contain;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
   .agency-block{margin-bottom:16px;border:1.5px solid #c7d2fe;border-radius:14px;overflow:hidden} .agency-block:last-child{margin-bottom:0}
   .agency-hd{display:flex;justify-content:space-between;align-items:center;background:#eff4ff;padding:12px 16px;border-bottom:1.5px solid #c7d2fe}
   .agency-hd .aname{font-size:15px;font-weight:800;color:var(--info)} .agency-hd .ameta{font-size:12px;color:#6366f1;margin-top:1px}
   .ag-table{width:100%;border-collapse:collapse;font-size:13px}
-  .ag-table thead th{background:#f8fafc;color:var(--muted);font-size:11px;font-weight:700;padding:9px 14px;text-align:center;border-bottom:1px solid var(--border)}
+  .ag-table thead th{background:var(--soft);color:var(--muted);font-size:11px;font-weight:700;padding:9px 14px;text-align:center;border-bottom:1px solid var(--border)}
   .ag-table tbody tr{border-bottom:1px solid var(--border)} .ag-table tbody tr:last-child{border-bottom:none} .ag-table tbody td{padding:10px 14px;text-align:center}
   .agency-ft{background:#f0f4ff;border-top:1.5px solid #c7d2fe;padding:11px 16px;display:flex;gap:20px;font-size:13px;color:var(--muted);flex-wrap:wrap} .agency-ft b{color:var(--info)}
-  .agency-copy-btn{background:#0d9488;color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit} .agency-copy-btn:hover,.agency-copy-btn.ok{background:#0f766e}
+  .agency-copy-btn{background:var(--accbg);color:#fff;border:none;border-radius:8px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit} .agency-copy-btn:hover,.agency-copy-btn.ok{background:#0f766e}
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
-  .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:#fff;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
+  .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
   .pg-btn.active { background:var(--info);color:#fff;border-color:var(--info); }
   #shop-page .stat-bar { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:16px; }
-  #shop-page .sb { background:#fff; border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; position:relative; overflow:hidden; }
-  #shop-page #sh-slot-stats .sb { cursor:pointer; } #shop-page #sh-slot-stats .sb:hover { background:#f8fafc; } #shop-page #sh-slot-stats .sb.on { border-color:var(--text); box-shadow:0 0 0 1px var(--text) inset; }
+  #shop-page .sb { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; position:relative; overflow:hidden; }
+  #shop-page #sh-slot-stats .sb { cursor:pointer; } #shop-page #sh-slot-stats .sb:hover { background:var(--soft); } #shop-page #sh-slot-stats .sb.on { border-color:var(--text); box-shadow:0 0 0 1px var(--text) inset; }
   #shop-page .sb::after { content:''; position:absolute; bottom:0; left:0; right:0; height:3px; background:var(--border); }
-  #shop-page .sb.g::after { background:var(--accent); } #shop-page .sb.w::after { background:var(--warn); } #shop-page .sb.r::after { background:var(--danger); } #shop-page .sb.b::after { background:var(--info); }
+  #shop-page .sb.g::after { background:var(--accbg); } #shop-page .sb.w::after { background:var(--warn); } #shop-page .sb.r::after { background:var(--danger); } #shop-page .sb.b::after { background:var(--info); }
   #shop-page .sb-l { font-size:11px; color:var(--text2); font-weight:600; } #shop-page .sb-v { font-size:22px; font-weight:800; margin-top:6px; }
   #shop-page .sb-v small { font-size:13px; color:var(--muted); font-weight:400; }
-  #shop-page .filter-bar { background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px 14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; font-size:12px; }
-  #shop-page .filter-bar input, #shop-page .filter-bar select { padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px; outline:none; background:#fff; font-family:inherit; }
+  #shop-page .filter-bar { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:10px 14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; font-size:12px; }
+  #shop-page .filter-bar input, #shop-page .filter-bar select { padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px; outline:none; background:var(--card); font-family:inherit; }
   #shop-page .lb { color:var(--text2); font-weight:600; }
   #shop-page .filter-bar label { display:inline-flex; align-items:center; gap:5px; color:var(--text2); font-weight:600; cursor:pointer; }
   #shop-page .filter-bar label input { margin:0; }
-  #shop-page .tbl-wrap { background:#fff; border:1px solid var(--border); border-radius:10px; overflow:auto; }
+  #shop-page .tbl-wrap { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow:auto; }
   #shop-page table { width:100%; border-collapse:collapse; font-size:12px; }
-  #shop-page thead th { background:#1e293b; color:#fff; padding:11px 10px; font-weight:500; border-right:1px solid #2d3f55; white-space:nowrap; }
+  #shop-page thead th { background:var(--head); color:#fff; padding:11px 10px; font-weight:500; border-right:1px solid var(--headline); white-space:nowrap; }
   #shop-page tbody td { padding:10px; border-bottom:1px solid var(--border); text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #shop-page table.fx { table-layout:fixed; min-width:1100px; } /* 열 너비 고정 — 긴 글자는 … (마우스 올리면 전체) */
   #shop-page table.slim th, #shop-page table.slim td { padding-left:6px; padding-right:6px; } /* 접수 현황 = 열 많아서 좌우 여백 줄이고 URL 두 칸이 남는 폭을 나눔(가로 스크롤 없게) */
-  @media (hover:hover) { #shop-page tbody tr:hover { background:#f8fafc; } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
+  @media (hover:hover) { #shop-page tbody tr:hover { background:var(--soft); } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
   @media (max-width:768px) {
     #sh-slot-rows td[data-l="순위 그래프"] { display:none; } #sh-slot-rows tr:has([data-rk]) { cursor:pointer; }
-    #sh-slot-rows tr:has([data-rk]):active, #shop-page tr.grp:active { background:#f1f5f9 !important; }   /* 누르면 팝업 뜨는 카드만 누른 느낌 */
+    #sh-slot-rows tr:has([data-rk]):active, #shop-page tr.grp:active { background:var(--soft) !important; }   /* 누르면 팝업 뜨는 카드만 누른 느낌 */
     /* 요약 카드 2칸씩(정산관리와 같음), 홀수 마지막은 한 줄 */
     #shop-page .sum-grid { grid-template-columns:1fr 1fr; }
     #shop-page .sum-card:last-child:nth-child(odd) { grid-column:1/-1; }
@@ -89,28 +91,28 @@
     #sh-or-wrap { width:auto; }
   }
   #shop-page tr.void td { text-decoration:line-through; color:var(--muted); } #shop-page tr.void td.void-keep { text-decoration:none; }
-  #shop-page tr.grp { cursor:pointer; } #shop-page tr.child td { background:#f8fafc; font-size:11.5px; }
+  #shop-page tr.grp { cursor:pointer; } #shop-page tr.child td { background:var(--soft); font-size:11.5px; }
   #shop-page .tg { color:var(--muted); font-size:11px; font-weight:600; }
 
   #shop-page .empty-row td { height:140px; color:var(--muted); }
   #shop-page .mid { color:var(--info); font-weight:600; } #shop-page .muted { color:#cbd5e1; }
   #shop-page .pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; }
-  #shop-page .p-g { background:#ecfdf5; color:#059669; } #shop-page .p-n { background:#f1f5f9; color:#64748b; } #shop-page .p-w { background:#fffbeb; color:#b45309; } #shop-page .p-r { background:#fef2f2; color:var(--danger); } #shop-page .p-rd { background:var(--danger); color:#fff; } #shop-page .p-b { background:#eff6ff; color:#1d4ed8; } #shop-page .p-i { background:#eef2ff; color:#4f46e5; }
+  #shop-page .p-g { background:#ecfdf5; color:#059669; } #shop-page .p-n { background:var(--soft); color:#64748b; } #shop-page .p-w { background:#fffbeb; color:#b45309; } #shop-page .p-r { background:#fef2f2; color:var(--danger); } #shop-page .p-rd { background:var(--danger); color:#fff; } #shop-page .p-b { background:#eff6ff; color:#1d4ed8; } #shop-page .p-i { background:#eef2ff; color:#4f46e5; }
   #shop-page .act { padding:4px 10px; border-radius:5px; border:none; font-size:11px; font-weight:600; cursor:pointer; font-family:inherit; }
   #shop-page .act-edit { background:#eff6ff; color:#1d4ed8; } #shop-page .act-del { background:#fef2f2; color:var(--danger); } #shop-page .act-ok { background:#ecfdf5; color:#059669; }
   #shop-page .act:disabled, #shop-page .btn-go:disabled { opacity:.5; cursor:default; }
-  #shop-page .btn-go { padding:9px 20px; border:none; border-radius:7px; background:var(--accent); color:#fff; font-weight:700; cursor:pointer; font-family:inherit; }
-  #shop-page .btn-go:hover { background:var(--accent2); }
+  #shop-page .btn-go { padding:9px 20px; border:none; border-radius:7px; background:var(--accbg); color:#fff; font-weight:700; cursor:pointer; font-family:inherit; }
+  #shop-page .btn-go:hover { background:var(--accbg2); }
   #shop-page .price-link { color:var(--info); font-weight:700; cursor:pointer; text-decoration:underline; }
   #shop-pl { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:none; align-items:center; justify-content:center; }
   #shop-pl.show { display:flex; }
-  #shop-pl .box { background:#fff; border-radius:16px; width:560px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  #shop-pl .box { background:var(--card); border-radius:16px; width:560px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
   #shop-pl .ttl { font-size:17px; font-weight:700; margin-bottom:16px; }
   #shop-pl .foot { display:flex; justify-content:flex-end; margin-top:16px; }
   #shop-pl .foot button { padding:8px 20px; border-radius:7px; font-size:13px; cursor:pointer; font-family:inherit; }
   #shop-um { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:none; align-items:center; justify-content:center; }
   #shop-um.show { display:flex; }
-  #shop-um .box { background:#fff; border-radius:16px; width:460px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  #shop-um .box { background:var(--card); border-radius:16px; width:460px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
   #shop-um .ttl { font-size:17px; font-weight:700; margin-bottom:20px; }
   #shop-um .f { margin-bottom:14px; } #shop-um .f label { display:block; font-size:12px; color:var(--text2); font-weight:600; margin-bottom:5px; }
   #shop-um .f label .req { color:var(--danger); margin-left:2px; }
@@ -118,7 +120,7 @@
   #shop-um .f select { width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:7px; font-size:13px; font-family:inherit; box-sizing:border-box; }
   #shop-um .f input { width:100%; padding:8px 12px; border:1px solid var(--border); border-radius:7px; font-size:13px; outline:none; font-family:inherit; box-sizing:border-box; }
   /* 총판 토글(제목 옆) — 체크박스는 숨기고 알약 버튼 전체가 클릭 영역, 켜면 주황 */
-  #sh-um-dist-f { display:inline-flex; align-items:center; gap:4px; padding:5px 14px; border:1.5px solid #fdba74; border-radius:999px; font-size:13px; font-weight:700; color:#ea580c; background:#fff; cursor:pointer; user-select:none; transition:background .15s, color .15s; }
+  #sh-um-dist-f { display:inline-flex; align-items:center; gap:4px; padding:5px 14px; border:1.5px solid #fdba74; border-radius:999px; font-size:13px; font-weight:700; color:#ea580c; background:var(--card); cursor:pointer; user-select:none; transition:background .15s, color .15s; }
   #sh-um-dist-f input { display:none; }
   #sh-um-dist-f::before { content:'+'; font-weight:800; }
   #sh-um-dist-f:has(input:checked) { background:#ea580c; border-color:#ea580c; color:#fff; }
@@ -127,7 +129,7 @@
   /* 매크로 설정 팝업 */
   #shop-mc { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:none; align-items:center; justify-content:center; }
   #shop-mc.show { display:flex; }
-  #shop-mc .box { background:#fff; border-radius:16px; width:480px; max-height:90vh; overflow:auto; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  #shop-mc .box { background:var(--card); border-radius:16px; width:480px; max-height:90vh; overflow:auto; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
   #shop-mc .ttl { font-size:17px; font-weight:700; margin-bottom:4px; }
   #shop-mc .sub { font-size:12px; color:var(--muted); margin-bottom:16px; }
   #shop-mc h4 { font-size:13px; margin:16px 0 8px; }
@@ -146,7 +148,7 @@
   /* 접수 설정 팝업 — 매크로 설정과 같은 모양 */
   #shop-oc { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:none; align-items:center; justify-content:center; }
   #shop-oc.show { display:flex; }
-  #shop-oc .box { background:#fff; border-radius:16px; width:480px; max-height:90vh; overflow:auto; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  #shop-oc .box { background:var(--card); border-radius:16px; width:480px; max-height:90vh; overflow:auto; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
   #shop-oc .ttl { font-size:17px; font-weight:700; margin-bottom:4px; }
   #shop-oc .sub { font-size:12px; color:var(--muted); margin-bottom:16px; }
   #shop-oc h4 { font-size:13px; margin:16px 0 8px; }
@@ -162,20 +164,20 @@
   /* 접수 팝업(개별·엑셀) */
   #shop-or { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:none; align-items:center; justify-content:center; }
   #shop-or.show { display:flex; }
-  #shop-or .box { background:#fff; border-radius:16px; width:1080px; max-width:calc(100vw - 24px); max-height:88vh; overflow:auto; padding:26px 28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  #shop-or .box { background:var(--card); border-radius:16px; width:1080px; max-width:calc(100vw - 24px); max-height:88vh; overflow:auto; padding:26px 28px; box-shadow:0 20px 60px rgba(0,0,0,.2); }
   #shop-or .ttl { font-size:17px; font-weight:700; margin-bottom:4px; } #shop-or .sub { font-size:12px; color:var(--danger); margin-bottom:14px; }
   #shop-or .tabs { display:flex; gap:6px; margin:14px 0 12px; border-bottom:none; }  /* 페이지 탭 막대(#shop-page .tabs)의 밑줄을 끔 */
-  #shop-or .tabs button { padding:7px 16px; border:1px solid var(--border); border-radius:8px; background:#fff; font-weight:600; color:var(--text2); cursor:pointer; font-family:inherit; }
-  #shop-or .tabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #shop-or .tabs button { padding:7px 16px; border:1px solid var(--border); border-radius:8px; background:var(--card); font-weight:600; color:var(--text2); cursor:pointer; font-family:inherit; }
+  #shop-or .tabs button.on { background:var(--accbg); border-color:var(--accbg); color:#fff; }
   #shop-or td input, #shop-or td select { width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:6px; font-size:12px; font-family:inherit; box-sizing:border-box; }
   #shop-or td .bad { border-color:var(--danger); background:#fef2f2; }
   /* 영업점 검색 드롭다운 — 접수관리 엑셀 접수(rex-branch)와 같은 모양 */
-  #sh-or-wrap { display:flex; align-items:center; width:320px; border:1.5px solid var(--border); border-radius:9px; background:#fff; transition:.2s; cursor:text; }
+  #sh-or-wrap { display:flex; align-items:center; width:320px; border:1.5px solid var(--border); border-radius:9px; background:var(--card); transition:.2s; cursor:text; }
   #sh-or-wrap.on { border-color:var(--accent); box-shadow:0 0 0 3px rgba(16,185,129,.1); }
   #sh-or-wrap input { flex:1; padding:10px 12px; border:none; outline:none; font-size:13px; font-family:inherit; background:transparent; }
   #sh-or-chev { width:16px; height:16px; margin-right:12px; color:var(--muted); transition:.2s; } #sh-or-wrap.on #sh-or-chev { transform:rotate(180deg); }
-  #sh-or-list { display:none; position:fixed; background:#fff; border:1.5px solid var(--accent); border-radius:9px; box-shadow:0 8px 24px rgba(0,0,0,.12); z-index:9999; max-height:240px; overflow-y:auto; }
-  #sh-or-list div { padding:10px 16px; cursor:pointer; font-size:13px; } #sh-or-list div:hover { background:#f1f5f9; }
+  #sh-or-list { display:none; position:fixed; background:var(--card); border:1.5px solid var(--accent); border-radius:9px; box-shadow:0 8px 24px rgba(0,0,0,.12); z-index:9999; max-height:240px; overflow-y:auto; }
+  #sh-or-list div { padding:10px 16px; cursor:pointer; font-size:13px; } #sh-or-list div:hover { background:var(--soft); }
   #sh-or-list div.sel { background:rgba(16,185,129,.08); color:var(--accent); font-weight:700; } #sh-or-list span { color:var(--muted); font-size:12px; font-weight:400; }
   /* 엑셀 끌어다 놓기 칸 — 접수관리 엑셀 접수(rex-zone)와 같은 모양 */
   #sh-or-zone { border:2px dashed var(--border); border-radius:14px; padding:26px; margin-bottom:12px; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:.2s; font-size:14px; font-weight:700; color:var(--text2); }
@@ -193,6 +195,7 @@
     <div class="tab" data-t="settle"><i data-lucide="receipt"></i>정산 <span class="cnt" id="sh-tab-unpaid" style="display:none"></span></div>
     <div class="tab" data-t="users"><i data-lucide="users-round"></i>광고주 관리</div>
     <div class="tab" data-t="hist"><i data-lucide="history"></i>변경 이력</div>
+    <span class="tab-ind"></span>
   </div>
 
   <!-- 접수 현황 -->
@@ -262,7 +265,7 @@
       <thead><tr><th>변경일시</th><th>이전 단가</th><th>변경 단가</th><th>변경자</th></tr></thead>
       <tbody id="sh-pl-rows"></tbody>
     </table></div>
-    <div class="foot"><button style="border:1px solid var(--border);background:#fff" onclick="document.getElementById('shop-pl').classList.remove('show')">닫기</button></div>
+    <div class="foot"><button style="border:1px solid var(--border);background:var(--card)" onclick="document.getElementById('shop-pl').classList.remove('show')">닫기</button></div>
   </div></div>
 
   <!-- 영업점 추가/수정 -->
@@ -279,7 +282,7 @@
       <div class="f"><label>비즈핏 충전 아이디 <span style="font-weight:400;color:var(--muted)">(정산 충전용)</span></label><input id="sh-um-cid" maxlength="60" placeholder="BizFit 아이디" autocomplete="off"></div>
       <div class="f"><label>비즈핏 충전 비밀번호</label><input id="sh-um-cpw" maxlength="64" class="pw-masked" placeholder="BizFit 비밀번호" autocomplete="off"></div>
     </div>
-    <div class="foot"><button class="act" id="sh-um-block" style="padding:9px 16px"></button><button class="act act-del" id="sh-um-del" style="margin-right:auto;padding:9px 16px">삭제</button><button style="border:1px solid var(--border);background:#fff" id="sh-um-cancel">취소</button><button class="btn-go" id="sh-um-save">저장</button></div>
+    <div class="foot"><button class="act" id="sh-um-block" style="padding:9px 16px"></button><button class="act act-del" id="sh-um-del" style="margin-right:auto;padding:9px 16px">삭제</button><button style="border:1px solid var(--border);background:var(--card)" id="sh-um-cancel">취소</button><button class="btn-go" id="sh-um-save">저장</button></div>
   </div></div>
 
   <!-- 매크로 설정(SR_쇼핑_접수.py·SR_템플릿_수정.py가 실행 때 서버 /ext-macro-cfg로 받아감) -->
@@ -295,7 +298,7 @@
     <div class="ln"><span>기준 이상</span><input data-k="overTpl" style="width:100px"></div>
     <h4>네이버 로그인 계정 <span style="font-weight:400;color:var(--muted)">(넣은 개수만큼 크롤 창 1번부터 로그인)</span></h4>
     <div id="sh-mc-accts"></div>
-    <button type="button" id="sh-mc-add" style="border:1px dashed var(--border);background:#fff;border-radius:7px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit">+ 계정 추가</button>
+    <button type="button" id="sh-mc-add" style="border:1px dashed var(--border);background:var(--card);border-radius:7px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit">+ 계정 추가</button>
     <details class="sh-mc-det"><summary>재시도 방법</summary>
       <div style="margin:8px 0 6px;font-weight:700">유효키워드 부족 <span style="font-weight:400;color:var(--muted)">(그 행만 다시 추출, 누적)</span></div>
       <div class="ln"><span>STEP 1</span>조합 검사 상한 + <input data-k="escCap1"></div>
@@ -307,7 +310,7 @@
       <li>도중에 로그인·보안문자 안내가 뜨면 네이버 로그인부터 다시(최대 5번) 하고 이어서 진행</li>
       <li>로그인 대기는 시간 제한 없음 — 보안문자·새 기기 등록 화면은 그 크롤 창에서 직접 처리</li>
     </ul></details>
-    <div class="foot"><button style="border:1px solid var(--border);background:#fff;margin-right:auto" id="sh-mc-reset">기본값</button><button style="border:1px solid var(--border);background:#fff" onclick="document.getElementById('shop-mc').classList.remove('show')">취소</button><button class="btn-go" id="sh-mc-save">저장</button></div>
+    <div class="foot"><button style="border:1px solid var(--border);background:var(--card);margin-right:auto" id="sh-mc-reset">기본값</button><button style="border:1px solid var(--border);background:var(--card)" onclick="document.getElementById('shop-mc').classList.remove('show')">취소</button><button class="btn-go" id="sh-mc-save">저장</button></div>
   </div></div>
 
   <!-- 접수 설정(마감) — shop/order_cfg, 서버 /shop-order와 광고주 사이트가 같은 값으로 마감 판단 -->
@@ -319,7 +322,7 @@
     <h4>휴무일 <span style="font-weight:400;color:var(--muted)">(공휴일 등 하루 종일 접수 불가 — 한 줄에 날짜 하나, 예: 2026-12-25)</span></h4>
     <textarea id="sh-oc-hol" rows="6" placeholder="26-12-25&#10;27-01-01"></textarea>
     <div class="sub" style="margin:10px 0 0">어드민 접수는 마감 없이 언제든 됩니다.</div>
-    <div class="foot"><button style="border:1px solid var(--border);background:#fff;margin-right:auto" id="sh-oc-reset">기본값</button><button style="border:1px solid var(--border);background:#fff" onclick="document.getElementById('shop-oc').classList.remove('show')">취소</button><button class="btn-go" id="sh-oc-save">저장</button></div>
+    <div class="foot"><button style="border:1px solid var(--border);background:var(--card);margin-right:auto" id="sh-oc-reset">기본값</button><button style="border:1px solid var(--border);background:var(--card)" onclick="document.getElementById('shop-oc').classList.remove('show')">취소</button><button class="btn-go" id="sh-oc-save">저장</button></div>
   </div></div>
 
   <!-- 접수(개별·엑셀) — 광고주 사이트 접수와 같음 -->
@@ -344,7 +347,7 @@
         <tbody id="sh-or-xrows"></tbody>
       </table></div>
     </div>
-    <div class="foot"><span id="sh-or-sum" style="color:var(--text2);font-size:13px"></span><button style="border:1px solid var(--border);background:#fff" onclick="document.getElementById('shop-or').classList.remove('show')">취소</button><button class="btn-go" id="sh-or-go">접수</button></div>
+    <div class="foot"><span id="sh-or-sum" style="color:var(--text2);font-size:13px"></span><button style="border:1px solid var(--border);background:var(--card)" onclick="document.getElementById('shop-or').classList.remove('show')">취소</button><button class="btn-go" id="sh-or-go">접수</button></div>
   </div></div>
 </div>
 
@@ -438,7 +441,7 @@
           <polyline points="${P.map(p => `${X(p.t).toFixed(1)},${Y(p.k).toFixed(1)}`).join(' ')}" fill="none" stroke="#8b5cf6" stroke-width="2"/>
           ${P.map(p => `<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.k).toFixed(1)}" r="3" fill="#8b5cf6"/>`).join('')}
           <circle class="rp-act" r="5" fill="#8b5cf6" visibility="hidden"/></svg>
-          <div class="rp-tip" style="position:absolute;display:none;pointer-events:none;background:#fff;color:#64748b;border:1px solid #e2e8f0;border-radius:6px;padding:6px 9px;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.08)"></div>`;
+          <div class="rp-tip" style="position:absolute;display:none;pointer-events:none;background:var(--card);color:#64748b;border:1px solid #e2e8f0;border-radius:6px;padding:6px 9px;font-size:12px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.08)"></div>`;
         // 그래프 안 어디든 마우스 = 가장 가까운 측정 시각의 순위(세로선·점·말풍선)
         const svg = el.querySelector('svg'), cur = el.querySelector('.rp-cur'), act = el.querySelector('.rp-act'), tip = el.querySelector('.rp-tip');
         svg.onmousemove = e => {
@@ -819,7 +822,7 @@
       const L = it.list, b = L.reduce((a, x) => a + billOf(x), 0), rf = L.reduce((a, x) => a + refundOf(x), 0), allPaid = L.every(x => x.paidAt), open = OPEN.has('s|' + it.k);
       const lastPaid = L.reduce((a, x) => (x.paidAt || '') > (a.paidAt || '') ? x : a, {});
       const S = SETTLE[settleKey(it.payer, it.date)] || {}, ek = esc(it.k);
-      const tgl = on => on ? 'background:#f1f5f9;color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15)' : '';
+      const tgl = on => on ? 'background:var(--soft);color:var(--text2);box-shadow:inset 0 2px 4px rgba(0,0,0,.15)' : '';
       return `<tr class="grp" data-g="s|${esc(it.k)}"><td>${box(L.map(slotKey))}</td><td>${md(it.date)}<br><span class="tg" style="font-size:11px">${byBatch(L).length}건 ${open ? '▾' : '▸'}</span></td><td></td>
         <td>${agencyCell(userOf(it.payer))}</td><td>${units(L)}</td><td>${L.reduce((a, x) => a + x.qty, 0)}건</td><td>${L.reduce((a, x) => a + goalOf(x), 0).toLocaleString()}</td>
         <td style="font-weight:700;color:var(--accent)">${won(b)}원</td><td style="font-weight:700;color:var(--info)">${won(HI.vat(b))}원</td>
@@ -827,8 +830,8 @@
         <td>${allPaid ? '<span class="pill p-g">정산완료</span>' : '<span class="pill p-w">미정산</span>'}</td>
         <td>${staffCell(S.chargedBy, S.chargedAt)}</td><td>${allPaid ? staffCell(lastPaid.paidBy || '-', lastPaid.paidAt) : '<span class="muted">-</span>'}</td>
         <td style="white-space:nowrap"><button class="act" style="background:var(--info);color:#fff;${tgl(S.chargedBy)}" onclick="shopChargeGroup('${ek}',this)">충전</button>
-          <button class="act" style="background:var(--accent);color:#fff;${tgl(allPaid)}" onclick="shopPaidGroup('${ek}',${!allPaid},this)">입금</button>
-          <button class="act" style="${S.memo ? 'background:rgba(239,68,68,.12);color:var(--danger);border:1.5px solid var(--danger)' : 'background:#f1f5f9;color:var(--text2);border:1.5px solid var(--border)'}" title="${esc(S.memo || '')}" onclick="shopMemoGroup('${ek}')">메모</button>
+          <button class="act" style="background:var(--accbg);color:#fff;${tgl(allPaid)}" onclick="shopPaidGroup('${ek}',${!allPaid},this)">입금</button>
+          <button class="act" style="${S.memo ? 'background:rgba(239,68,68,.12);color:var(--danger);border:1.5px solid var(--danger)' : 'background:var(--soft);color:var(--text2);border:1.5px solid var(--border)'}" title="${esc(S.memo || '')}" onclick="shopMemoGroup('${ek}')">메모</button>
           <button class="act act-del" onclick="shopRefundGroup('${ek}')">환불</button></td></tr>`
         + (open ? byBatch(L).map(g => `<tr class="child"><td></td>${issueCells(g)}</tr>`).join('') : '');
     }).join('') || (`<tr class="empty-row"><td colspan="14">${loaded ? '정산 내역이 없습니다.' : '불러오는 중…'}</td></tr>`);
@@ -1013,15 +1016,15 @@
   function miniModal(title, sub, html, o = {}) {
     const m = document.createElement('div');
     m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
-    m.innerHTML = `<div style="background:#fff;border-radius:16px;padding:28px;width:${o.w || 360}px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+    m.innerHTML = `<div style="background:var(--card);border-radius:16px;padding:28px;width:${o.w || 360}px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
       <div style="font-size:15px;font-weight:700;margin-bottom:${o.tm ?? 4}px;">${title}</div><div style="font-size:12px;color:var(--text2);margin-bottom:${o.sm ?? 18}px;">${sub}</div>${html}</div>`;
     document.body.appendChild(m);
     return m;
   }
   const inCss = 'width:100%;padding:10px 14px;border:1.5px solid var(--border);border-radius:9px;font-size:14px;font-family:inherit;outline:none;box-sizing:border-box;';
   // 오른쪽 정렬 작은 버튼(정산관리 메모·환불 팝업의 취소·저장)
-  const rBtnCss = (bg, fg = '#fff') => `padding:9px 20px;border:${bg === '#fff' ? '1px solid var(--border)' : 'none'};border-radius:8px;background:${bg};color:${fg};cursor:pointer;font-size:13px;font-weight:${bg === '#fff' ? 400 : 600};font-family:inherit;`;
-  const btnCss = (bg, fg = '#fff') => `flex:1;padding:9px 0;border:${bg === '#fff' ? '1px solid var(--border)' : 'none'};border-radius:8px;background:${bg};color:${fg};cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;`;
+  const rBtnCss = (bg, fg = '#fff') => `padding:9px 20px;border:${bg === '#fff' ? '1px solid var(--border)' : 'none'};border-radius:8px;background:${bg === '#fff' ? 'var(--card)' : bg};color:${fg};cursor:pointer;font-size:13px;font-weight:${bg === '#fff' ? 400 : 600};font-family:inherit;`;
+  const btnCss = (bg, fg = '#fff') => `flex:1;padding:9px 0;border:${bg === '#fff' ? '1px solid var(--border)' : 'none'};border-radius:8px;background:${bg === '#fff' ? 'var(--card)' : bg};color:${fg};cursor:pointer;font-size:13px;font-weight:600;font-family:inherit;`;
   // 충전 — 도장이 있으면 도장만 지움(비즈핏 충전은 그대로), 없으면 금액 입력 팝업(충전 = 비즈핏 API, 완료 = 이미 직접 충전한 경우 기록만)
   window.shopChargeGroup = (k, btn) => {
     const g = GROUPS[k]; if (!g) return;
@@ -1032,10 +1035,10 @@
     // 정산관리 충전 금액 팝업(openChargeAmountModal)과 같은 모양 — 오른쪽 위 ✕로 닫기, 충전·완료 두 버튼
     const m = document.createElement('div');
     m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
-    m.innerHTML = `<div style="background:#fff;border-radius:16px;padding:28px;width:340px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
+    m.innerHTML = `<div style="background:var(--card);border-radius:16px;padding:28px;width:340px;box-shadow:0 20px 60px rgba(0,0,0,.2);">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
         <div style="font-size:15px;font-weight:700;">충전 금액 입력<span class="ha-info" tabindex="0" aria-label="완료 버튼 설명" data-tip="· 완료: 비즈핏에서 직접 충전한 경우 기록만 남김"></span></div>
-        <button class="cg-x" title="취소" style="flex-shrink:0;width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:#fff;cursor:pointer;font-size:12px;color:var(--text2);line-height:1;">✕</button>
+        <button class="cg-x" title="취소" style="flex-shrink:0;width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:var(--card);cursor:pointer;font-size:12px;color:var(--text2);line-height:1;">✕</button>
       </div>
       <div style="font-size:12px;color:var(--text2);margin-bottom:20px;">${esc(label)}</div>
       <div style="margin-bottom:20px;">
@@ -1073,7 +1076,7 @@
   };
   // 정산 등록 '충전 신청' — 입금할 쪽 블록마다 합계 금액을 충전(이미 충전된 묶음이 섞이면 건너뜀)
   async function regCharge(body, btn) {
-    const badge = (bg, fg, t) => `<span style="display:inline-block;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;background:${bg};color:${fg}">${t}</span>`;
+    const badge = (bg, fg, t) => `<span style="display:inline-block;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;background:${bg === '#fff' ? 'var(--card)' : bg};color:${fg}">${t}</span>`;
     btn.disabled = true; btn.textContent = '처리 중...';
     for (const bl of body.children) {
       const cell = bl.querySelector('.charge-cell'), payer = bl.dataset.payer, amount = +bl.dataset.amount, amts = JSON.parse(bl.dataset.amts), keys = Object.keys(amts);
@@ -1110,7 +1113,7 @@
     const g = GROUPS[k]; if (!g) return;
     const cur = g.list.reduce((a, is) => a + (is.adj || 0), 0), auto = g.list.reduce((a, is) => a + (is.refund || 0) + (is.autoAdj || 0), 0);
     const m = miniModal('환불 금액 입력', `${esc(userOf(g.payer).company)} · ${g.date}`,
-      `<div style="background:#f8fafc;border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:12px;color:var(--text2);display:grid;grid-template-columns:1fr auto;gap:6px">
+      `<div style="background:var(--soft);border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:12px;color:var(--text2);display:grid;grid-template-columns:1fr auto;gap:6px">
          <span>현재 환불 금액</span><b style="color:var(--danger)">${won(cur)}원</b>${auto ? `<span>추가 환불 처리</span><b>${won(auto)}원</b>` : ''}</div>
        <label style="display:block;font-size:12px;color:var(--text2);font-weight:600;margin-bottom:6px;">추가 환불 금액 (VAT 별도, 0 입력 시 삭제)</label>
        <input class="rf-v" type="text" inputmode="numeric" value="${cur || ''}" style="${inCss}margin-bottom:20px" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'">
@@ -1393,7 +1396,16 @@
     document.querySelectorAll('#shop-page .tab').forEach(x => x.classList.toggle('on', x === t));
     document.querySelectorAll('#shop-page .pane').forEach(p => p.classList.toggle('on', p.id === 'sh-t-' + t.dataset.t));
     syncTopActions(t.dataset.t);
+    moveTabInd();
+    window.pageEnter?.($('sh-t-' + t.dataset.t));
   });
+  // 선택한 탭의 밑줄 하나가 미끄러져 이동 — 건수 배지로 탭 폭이 바뀌어도 따라감
+  const moveTabInd = () => {
+    const on = document.querySelector('#shop-page .tab.on'), ind = document.querySelector('#shop-page .tab-ind');
+    if (on && ind) { ind.style.width = on.offsetWidth + 'px'; ind.style.transform = `translateX(${on.offsetLeft}px)`; }
+  };
+  const tabSize = new ResizeObserver(moveTabInd);
+  document.querySelectorAll('#shop-page .tab').forEach(t => tabSize.observe(t));
   setTimeout(() => syncTopActions(document.querySelector('#shop-page .tab.on')?.dataset.t));  // 상단 버튼이 이 스크립트 뒤에 그려질 수 있어 한 틱 뒤
 
   // 공유 캐시 구독 — 맨 끝에 둠: 다시 들어오면 캐시가 있어 콜백이 즉시(동기) 실행되므로 위 선언이 다 끝난 뒤여야 함

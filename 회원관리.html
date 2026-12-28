@@ -1,15 +1,15 @@
 <div id="user-page">
 <style>
-  #user-page .action-bar { background:#fff; border:1px solid var(--border); border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:10px; margin-bottom:14px; }
-  #user-page input[type=text] { padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px; font-family:inherit; color:var(--text); background:#fff; outline:none; }
-  #user-page .tbl-wrap { background:#fff; border:1px solid var(--border); border-radius:10px; overflow-x:auto; margin-bottom:16px; }
+  #user-page .action-bar { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:12px 16px; display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  #user-page input[type=text] { padding:6px 10px; border:1px solid var(--border); border-radius:6px; font-size:12px; font-family:inherit; color:var(--text); background:var(--card); outline:none; }
+  #user-page .tbl-wrap { background:var(--card); border:1px solid var(--border); border-radius:10px; overflow-x:auto; margin-bottom:16px; }
   #user-page table { width:100%; border-collapse:collapse; font-size:12px; }
-  #user-page thead th { background:#1e293b; color:#fff; padding:12px 10px; font-weight:500; border-right:1px solid #2d3f55; text-align:center; white-space:nowrap; }
+  #user-page thead th { background:var(--head); color:#fff; padding:12px 10px; font-weight:500; border-right:1px solid var(--headline); text-align:center; white-space:nowrap; }
   #user-page tbody td { padding:12px 10px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; white-space:nowrap; }
   #user-page tbody tr:last-child td { border-bottom:none; }
   #user-page table.fx { table-layout:fixed; min-width:1150px; } /* 열 너비 고정 — 메모 길이에 따라 열이 흔들리지 않게, 남는 폭은 메모 열, 긴 글자는 … */
   #user-page table.fx tbody td { overflow:hidden; text-overflow:ellipsis; }
-  @media (hover:hover) { #user-page tbody tr:hover { background:#f8fafc; } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
+  @media (hover:hover) { #user-page tbody tr:hover { background:var(--soft); } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
   .req { color:var(--danger); font-size:10px; margin-left:2px; vertical-align:top; }
   .pw-input-wrap { position:relative; }
   .pw-masked { -webkit-text-security:disc; }  /* type=password면 크롬이 로그인으로 보고 저장 팝업을 띄워 text + CSS 가리기 */
@@ -20,7 +20,7 @@
   .btn-edit    { background:#eff6ff; color:#1d4ed8; }
   .btn-del     { background:#fef2f2; color:var(--danger); }
   .modal-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center; }
-  .modal-box { background:#fff;border-radius:16px;width:460px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .modal-box { background:var(--card);border-radius:16px;width:460px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
   .modal-title { font-size:17px;font-weight:700;margin-bottom:20px; }
   .modal-field { margin-bottom:14px; }
   .modal-field label { display:block;font-size:12px;color:var(--text2);font-weight:600;margin-bottom:5px; }
@@ -29,12 +29,12 @@
   .modal-row { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
   .modal-row-3 { grid-template-columns:1fr 1fr 1fr; }
   .modal-footer { display:flex;justify-content:flex-end;gap:10px;margin-top:20px; }
-  .btn-cancel { padding:8px 20px;border:1px solid var(--border);border-radius:7px;background:#fff;cursor:pointer;font-size:13px; }
-  .btn-save   { padding:8px 20px;border:none;border-radius:7px;background:var(--accent);color:#fff;cursor:pointer;font-size:13px;font-weight:600; }
-  .btn-save:hover { background:var(--accent2); }
+  .btn-cancel { padding:8px 20px;border:1px solid var(--border);border-radius:7px;background:var(--card);cursor:pointer;font-size:13px; }
+  .btn-save   { padding:8px 20px;border:none;border-radius:7px;background:var(--accbg);color:#fff;cursor:pointer;font-size:13px;font-weight:600; }
+  .btn-save:hover { background:var(--accbg2); }
   .empty-row td { height:200px;text-align:center;color:var(--muted);font-size:13px; }
   .pagination { display:flex;justify-content:center;gap:5px;margin-top:16px; }
-  .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:#fff;border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
+  .pg-btn { width:30px;height:30px;border:1px solid var(--border);background:var(--card);border-radius:6px;font-size:12px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center; }
   .pg-btn.active { background:var(--info);color:#fff;border-color:var(--info); }
   .loading-wrap { display:flex;align-items:center;justify-content:center;height:200px;color:var(--muted);font-size:13px;gap:8px; }
   .spinner { width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite; }
@@ -42,23 +42,23 @@
   .agency-link { color:var(--info); font-weight:700; cursor:pointer; text-decoration:underline; }
   .agency-link:hover { color:var(--accent); }
   .sp-overlay { position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px; }
-  .sp-box { background:#fff;border-radius:16px;width:620px;max-height:85vh;overflow-y:auto;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
+  .sp-box { background:var(--card);border-radius:16px;width:620px;max-height:85vh;overflow-y:auto;padding:24px 28px;box-shadow:0 20px 60px rgba(0,0,0,.2); }
   .sp-title { font-size:17px;font-weight:800;margin-bottom:2px; }
   .sp-sub { font-size:12px;color:var(--muted);margin-bottom:16px; }
   .sp-cards { display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px; }
-  .sp-card { background:#f8fafc;border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;text-align:center; }
+  .sp-card { background:var(--soft);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;text-align:center; }
   .sp-card::after { content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--border); }
-  .sp-card.c-green::after { background:var(--accent); }
+  .sp-card.c-green::after { background:var(--accbg); }
   .sp-card.c-blue::after  { background:var(--info); }
   .sp-card-label { font-size:11px;color:var(--text2);font-weight:600;margin-bottom:8px; }
   .sp-card-value { font-size:20px;font-weight:800;line-height:1; }
   .sp-section { font-size:13px;font-weight:700;margin-bottom:8px;margin-top:16px;color:var(--text); }
   .sp-tbl { width:100%;border-collapse:collapse;font-size:12px; }
-  .sp-tbl th { background:#1e293b;color:#fff;padding:8px 8px;font-weight:500;text-align:center;white-space:nowrap; }
+  .sp-tbl th { background:var(--head);color:#fff;padding:8px 8px;font-weight:500;text-align:center;white-space:nowrap; }
   .sp-tbl td { padding:8px 8px;border-bottom:1px solid var(--border);text-align:center;color:var(--text2);white-space:nowrap; }
   .sp-tbl tr:last-child td { border-bottom:none; }
   .sp-footer { display:flex;justify-content:flex-end;margin-top:20px; }
-  .btn-close-sp { padding:9px 24px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font-size:13px;font-family:inherit; }
+  .btn-close-sp { padding:9px 24px;border:1px solid var(--border);border-radius:8px;background:var(--card);cursor:pointer;font-size:13px;font-family:inherit; }
 
 
   /* ── 반응형 ── */
@@ -72,8 +72,8 @@
 
 <div class="action-bar">
   <input type="text" id="u-kw" placeholder="아이디/대행사 검색" style="width:200px;" onkeydown="if(event.key==='Enter') renderUsers()">
-  <button class="action-btn" style="background:#475569;color:#fff;padding:6px 14px;" onclick="renderUsers()">검색</button>
-  <button class="action-btn" style="background:#fff;border:1px solid var(--border);padding:6px 12px;" onclick="document.getElementById('u-kw').value='';renderUsers()">초기화</button>
+  <button class="action-btn" style="background:var(--btn);color:#fff;padding:6px 14px;" onclick="renderUsers()">검색</button>
+  <button class="action-btn" style="background:var(--card);border:1px solid var(--border);padding:6px 12px;" onclick="document.getElementById('u-kw').value='';renderUsers()">초기화</button>
 </div>
 
 <div class="tbl-wrap" data-card="대행사">
@@ -242,7 +242,7 @@
         <div class="modal-title">${isEdit?'회원 정보 수정':'회원 추가'}</div>
         <div class="modal-row modal-row-3">
           <div class="modal-field"><label>아이디<span class="req">*</span></label><input id="cs-id" type="text" value="${escHtml(charge?.id)}" placeholder="BizFit 아이디" autocomplete="off"></div>
-          <div class="modal-field"><label>비밀번호<span class="req">*</span></label><div class="pw-input-wrap"><input id="cs-pw" type="text" class="pw-masked" value="${escHtml(charge?.pw)}" placeholder="BizFit 패스워드" autocomplete="off"><button type="button" class="pw-eye-btn" onclick="toggleInputPw(this)">${window.EYE_OFF_ICON}</button></div></div>
+          <div class="modal-field"><label>비밀번호<span class="req">*</span></label><div class="pw-input-wrap"><input id="cs-pw" type="text" class="pw-masked" value="${escHtml(charge?.pw)}" placeholder="BizFit 패스워드" autocomplete="off"><button type="button" class="pw-eye-btn" onclick="toggleInputPw(this)">${EYE_OFF_ICON}</button></div></div>
           <div class="modal-field"><label>업체명 (대행사)<span class="req">*</span></label><input id="um-agency" value="${currentAgency}" placeholder="업체명을 입력하세요"></div>
         </div>
         <div class="modal-field"><label>로그인 사이트</label>
