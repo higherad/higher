@@ -98,7 +98,10 @@ export function bindTip(el) {
     const box = svg.getBoundingClientRect(), x = (e.clientX - box.left) / box.width;
     const p = JSON.parse(svg.dataset.pts).reduce((a, q) => Math.abs(q[0] - x) < Math.abs(a[0] - x) ? q : a), tip = svg.nextElementSibling;
     tip.textContent = `${p[2]} · ${p[3]}위`;
-    tip.style.cssText = `display:block;left:${p[0] * 100}%;top:${p[1] * 100}%`;
+    tip.style.cssText = 'display:block;left:0';   // 왼쪽 끝에 놓고 제 너비를 잰 뒤, 그래프 밖으로 나가지 않게(나가면 팝업에 가로 스크롤이 생김)
+    const half = tip.offsetWidth / 2;
+    tip.style.left = `${Math.max(half, Math.min(box.width - half, p[0] * box.width))}px`;
+    tip.style.top = `${p[1] * 100}%`;
   });
   el.addEventListener('mouseleave', () => el.querySelectorAll('.rr-tip').forEach(t => { t.style.display = 'none'; }));
 }

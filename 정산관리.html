@@ -802,7 +802,7 @@
         <label style="display:block;font-size:12px;color:var(--text2);font-weight:600;margin-bottom:6px;">대행사</label>
         <div style="position:relative;margin-bottom:14px;">
           <input id="pr-agency" type="text" placeholder="대행사명 검색..." autocomplete="off" style="${inputCss}">
-          <div id="pr-agency-list" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:var(--card);border:1.5px solid var(--accent);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:1;max-height:220px;overflow-y:auto;"></div>
+          <div id="pr-agency-list" style="display:none;position:fixed;background:var(--card);border:1.5px solid var(--accent);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:1;overflow-y:auto;"></div>
         </div>
         <label style="display:block;font-size:12px;color:var(--text2);font-weight:600;margin-bottom:6px;">환불 금액</label>
         <input id="pr-amount" type="text" inputmode="numeric" style="${inputCss}margin-bottom:20px;">
@@ -827,8 +827,14 @@
       const f=q?users.filter(u=>matchSearch(u.agency||'',q)):users;
       listEl.innerHTML=f.length?f.map(u=>`<div class="pr-opt" data-v="${escProd(u.agency||u.username)}" style="padding:9px 14px;cursor:pointer;font-size:13px;">${escProd(u.agency||u.username)}</div>`).join('')
         :'<div style="padding:9px 14px;font-size:12px;color:var(--muted)">검색 결과 없음</div>';
-      listEl.style.display='block';
+      listEl.style.display='block'; placeList();
     };
+    // 화면 기준으로 입력칸 아래에 띄움 — 팝업 안에 놓으면 펼칠 때 팝업에 스크롤이 생김
+    const placeList=()=>{
+      const b=agEl.getBoundingClientRect();
+      Object.assign(listEl.style,{left:b.left+'px',width:b.width+'px',top:b.bottom+4+'px',maxHeight:Math.max(120,Math.min(220,innerHeight-b.bottom-16))+'px'});
+    };
+    modal.addEventListener('scroll',placeList,true);
     agEl.addEventListener('click',renderOpts); // focus 아님 — 팝업 열 때 자동 포커스로 목록이 바로 펼쳐지지 않게
     agEl.addEventListener('input',()=>{selAgency='';renderOpts();});
     listEl.addEventListener('mousedown',e=>{
