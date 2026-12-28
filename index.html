@@ -450,17 +450,21 @@
     document.getElementById('sidebar-pic').src = p.photo || NO_PIC;
     if (p.name) document.getElementById('sidebar-name').textContent = p.name;
   }
-  // 고른 사진 → 가운데를 정사각형으로 잘라 160px JPEG(약 10KB)
+  // 고른 사진 → 가운데를 정사각형으로 잘라 160px JPEG(약 10KB). GIF는 움직이게 원본 그대로 — 화면을 열 때마다 받으므로 2MB까지만, 넘으면 멈춘 사진으로
   async function shrinkPic(file) {
     const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
     const c = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }), g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, 160, 160);
     g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 160, 160);
+    if (file.type === 'image/gif') {
+      if (file.size <= 2 * 1024 * 1024) return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+      alert('2MB가 넘는 GIF라 움직이지 않는 사진으로 넣습니다');
+    }
     return c.toDataURL('image/jpeg', .85);
   }
   window.openMyProfile = async function() {
     if (document.getElementById('me-modal')) return;
-    if (!HI.getMyProfile) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); return; }
+    if (!HI.saveMyPhoto) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); return; }
     let me;
     try { me = await HI.getMyProfile(); } catch (e) { alert('회원정보를 불러오지 못했습니다: ' + e.message); return; }
     if (document.getElementById('me-modal')) return;
@@ -501,7 +505,7 @@
     $('me-file').onchange = async e => {
       const f = e.target.files[0]; e.target.value = '';
       if (!f) return;
-      try { photo = await shrinkPic(f); draw(); } catch { alert('열 수 없는 이미지입니다. JPG나 PNG로 넣어 주세요'); }
+      try { photo = await shrinkPic(f); draw(); } catch { alert('열 수 없는 이미지입니다. JPG, PNG, GIF로 넣어 주세요'); }
     };
     ov.querySelector('form').onsubmit = async e => {
       e.preventDefault();

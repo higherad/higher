@@ -507,7 +507,7 @@ const HI = {
       return { ok: false };
     }
   },
-  // 내 프로필(hi/staff/{아이디} {role, name, photo: data:image 160px}) — 사이드바·회원정보 수정창
+  // 내 프로필(hi/staff/{아이디} {role, name, photo: data:image 160px JPEG 또는 GIF 원본}) — 사이드바·회원정보 수정창
   async getMyProfile() { return (await get(ref(db, `${P.staff}/${safeKey(HI.getCurrentUser().username)}`))).val() || {}; },
   // 이름은 본명 고정이라 화면에서 못 바꿈 — 카톡 알림 받는 사람(kakao_alerts/people 키)·종료 알림 신청자(by)와도 이어져 있음
   saveMyPhoto(photo) { return set(ref(db, `${P.staff}/${safeKey(HI.getCurrentUser().username)}/photo`), photo || null); },
