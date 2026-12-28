@@ -298,6 +298,28 @@
     html:root :is(#content-area, body) table thead th[style*="--accent"] { color:var(--hme) !important; }
     html:root #content-area :is(tfoot td, tr[class*=total]:not(.ac-total) td) { color:var(--headfg) !important; }
     html:root :is(#content-area, body) :is(input:not([type=checkbox], [type=radio]), select, textarea) { background-color:var(--field); box-shadow:var(--dn); border-color:var(--border); color:var(--text); }
+    /* 드롭다운(select) 펼친 목록 — 크롬·엣지 135부터, 지원 안 하는 브라우저는 기본 모양 그대로 */
+    @supports (appearance:base-select) {
+      html:root :is(#content-area, body) select, select::picker(select) { appearance:base-select; }
+      html:root :is(#content-area, body) select { --arr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%236c706f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E"); display:inline-block; min-height:0; line-height:1.35; padding-right:22px !important; background-image:var(--arr); background-repeat:no-repeat; background-position:right 8px center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+      html:root :is(#content-area, body) select:is(:open, :focus-visible) { border-color:var(--accbg); outline:none; }
+      html:root :is(#content-area, body) select:disabled { opacity:.6; cursor:default; }
+      select::picker-icon { display:none; }
+      select::picker(select) { margin:5px 0; padding:5px; min-width:anchor-size(width); max-width:calc(100vw - 16px); max-height:300px; overflow-y:auto; scrollbar-width:thin; border:1px solid var(--border); border-radius:10px; background:var(--field); box-shadow:0 8px 24px rgba(25,45,38,.16); }
+      select option { gap:14px; min-height:0; padding:8px 10px; border-radius:6px; color:var(--text); font-weight:500; line-height:1.35; white-space:nowrap; cursor:pointer; }
+      select optgroup { color:var(--muted); font-weight:700; }
+      select option:focus-visible { background:var(--soft); outline:none; }
+      @media (hover:hover) { select option:hover { background:var(--soft); } }
+      select option:checked { background:rgba(18,166,114,.1); color:var(--accent); font-weight:700; }
+      select option:disabled { color:var(--muted); opacity:.6; cursor:default; }
+      select option::checkmark { content:''; order:1; flex:none; width:5px; height:9px; margin:-2px 3px 0 auto; border:solid var(--accent); border-width:0 2px 2px 0; transform:rotate(45deg); }
+      /* 칸 너비가 고른 항목 길이를 따라가므로 필터 줄은 범위를 정해 흔들림을 막음 */
+      @media (min-width:769px) {
+        html:root :is(#content-area, body) :is(.filter-bar, .ss-filter) select { min-width:120px; max-width:200px; }
+        html:root #rr-agency { min-width:175px; }
+      }
+      @media (max-width:768px) { select option { padding:11px 10px; } }
+    }
     /* 아이콘이 든 검색 칸 — 칸 모양은 바깥 틀에만(안쪽 입력칸에도 넣으면 칸 속에 칸이 보임) */
     html:root :is(.rex-branch-input-wrap, #sh-or-wrap) { background:var(--field); box-shadow:var(--dn); }
     html:root :is(#content-area, body) :is(#rex-branch-search, #sh-or-user) { background:none; box-shadow:none; }
