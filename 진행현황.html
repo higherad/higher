@@ -576,10 +576,14 @@
   };
 
   // ── 순위 팝업 열기 ────────────────────────────────────────
+  let rankOpening = false;
   window.openRankPopup = async function(slotKey) {
     const s = allSlots.find(x => x._key === slotKey);
-    const { openRankPopup: _openRankPopup } = await import(new URL('rank-popup.js', document.baseURI).href);
-    await _openRankPopup(s);
+    if (rankOpening) return;   // 불러오는 동안 또 눌러 두 개 뜨는 것 방지
+    rankOpening = true;
+    try { await (await import(new URL(`rank-popup.js?v=${Date.now()}`, document.baseURI).href)).openRankPopup(s); }
+    catch (e) { alert('순위 불러오기 실패: ' + e.message); }
+    finally { rankOpening = false; }
   };
 
 

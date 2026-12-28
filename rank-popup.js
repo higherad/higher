@@ -1,119 +1,136 @@
 /**
- * RANK-POPUP.JS — 순위 조회 팝업 공통 모듈
- * 진행현황에서 사용
- *
- * 순위 색상 규칙: 전일 데이터 대비 비교
- *  - 순위 상승(숫자 감소) → 빨간색
- *  - 순위 하락(숫자 증가) → 파란색
- *  - 변동 없음 / 비교 불가 → 기본 텍스트 색상
+ * RANK-POPUP.JS — 매장 순위 팝업·그래프 공용 모듈(순위조회·진행현황이 같은 팝업을 씀)
+ * 색: 순위 상승 = 빨강, 하락 = 파랑. 순위권 밖('-')은 300위로 계산
  */
+const esc = s => window.HI.esc(s);
+export const OUT = 300;   // 순위권 밖 — 순위표와 같은 기준
 
-/**
- * 전일 대비 순위 변동 추세를 계산
- * - 전일 데이터 자체가 없으면(null/undefined) 비교하지 않음 → 'same'
- * - 전일 순위가 '-'(미확인)이면 300위로 간주하여 비교
- * @returns {'up'|'down'|'same'|null} up=순위 상승(숫자 감소), down=순위 하락(숫자 증가),
- *          same=변동 없음/비교 불가, null=현재 순위 데이터 없음
- */
-export function getRankTrend(rank, prevRank) {
-  const r = Number(rank);
-  if (!Number.isFinite(r) || r <= 0) return null;
-  if (prevRank == null) return 'same';
-  let p = Number(prevRank);
-  if (!Number.isFinite(p) || p <= 0) p = 300;
-  if (r < p) return 'up';
-  if (r > p) return 'down';
-  return 'same';
-}
-
-function injectRankPopupStyle() {
-  if (document.getElementById('rank-popup-style')) return;
-  const st = document.createElement('style');
-  st.id = 'rank-popup-style';
-  st.textContent = `
-    .modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:9000; display:flex; align-items:center; justify-content:center; }
-    .rank-modal-box { background:var(--card); border-radius:16px; width:480px; max-height:80vh; overflow-y:auto; padding:24px; box-shadow:0 20px 60px rgba(0,0,0,.25); }
-    .rank-modal-title { font-size:16px; font-weight:700; margin-bottom:6px; }
-    .rank-modal-sub { font-size:12px; color:var(--text2); margin-bottom:16px; }
-    .rank-tbl { width:100%; border-collapse:collapse; font-size:12px; }
-    .rank-tbl thead th { background:var(--head); color:#fff; padding:9px 10px; text-align:center; font-weight:500; }
-    .rank-tbl tbody td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:center; vertical-align:middle; }
-    .rank-tbl tbody tr:last-child td { border-bottom:none; }
-    .rank-tbl tbody tr:hover { background:var(--soft); }
-    .rank-num { display:inline-block; font-weight:700; font-size:13px; padding:2px 10px; border-radius:5px; background:var(--soft); }
-    .rank-up   { color:#dc2626; }
-    .rank-down { color:#2563eb; }
-    .rank-same { color:var(--text); }
-    .rank-empty { text-align:center; padding:40px 0; color:var(--muted); font-size:13px; }
-    .rank-modal-box .btn-cancel { padding:8px 20px; border:1px solid var(--border); border-radius:7px; background:var(--card); cursor:pointer; font-size:13px; font-family:inherit; }
-  `;
-  document.head.appendChild(st);
-}
-
-async function renderRankTable(mid, area) {
-  if (!area) return;
-  try {
-    const data = await window.HI.getRanks(mid); // { "2026-03-26": { keyword, rank }, ... }
-
-    if (!Object.keys(data).length) {
-      area.innerHTML = `<div class="rank-empty">저장된 순위 데이터가 없습니다.<br><small style="color:var(--muted)">매일 오후 자동으로 업데이트됩니다.</small></div>`;
-      return;
-    }
-
-    const rows = Object.entries(data)
-      .map(([date, v]) => ({ date, keyword: v.keyword || '-', rank: v.rank }))
-      .sort((a, b) => b.date.localeCompare(a.date));
-
-    area.innerHTML = `
-      <table class="rank-tbl">
-        <thead><tr><th>날짜</th><th>순위 키워드</th><th>순위</th></tr></thead>
-        <tbody>
-          ${rows.map((r, i) => {
-            const rn = Number(r.rank);
-            let display = '<span style="color:var(--muted)">-</span>';
-            if (r.rank && r.rank !== '-' && Number.isFinite(rn)) {
-              const prev = rows[i + 1];
-              const trend = getRankTrend(rn, prev ? prev.rank : null);
-              const cls = trend === 'up' ? 'rank-up' : trend === 'down' ? 'rank-down' : 'rank-same';
-              display = `<span class="rank-num ${cls}">${rn}위</span>`;
-            }
-            return `<tr>
-              <td style="color:var(--text2)">${r.date}</td>
-              <td style="font-weight:500">${r.keyword}</td>
-              <td>${display}</td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table>`;
-  } catch (e) {
-    area.innerHTML = `<div class="rank-empty" style="color:var(--danger)">데이터 로드 실패: ${e.message}</div>`;
+const style = document.getElementById('rr-style') || document.createElement('style');   // 다시 불러와도 한 벌
+style.id = 'rr-style';
+style.textContent = `
+  :is(#rank-page, .rr-pop) :is(.up, .down) { font-weight:700; }
+  :is(#rank-page, .rr-pop) .up { color:#c92a2a; }
+  :is(#rank-page, .rr-pop) .down { color:#2458b8; }
+  :is(#rank-page, .rr-pop) .nd { color:var(--text2); }
+  :is(#rank-page, .rr-pop) .rr-title { font-size:20px; font-weight:700; }
+  :is(#rank-page, .rr-pop) .rr-sub { font-size:13px; color:var(--text2); margin-top:4px; }
+  :is(#rank-page, .rr-pop) .rr-kpi { display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid var(--border); padding-top:18px; }
+  :is(#rank-page, .rr-pop) .rr-kpi > div + div { border-left:1px solid var(--border); padding-left:22px; }
+  :is(#rank-page, .rr-pop) .rr-kpi small { display:block; font-size:12px; color:var(--text2); }
+  :is(#rank-page, .rr-pop) .rr-kpi b { font-size:26px; letter-spacing:-.6px; }
+  :is(#rank-page, .rr-pop) .rr-kpi em { font-style:normal; font-size:12px; color:var(--text2); margin-left:6px; }
+  :is(#rank-page, .rr-pop) .rr-chart { position:relative; }
+  :is(#rank-page, .rr-pop) .rr-chart svg { display:block; width:100%; height:auto; overflow:visible; font:11px 'Pretendard',sans-serif; }
+  :is(#rank-page, .rr-pop) .rr-tip { position:absolute; display:none; pointer-events:none; background:var(--text); color:var(--card); border-radius:7px; padding:5px 9px; font-size:12px; white-space:nowrap; transform:translate(-50%,-135%); }
+  :is(#rank-page, .rr-pop) { --mark:#f28c1e; --marktext:#b4530a; }   /* 기준순위 표시(주황) */
+  :is(#rank-page, .rr-pop) .rr-tag { font-size:13px; font-weight:700; paint-order:stroke; stroke:var(--card); stroke-width:4px; stroke-linejoin:round; }
+  :is(#rank-page, .rr-pop) .rr-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--mark); margin-right:5px; }
+  :is(#rank-page, .rr-pop) .rr-none { height:180px; display:grid; place-items:center; color:var(--text2); font-size:13px; }
+  .rr-pop { background:var(--card); border-radius:16px; padding:24px; width:640px; max-width:94vw; max-height:94vh; overflow-y:auto; overscroll-behavior:contain; }
+  .rr-days { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:10px; }
+  .rr-days > div { display:grid; grid-template-columns:1fr auto; align-items:baseline; background:var(--soft); border:1px solid transparent; border-radius:8px; padding:6px 9px; font-size:12px; }
+  .rr-days small { grid-column:1/-1; font-size:11px; color:var(--text2); }
+  .rr-days b { font-size:14px; }
+  .rr-days .base { border-color:var(--mark); }
+  .rr-days .base small { color:var(--marktext); font-weight:700; }
+  .rr-x { border:0; background:none; font-size:22px; color:var(--text2); cursor:pointer; line-height:1; }
+  @media (max-width:768px) {
+    :is(#rank-page, .rr-pop) .rr-kpi { grid-template-columns:1fr 1fr; gap:16px; }
+    .rr-days { grid-template-columns:repeat(3,1fr); }
+    :is(#rank-page, .rr-pop) .rr-kpi > div + div { border:0; padding:0; }
+    :is(#rank-page, .rr-pop) :is(.rr-chart svg, .rr-tag) { font-size:19px; }   /* 그래프가 화면 폭에 맞게 줄어드는 만큼 글자는 키움 */
   }
+`;
+document.head.appendChild(style);
+
+// 기록 없음 = null, 순위권 밖 = OUT
+export const toRank = v => v == null || v === '' ? null : Number(v) > 0 ? Number(v) : OUT;
+export const inRank = v => v != null && v < OUT;
+export const text = v => v == null ? '–' : v >= OUT ? '권외' : v + '위';
+export const shortDate = d => d.slice(5).replace('-', '/');
+
+/* 처음 → 지금 변화. 어느 한쪽 기록이 없으면 비교 안 함, 순위권 밖을 드나들면 '진입'·'이탈' */
+export function diffHtml(from, to) {
+  if (from == null || to == null) return '<span class="nd">–</span>';
+  if (from === to) return '<span class="nd">유지</span>';
+  const up = from > to, label = from >= OUT ? '진입' : to >= OUT ? '이탈' : up ? `▲ ${from - to}` : `▼ ${to - from}`;
+  return `<span class="${up ? 'up' : 'down'}">${label}</span>`;
 }
 
+/* 큰 그래프 — 위가 높은 순위, 순위권 밖·기록 없는 날은 점을 건너뜀 */
+/* base = 기준순위 {date, rank} — 주면 기준일은 주황, 마지막 날은 초록으로 날짜·순위를 적음 */
+export function chart(values, days, W = 640, base = null) {
+  const pts = values.map((v, i) => [i, v]).filter(p => inRank(p[1]));
+  if (!pts.length) return '<div class="rr-none">표시할 순위 기록이 없습니다</div>';
+  const H = base ? 256 : 230, L = 44, R = 14, T = base ? 34 : 8, B = 24, bi = base ? days.indexOf(base.date) : -1;
+  const shown = [...pts.map(p => p[1]), ...(bi >= 0 && inRank(base.rank) ? [base.rank] : [])];
+  const lo = Math.max(1, Math.floor(Math.min(...shown)) - 2), hi = Math.ceil(Math.max(...shown)) + 2;
+  const X = i => L + i * (W - L - R) / Math.max(1, values.length - 1), Y = v => T + (v - lo) / (hi - lo) * (H - T - B);
+  const line = pts.map(p => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`), last = pts.at(-1);
+  const ticks = [...new Set([0, 1, 2, 3].map(i => Math.round(lo + (hi - lo) * i / 3)))], step = Math.ceil(values.length / 7);
+  // 순위권 밖은 맨 아래 선에 찍음
+  const end = values.length - 1, at = (i, v) => [X(i), inRank(v) ? Y(v) : H - B];
+  const tag = ([x, y], label, color, below) => `<text x="${Math.min(Math.max(x, L), W - R)}" y="${below ? y + 22 : y - 13}" text-anchor="${x < L + 80 ? 'start' : x > W - R - 80 ? 'end' : 'middle'}" class="rr-tag" fill="${color}">${label}</text>`;
+  let marks = '';
+  if (base) {
+    const now = values[end], b = bi >= 0 ? at(bi, base.rank) : null, n = now == null ? null : at(end, now);
+    const near = b && n && n[0] - b[0] < 230 && Math.abs(n[1] - b[1]) < 30, low = b && n && b[1] >= n[1];   // 두 글자가 겹칠 거리면 순위가 낮은 쪽을 점 아래에
+    const isToday = days[end] === new Date().toLocaleDateString('sv-SE');
+    if (b) marks += `<line x1="${b[0]}" x2="${b[0]}" y1="${b[1]}" y2="${H - B}" stroke="var(--mark)" stroke-width="1.5" stroke-dasharray="4 3"/><circle cx="${b[0]}" cy="${b[1]}" r="6.5" fill="var(--mark)" stroke="var(--card)" stroke-width="2"/>${tag(b, `기준 ${shortDate(base.date)} · ${text(base.rank)}`, 'var(--marktext)', near && low && b[1] + 24 < H - B)}`;
+    if (n) marks += `<circle cx="${n[0]}" cy="${n[1]}" r="6.5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>${tag(n, `${isToday ? '오늘 ' : ''}${shortDate(days[end])} · ${text(now)}`, 'var(--accent)', near && !low && n[1] + 24 < H - B)}`;
+  }
+  return `<div class="rr-chart"><svg viewBox="0 0 ${W} ${H}" data-pts='${JSON.stringify(pts.map(p => [X(p[0]) / W, Y(p[1]) / H, shortDate(days[p[0]]), p[1]]))}'>
+    ${ticks.map(k => `<line x1="${L}" x2="${W - R}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--border)"/><text x="${L - 8}" y="${Y(k) + 4}" text-anchor="end" fill="var(--text2)">${k}위</text>`).join('')}
+    ${days.map((d, i) => i !== bi && (i % step || (bi >= 0 && Math.abs(X(i) - X(bi)) < 45)) ? '' : `<text x="${X(i)}" y="${H - 4}" text-anchor="middle" ${i === bi ? 'fill="var(--marktext)" font-weight="700"' : 'fill="var(--text2)"'}>${shortDate(d)}</text>`).join('')}
+    <path d="M${X(pts[0][0])},${H - B}L${line.join('L')}L${X(last[0])},${H - B}Z" fill="var(--bar)" opacity=".13"/>
+    <polyline points="${line.join(' ')}" fill="none" stroke="var(--bar)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+    ${marks || `<circle cx="${X(last[0])}" cy="${Y(last[1])}" r="5" fill="var(--accent)" stroke="var(--card)" stroke-width="2"/>`}</svg><div class="rr-tip"></div></div>`;
+}
+
+/* 그래프 안 어디든 마우스 = 가장 가까운 날의 순위 */
+export function bindTip(el) {
+  el.addEventListener('mousemove', e => {
+    const svg = e.target.closest('svg[data-pts]');
+    el.querySelectorAll('.rr-tip').forEach(t => { if (t.previousElementSibling !== svg) t.style.display = 'none'; });
+    if (!svg) return;
+    const box = svg.getBoundingClientRect(), x = (e.clientX - box.left) / box.width;
+    const p = JSON.parse(svg.dataset.pts).reduce((a, q) => Math.abs(q[0] - x) < Math.abs(a[0] - x) ? q : a), tip = svg.nextElementSibling;
+    tip.textContent = `${p[2]} · ${p[3]}위`;
+    tip.style.cssText = `display:block;left:${p[0] * 100}%;top:${p[1] * 100}%`;
+  });
+  el.addEventListener('mouseleave', () => el.querySelectorAll('.rr-tip').forEach(t => { t.style.display = 'none'; }));
+}
+
+/* x = {store, agency, keyword, mid, base: {date, rank}, ranks: {날짜: toRank 값}}, dates = 그래프 가로축 날짜(오래된 순) */
+export function openDetail(x, dates) {
+  // 기준일이 14일보다 전이면 그날부터 보여 줌
+  const start = Math.min(Math.max(0, dates.length - 14), x.base ? (dates.indexOf(x.base.date) + 1 || Infinity) - 1 : Infinity);
+  const days = dates.slice(start), v = days.map(d => x.ranks[d] ?? null), known = v.filter(r => r != null), now = v.at(-1) ?? null, best = known.length ? Math.min(...known) : null;
+  const base = x.base ? toRank(x.base.rank) : null;
+  const all = Object.keys(x.ranks).sort().reverse();   // 저장된 기록 전부, 최신순 — 변동은 바로 앞 기록과 비교
+  const ov = document.createElement('div');
+  ov.className = 'modal-overlay';
+  ov.innerHTML = `<div class="rr-pop" role="dialog" aria-label="${esc(x.store)} 순위">
+    <div style="display:flex;justify-content:space-between;gap:12px"><div><div class="rr-title">${esc(x.store)}</div><div class="rr-sub">${esc(x.agency)} · ${esc(x.keyword)} · MID ${esc(x.mid)}</div></div><button type="button" class="rr-x" aria-label="닫기">&times;</button></div>
+    <div style="margin:18px 0">${chart(v, days, 640, x.base && { date: x.base.date, rank: base })}</div>
+    <div class="rr-kpi"><div><small>${x.base ? '<i class="rr-dot"></i>' : ''}기준순위${x.base?.date ? ` (${esc(shortDate(x.base.date))})` : ''}</small><b>${text(base)}</b></div><div><small>${shortDate(days.at(-1))}</small><b>${text(now)}</b></div><div><small>최근 ${days.length}일 최고</small><b>${text(best)}</b></div><div><small>기준순위 대비</small><b>${diffHtml(base, now)}</b></div></div>
+    <div class="rr-sub" style="margin-top:20px"><b style="color:var(--text)">전체 순위</b> ${all.length}일</div>
+    <div class="rr-days">${all.map((d, i) => `<div${d === x.base?.date ? ' class="base"' : ''}><small>${shortDate(d)}${d === x.base?.date ? ' 기준' : ''}</small><b>${text(x.ranks[d])}</b>${i < all.length - 1 ? diffHtml(x.ranks[all[i + 1]], x.ranks[d]) : ''}</div>`).join('')}</div>
+  </div>`;
+  ov.onclick = e => { if (e.target === ov || e.target.closest('.rr-x')) ov.remove(); };
+  bindTip(ov);
+  document.body.appendChild(ov);
+  ov.querySelector('.rr-x').focus();
+}
+
+/* 진행현황 순위 버튼 — 이 매장 기록만 읽어 같은 팝업을 띄움 */
 export async function openRankPopup(slot) {
-  if (!slot || !slot.mid) { alert('MID 정보가 없습니다.'); return; }
-
-  injectRankPopupStyle();
-
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay';
-  overlay.onclick = function(e) {
-    if (e.target === overlay) overlay.remove();
-  };
-  overlay.innerHTML = `
-    <div class="rank-modal-box">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:4px;">
-        <div>
-          <div class="rank-modal-title">일자별 순위</div>
-          <div class="rank-modal-sub">${slot.storeName} &nbsp;·&nbsp; MID: ${slot.mid} &nbsp;·&nbsp; 순위키워드: <strong>${slot.rankKeyword || '-'}</strong></div>
-        </div>
-        <button class="btn-cancel" style="flex-shrink:0" onclick="this.closest('.modal-overlay').remove()">닫기</button>
-      </div>
-      <div id="rank-table-area">
-        <div class="loading-wrap"><div class="spinner"></div> 순위 데이터 불러오는 중...</div>
-      </div>
-    </div>`;
-  document.body.appendChild(overlay);
-
-  await renderRankTable(slot.mid, overlay.querySelector('#rank-table-area'));
+  if (!slot?.mid) { alert('MID 정보가 없습니다.'); return; }
+  const [saved, bases] = await Promise.all([window.HI.getRanks(slot.mid), window.HI.getRankBase().catch(() => ({}))]);
+  const ranks = Object.fromEntries(Object.entries(saved).map(([d, r]) => [d, toRank(r?.rank)])), days = Object.keys(ranks).sort();
+  if (!days.length) { alert('저장된 순위 기록이 없습니다.'); return; }
+  // 가로축 = 첫 기록일~마지막 기록일을 하루씩(최소 14일) — 기록이 빈 날도 자리를 둬 순위조회와 같은 모양
+  const ms = d => Date.parse(`${d}T00:00:00Z`), last = ms(days.at(-1)), n = Math.max(14, (last - ms(days[0])) / 864e5 + 1);
+  const dates = Array.from({ length: n }, (_, i) => new Date(last - (n - 1 - i) * 864e5).toISOString().slice(0, 10));
+  openDetail({ store: slot.storeName || '-', agency: slot.agencyId || '-', keyword: String(slot.rankKeyword || '-'), mid: String(slot.mid), base: bases[String(slot.mid).trim()], ranks }, dates);
 }
