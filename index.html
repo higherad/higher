@@ -482,7 +482,7 @@
             <button type="button" id="me-newpic" style="${item}">사진 바꾸기</button><button type="button" id="me-nopic" style="${item}">기본 이미지</button></div>
           <input type="file" id="me-file" accept="image/*" hidden></div>
         ${row('아이디', 'me-id', `value="${esc(cu.username)}" disabled autocomplete="username"`)}
-        ${row('이름', 'me-nm', `value="${esc(me.name || cu.name || '')}" maxlength="20" autocomplete="off" ${off}`)}
+        ${row('이름', 'me-nm', `value="${esc(me.name || cu.name || '')}" disabled`)}
         ${shared ? '<div style="margin-top:16px;font-size:12.5px;color:var(--text2)">여러 직원이 같이 쓰는 계정이라 수정할 수 없습니다</div>' : `
         <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);font-size:13px;font-weight:700">비밀번호 변경 <span style="font-weight:400;color:var(--text2);font-size:12px">바꿀 때만 입력</span></div>
         ${row('현재 비밀번호', 'me-pw0', 'type="password" autocomplete="current-password"')}${row('새 비밀번호(6자 이상)', 'me-pw1', 'type="password" autocomplete="new-password"')}${row('새 비밀번호 확인', 'me-pw2', 'type="password" autocomplete="new-password"')}
@@ -506,9 +506,7 @@
     ov.querySelector('form').onsubmit = async e => {
       e.preventDefault();
       if (shared) return;
-      const name = $('me-nm').value.trim(), [pw0, pw1, pw2] = ['me-pw0', 'me-pw1', 'me-pw2'].map(id => $(id).value);
-      if (!name) return alert('이름을 입력해 주세요');
-      if (/[.#$[\]\/]/.test(name)) return alert('이름에 . # $ [ ] / 는 쓸 수 없습니다');
+      const [pw0, pw1, pw2] = ['me-pw0', 'me-pw1', 'me-pw2'].map(id => $(id).value);
       if (pw0 || pw1 || pw2) {
         if (!pw0) return alert('현재 비밀번호를 입력해 주세요');
         if (pw1.length < 6) return alert('새 비밀번호는 6자 이상이어야 합니다');
@@ -518,12 +516,12 @@
       let pwDone = false;
       try {
         if (pw1) { await HI.changeMyPassword(pw0, pw1); pwDone = true; }
-        await HI.saveMyProfile({ name, photo });
-        showMe({ name, photo }); ov.remove();
+        if (photo !== (me.photo || '')) await HI.saveMyPhoto(photo);
+        showMe({ photo }); ov.remove();
         if (pwDone) alert('비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요');
       } catch (err) {
         if (pwDone) ['me-pw0', 'me-pw1', 'me-pw2'].forEach(id => { $(id).value = ''; });
-        alert((pwDone ? '비밀번호는 바뀌었지만 이름·사진은 저장하지 못했습니다: ' : '저장하지 못했습니다: ') + err.message);
+        alert((pwDone ? '비밀번호는 바뀌었지만 사진은 저장하지 못했습니다: ' : '저장하지 못했습니다: ') + err.message);
         btn.disabled = false; btn.textContent = '저장';
       }
     };

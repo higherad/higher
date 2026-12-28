@@ -8093,6 +8093,10 @@ window.toggleProdPanel = function(e) {
 
   // 최초 로드
   renderReceipts(false).then(() => { _liveSyncOn = true; });
+  // 회원 단가·정산 자동 처리 설정도 실시간 — 다른 직원이 회원 관리에서 바꾸면 바로 반영(접수 때 고정된 단가가 있는 건은 그대로)
+  window.pageLive?.(document.getElementById('receipt-page'), onLiveChange, [[cb => HI.onUsersChange?.(cb), users => {
+    users.forEach(u => { userPriceMap.set(u.username, u.unitPrice || 0); userById.set(u.username, u); });
+  }]]);
   (async () => {
     await loadProdSettings();
     if (!document.getElementById('receipt-page')) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단

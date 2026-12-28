@@ -263,6 +263,7 @@ const prodsCache          = makeValueCache(`${P.products}/prods`, v => v || null
 const prodGroupsCache     = makeValueCache(`${P.products}/groups`, v => v || null);
 const costsCache          = makeValueCache(P.costs, v => v || { reward: [], yupfl: {} });
 const costSnapshotsCache  = makeValueCache(P.costSnapshots, v => v || {});
+const alarmsCache         = makeValueCache(P.alarms, v => v || {});
 const usersCache          = makeValueCache(P.users, v => Object.entries(v || {}).map(([k, u]) => ({ ...u, _key: k })));
 
 // 종료·휴지통 전체 — 정산·진행현황·검색처럼 과거 기록이 필요한 화면만 세션당 1회 받음(실시간 아님)
@@ -508,21 +509,8 @@ const HI = {
   },
   // 내 프로필(hi/staff/{아이디} {role, name, photo: data:image 160px}) — 사이드바·회원정보 수정창
   async getMyProfile() { return (await get(ref(db, `${P.staff}/${safeKey(HI.getCurrentUser().username)}`))).val() || {}; },
-  // 이름은 카톡 알림 받는 사람(people 키)·종료 알림 신청자(by)와 이어져 있어 같이 옮김 — 하나만 바뀌면 그 직원 알림이 끊김
-  async saveMyProfile({ name, photo }) {
-    const cu = HI.getCurrentUser(), me = safeKey(cu.username), updates = { [`${P.staff}/${me}/photo`]: photo || null };
-    const all = (await get(ref(db, P.staff))).val() || {}, old = all[me]?.name || '';
-    if (name !== old) {
-      if (Object.entries(all).some(([k, s]) => k !== me && s?.name === name)) throw new Error('다른 직원이 쓰는 이름입니다.');
-      updates[`${P.staff}/${me}/name`] = name;
-      const people = `${ROOT}/kakao_alerts/people`;
-      const [kakao, alarms] = old ? await Promise.all([get(ref(db, `${people}/${safeKey(old)}`)), HI.getCampaignAlarms()]) : [];
-      if (kakao?.exists()) { updates[`${people}/${name}`] = kakao.val(); updates[`${people}/${safeKey(old)}`] = null; }
-      Object.entries(alarms || {}).forEach(([id, a]) => { if (a.by === old) updates[`${P.alarms}/${id}/by`] = name; });
-    }
-    await update(ref(db), updates);
-    sessionStorage.setItem('ha_current_user', JSON.stringify({ ...cu, name }));
-  },
+  // 이름은 본명 고정이라 화면에서 못 바꿈 — 카톡 알림 받는 사람(kakao_alerts/people 키)·종료 알림 신청자(by)와도 이어져 있음
+  saveMyPhoto(photo) { return set(ref(db, `${P.staff}/${safeKey(HI.getCurrentUser().username)}/photo`), photo || null); },
   async changeMyPassword(current, next) {
     try {
       const user = auth.currentUser;
@@ -933,6 +921,7 @@ const HI = {
   // 직원 본인 1:1 켬/끔 {kind: true|false} — 관리자 설정(on)보다 우선, 바꾼 종류만 씀
   saveMyKakaoAlerts(kakaoName, v) { return update(ref(db, `${ROOT}/kakao_alerts/me/${kakaoName}`), v); },
   async getCampaignAlarms() { return (await get(ref(db, P.alarms))).val() || {}; },
+  onCampaignAlarmsChange(cb) { return alarmsCache(cb); },
   async addCampaignAlarm(slotKey, days, hour) {
     const cu = HI.getCurrentUser() || {};
     await set(_push(ref(db, P.alarms)), { slotKey, days, hour, by: cu.name || cu.username || '', createdAt: nowIso() });
