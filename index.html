@@ -66,17 +66,20 @@
     .nav-item .badge + .badge { margin-left:0; }
     .nav-item.active .badge { color:#fff; }
     .sidebar-bottom { margin-top:auto; padding:14px 10px; border-top:1px solid rgba(255,255,255,.06); display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap; }
-    .admin-info { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; min-width:0; overflow:hidden; }
-    .admin-name { font-size:13px; font-weight:600; }
-    .admin-role { font-size:11px; color:var(--muted); }
-    .btn-logout { display:flex; align-items:center; justify-content:center; padding:9px; border-radius:8px; cursor:pointer; color:var(--muted); transition:.2s; flex-shrink:0; }
-    .btn-logout:hover { color:#fff; background:rgba(255,255,255,.06); }
+    .me-box { display:flex; align-items:center; gap:10px; width:100%; padding:7px 8px; border:0; border-radius:10px; background:none; color:inherit; font-family:inherit; text-align:left; cursor:pointer; min-width:0; }
+    .me-pic { width:36px; height:36px; border-radius:38%; object-fit:cover; flex:none; }
+    .me-name { font-size:13px; font-weight:600; overflow:hidden; text-overflow:ellipsis; }
+    .me-cam { position:absolute; right:-1px; bottom:-1px; display:flex; align-items:center; justify-content:center; width:30px; height:30px; border-radius:50%; background:#fff; box-shadow:0 1px 5px rgba(0,0,0,.25); }
+    .me-cam svg { width:18px; height:18px; fill:#3a3d3e; stroke:#3a3d3e; }
+    .me-cam svg circle { fill:#fff; stroke:#fff; r:2.6px; }
+    #me-menu button:is(:hover, :focus-visible) { background:var(--soft2) !important; }
+    .me-role { font-size:11px; color:var(--muted); }
 
     /* ── 사이드바 접기(데스크톱) ── */
     aside.collapsed { width:var(--sidebar-w-collapsed); }
     aside.collapsed .brand-text,
     aside.collapsed .nav-item .nav-text,
-    aside.collapsed .admin-info { display:none; }
+    aside.collapsed .me-txt { display:none; }
     /* 라벨 텍스트 대신 섹션 구분선만 남김(글자는 숨기고 위쪽 테두리만 남김) */
     aside.collapsed .nav-label { font-size:0; height:0; padding:8px 0 0; margin:8px 14px 0; border-top:1px solid rgba(255,255,255,.22); }
     aside.collapsed .nav-item { justify-content:center; padding:10px; position:relative; }
@@ -97,6 +100,9 @@
     .btn-collapse svg { width:14px; height:14px; transition:transform .2s ease; }
     aside.collapsed ~ .btn-collapse { left:calc(var(--sidebar-w-collapsed) - 14px); }
     aside.collapsed ~ .btn-collapse svg { transform:rotate(180deg); }
+    /* 로그아웃 — 접기 버튼과 같은 모양으로 메뉴 아래쪽 테두리에. 휴대폰은 메뉴를 열었을 때만 메뉴 안 오른쪽 아래 */
+    .btn-logout { position:fixed; bottom:42px; z-index:101; display:flex; align-items:center; justify-content:center; width:28px; height:28px; padding:0; border:1px solid var(--border); border-radius:50%; background:var(--card); color:var(--text); cursor:pointer; box-shadow:0 2px 8px rgba(25,45,38,.16); }
+    .btn-logout svg { width:13px; height:13px; }
     .nav-tip { position:fixed; z-index:101; transform:translateY(-50%); padding:6px 11px; border-radius:8px; background:var(--sidebar); color:#fff; font-size:12px; font-weight:600; white-space:nowrap; pointer-events:none; box-shadow:0 4px 12px rgba(0,0,0,.2); }
     .nav-tip[hidden] { display:none; }
 
@@ -185,11 +191,12 @@
       aside.collapsed, aside.collapsed.open { width:var(--sidebar-w); }
       aside.collapsed .brand-text,
       aside.collapsed .nav-item .nav-text,
-      aside.collapsed .admin-info { display:revert; }
+      aside.collapsed .me-txt { display:revert; }
       aside.collapsed .nav-label { font-size:10px; height:auto; padding:16px 10px 6px; margin:0; border-top:none; }
       aside.collapsed .nav-item { justify-content:flex-start; padding:10px 11px; }
       aside.collapsed .sidebar-bottom { justify-content:space-between; }
-      .btn-collapse { display:none; }
+      .btn-collapse, .btn-logout { display:none; }
+      aside.open ~ .btn-logout { display:flex; z-index:201; bottom:28px; left:calc(var(--sidebar-w) - 46px); width:32px; height:32px; }
 
       main, aside.collapsed ~ main { margin-left:0; padding:16px; }
 
@@ -280,7 +287,7 @@
     html:root .sidebar-bottom { border-color:var(--border); }
     html:root aside.collapsed .nav-label { font-size:0; border-color:var(--border); }
     @media (hover:hover) {
-      html:root .nav-item:not(.active):hover, html:root .btn-logout:hover { color:var(--text); background:var(--soft2); }
+      html:root .nav-item:not(.active):hover, html:root .me-box:hover { color:var(--text); background:var(--soft2); }
     }
     html:root .page-heading { font-weight:700; }
     @media (min-width:769px) { .top-bar.home { display:none; } }   /* 메인은 제목 줄 없이 바로 카드(휴대폰은 메뉴 버튼 때문에 남김) */
@@ -294,15 +301,18 @@
     html:root :is(#content-area, body) table thead th[style*="--accent"] { color:var(--hme) !important; }
     html:root #content-area :is(tfoot td, tr[class*=total]:not(.ac-total) td) { color:var(--headfg) !important; }
     html:root :is(#content-area, body) :is(input:not([type=checkbox], [type=radio]), select, textarea) { background-color:var(--field); box-shadow:var(--dn); border-color:var(--border); color:var(--text); }
+    /* 아이콘이 든 검색 칸 — 칸 모양은 바깥 틀에만(안쪽 입력칸에도 넣으면 칸 속에 칸이 보임) */
+    html:root :is(.rex-branch-input-wrap, #sh-or-wrap) { background:var(--field); box-shadow:var(--dn); }
+    html:root :is(#content-area, body) :is(#rex-branch-search, #sh-or-user) { background:none; box-shadow:none; }
     html:root input[type=checkbox] { accent-color:var(--accent); }
     html:root .action-btn { box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 1px 2px rgba(25,45,38,.12); }
     html:root :is(.rc-val, .stat-value, .sum-val) { letter-spacing:-.5px; }
 
     /* 버튼은 누르면 살짝 들어감 */
-    html:root :is(button, .tab, .rc-stat[onclick]):not(:disabled, .btn-collapse, .rr-row) { transition:translate .12s, scale .12s, box-shadow .12s, filter .12s, background .15s, color .15s; }
-    html:root :is(button, .tab, .rc-stat[onclick]):not(:disabled, .btn-collapse, .rr-row):active { translate:0 1px; scale:.97; filter:brightness(.95); box-shadow:inset 0 2px 5px rgba(20,35,28,.28) !important; }
+    html:root :is(button, .tab, .rc-stat[onclick]):not(:disabled, .btn-collapse, .btn-logout, .rr-row) { transition:translate .12s, scale .12s, box-shadow .12s, filter .12s, background .15s, color .15s; }
+    html:root :is(button, .tab, .rc-stat[onclick]):not(:disabled, .btn-collapse, .btn-logout, .rr-row):active { translate:0 1px; scale:.97; filter:brightness(.95); box-shadow:inset 0 2px 5px rgba(20,35,28,.28) !important; }
     html:root .nav-item:active svg { scale:.88; }
-    html:root .btn-collapse:active { scale:.92; }
+    html:root :is(.btn-collapse, .btn-logout):active { scale:.92; }
     /* 화면·탭이 바뀌면 묶음이 위에서부터 차례로 떠오름(pageEnter) */
     @keyframes rise { from { opacity:0; transform:translateY(8px); } }
     .enter { animation:rise .26s ease-out backwards; animation-delay:calc(var(--i) * 35ms); }
@@ -320,7 +330,10 @@
       html:root aside.collapsed ~ main { margin-left:calc(var(--sidebar-w-collapsed) + 16px); }
       html:root .btn-collapse { top:38px; left:calc(var(--sidebar-w) + 2px); background:var(--card); color:var(--text); border:1px solid var(--border); box-shadow:0 2px 8px rgba(25,45,38,.16); }
       html:root aside.collapsed ~ .btn-collapse { left:calc(var(--sidebar-w-collapsed) + 2px); }
-      html:root .btn-collapse:hover { background:var(--accent); color:#fff; }
+      html:root .btn-collapse:hover, html:root .btn-logout:hover { background:var(--accent); color:#fff; }
+      html:root .btn-logout { left:calc(var(--sidebar-w) + 2px); transition:left .2s ease, background .2s, scale .12s; }
+      html:root aside.collapsed ~ .btn-logout { left:calc(var(--sidebar-w-collapsed) + 2px); }
+      html:root aside.collapsed .me-box { width:auto; padding:4px; border-radius:16px; }
       html:root aside.collapsed .nav-item { width:44px; height:44px; padding:0; margin:0 auto 5px; border-radius:50%; }
       html:root aside.collapsed .nav-ind { border-radius:50%; }
       html:root aside.collapsed .nav-section { padding:0 11px; }
@@ -385,15 +398,14 @@
     <div class="nav-item" id="nav-tool" onclick="window.open('https://higheradtool.kro.kr/','_blank')" aria-label="도구 모음" data-tip="도구 모음"><i data-lucide="wrench" size="16"></i><span class="nav-text"> 도구 모음</span></div>
   </div>
   <div class="sidebar-bottom">
-    <div class="admin-info">
-      <div><div class="admin-name" id="sidebar-name">관리자</div><div class="admin-role" id="sidebar-role">Super Admin</div></div>
-    </div>
-    <div class="btn-logout" onclick="doLogout()" aria-label="로그아웃" data-tip="로그아웃">
-      <i data-lucide="log-out" size="15"></i>
-    </div>
+    <button type="button" class="me-box" onclick="openMyProfile()" aria-label="회원정보 수정" data-tip="회원정보 수정">
+      <img class="me-pic" id="sidebar-pic" src="profile-default.png" alt="">
+      <span class="me-txt" style="min-width:0"><div class="me-name" id="sidebar-name">관리자</div><div class="me-role" id="sidebar-role">Super Admin</div></span>
+    </button>
   </div>
 </aside>
 <button type="button" class="btn-collapse" onclick="toggleSidebarCollapse()" title="메뉴 접기/펼치기" aria-label="메뉴 접기/펼치기"><i data-lucide="chevron-left"></i></button>
+<button type="button" class="btn-logout" onclick="doLogout()" title="로그아웃" aria-label="로그아웃"><i data-lucide="log-out"></i></button>
 <div class="nav-tip" id="nav-tip" hidden></div>
 
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
@@ -432,19 +444,95 @@
     location.href = 'admin-login.html';
   };
 
+  // ── 내 프로필 ─────────────────────────────────────────────
+  const NO_PIC = 'profile-default.png';
+  function showMe(p) {
+    document.getElementById('sidebar-pic').src = p.photo || NO_PIC;
+    if (p.name) document.getElementById('sidebar-name').textContent = p.name;
+  }
+  // 고른 사진 → 가운데를 정사각형으로 잘라 160px JPEG(약 10KB)
+  async function shrinkPic(file) {
+    const img = await createImageBitmap(file), side = Math.min(img.width, img.height);
+    const c = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }), g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 160, 160);
+    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 160, 160);
+    return c.toDataURL('image/jpeg', .85);
+  }
+  window.openMyProfile = async function() {
+    if (document.getElementById('me-modal')) return;
+    if (!HI.getMyProfile) { alert('새 버전이 아직 반영되지 않았습니다. Ctrl+F5로 새로고침해 주세요'); return; }
+    let me;
+    try { me = await HI.getMyProfile(); } catch (e) { alert('회원정보를 불러오지 못했습니다: ' + e.message); return; }
+    if (document.getElementById('me-modal')) return;
+    const cu = HI.getCurrentUser(), shared = cu.username === 'member';   // member = 여러 직원이 같이 쓰는 계정
+    let photo = me.photo || '';
+    const ov = document.createElement('div');
+    ov.className = 'modal-overlay'; ov.id = 'me-modal';
+    const inp = 'width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border);border-radius:9px;font:500 14px Pretendard,sans-serif;';
+    const row = (label, id, attrs) => `<label style="display:block;margin-top:12px;font-size:12px;font-weight:600;color:var(--text2)">${label}<input id="${id}" ${attrs} style="${inp}margin-top:5px;${/\bdisabled\b/.test(attrs) ? 'background:var(--soft2);color:var(--text2);box-shadow:none;' : ''}"></label>`;
+    const item = 'display:block;width:100%;padding:9px 10px;border:0;border-radius:7px;background:none;color:var(--text);font:600 13px Pretendard,sans-serif;text-align:center;cursor:pointer;';
+    const off = shared ? 'disabled' : '';
+    ov.innerHTML = `<form role="dialog" aria-label="회원정보 수정" style="background:var(--card);border-radius:16px;width:min(94vw,380px);max-height:90vh;overflow:auto;padding:24px;box-sizing:border-box;box-shadow:0 20px 60px rgba(0,0,0,.2)">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><div style="font-size:17px;font-weight:700">회원정보 수정</div><button type="button" id="me-x" aria-label="닫기" style="border:0;background:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer">&times;</button></div>
+        <div style="position:relative;width:100px;margin:0 auto">
+          <button type="button" id="me-pick" ${off} aria-label="프로필 사진 바꾸기" aria-expanded="false" style="display:block;position:relative;width:100px;height:100px;padding:0;border:0;border-radius:38%;background:none;cursor:${shared ? 'default' : 'pointer'}">
+            <img id="me-pic" alt="" style="display:block;width:100px;height:100px;border:1px solid var(--border);border-radius:38%;object-fit:cover;box-sizing:border-box">
+            ${shared ? '' : '<span class="me-cam"><i data-lucide="camera"></i></span>'}</button>
+          <div id="me-menu" hidden style="position:absolute;top:108px;left:50%;transform:translateX(-50%);z-index:1;width:132px;padding:5px;border:1px solid var(--border);border-radius:11px;background:var(--card);box-shadow:0 10px 28px rgba(0,0,0,.16)">
+            <button type="button" id="me-newpic" style="${item}">사진 바꾸기</button><button type="button" id="me-nopic" style="${item}">기본 이미지</button></div>
+          <input type="file" id="me-file" accept="image/*" hidden></div>
+        ${row('아이디', 'me-id', `value="${esc(cu.username)}" disabled autocomplete="username"`)}
+        ${row('이름', 'me-nm', `value="${esc(me.name || cu.name || '')}" maxlength="20" autocomplete="off" ${off}`)}
+        ${shared ? '<div style="margin-top:16px;font-size:12.5px;color:var(--text2)">여러 직원이 같이 쓰는 계정이라 수정할 수 없습니다</div>' : `
+        <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);font-size:13px;font-weight:700">비밀번호 변경 <span style="font-weight:400;color:var(--text2);font-size:12px">바꿀 때만 입력</span></div>
+        ${row('현재 비밀번호', 'me-pw0', 'type="password" autocomplete="current-password"')}${row('새 비밀번호(6자 이상)', 'me-pw1', 'type="password" autocomplete="new-password"')}${row('새 비밀번호 확인', 'me-pw2', 'type="password" autocomplete="new-password"')}
+        <button id="me-save" style="width:100%;margin-top:20px;padding:11px;border:0;border-radius:9px;background:var(--accbg);color:#fff;font:700 14px Pretendard,sans-serif;cursor:pointer">저장</button>`}
+      </form>`;
+    document.body.appendChild(ov);
+    const $ = id => ov.querySelector('#' + id), draw = () => { $('me-pic').src = photo || NO_PIC; };
+    draw();
+    $('me-x').onclick = () => ov.remove();   // 바깥 클릭으로는 안 닫힘(입력 중 실수로 닫히지 않게)
+    lucide.createIcons();
+    // 사진을 누르면 메뉴, 다른 곳을 누르면 닫힘
+    const menu = open => { $('me-menu').hidden = !open; $('me-pick').setAttribute('aria-expanded', open); };
+    ov.addEventListener('click', e => menu(!shared && !!e.target.closest('#me-pick') && $('me-menu').hidden));
+    $('me-newpic').onclick = () => $('me-file').click();
+    $('me-nopic').onclick = () => { photo = ''; draw(); };
+    $('me-file').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = '';
+      if (!f) return;
+      try { photo = await shrinkPic(f); draw(); } catch { alert('열 수 없는 이미지입니다. JPG나 PNG로 넣어 주세요'); }
+    };
+    ov.querySelector('form').onsubmit = async e => {
+      e.preventDefault();
+      if (shared) return;
+      const name = $('me-nm').value.trim(), [pw0, pw1, pw2] = ['me-pw0', 'me-pw1', 'me-pw2'].map(id => $(id).value);
+      if (!name) return alert('이름을 입력해 주세요');
+      if (/[.#$[\]\/]/.test(name)) return alert('이름에 . # $ [ ] / 는 쓸 수 없습니다');
+      if (pw0 || pw1 || pw2) {
+        if (!pw0) return alert('현재 비밀번호를 입력해 주세요');
+        if (pw1.length < 6) return alert('새 비밀번호는 6자 이상이어야 합니다');
+        if (pw1 !== pw2) return alert('새 비밀번호가 서로 다릅니다');
+      }
+      const btn = $('me-save'); btn.disabled = true; btn.textContent = '저장 중...';
+      let pwDone = false;
+      try {
+        if (pw1) { await HI.changeMyPassword(pw0, pw1); pwDone = true; }
+        await HI.saveMyProfile({ name, photo });
+        showMe({ name, photo }); ov.remove();
+        if (pwDone) alert('비밀번호를 바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요');
+      } catch (err) {
+        if (pwDone) ['me-pw0', 'me-pw1', 'me-pw2'].forEach(id => { $(id).value = ''; });
+        alert((pwDone ? '비밀번호는 바뀌었지만 이름·사진은 저장하지 못했습니다: ' : '저장하지 못했습니다: ') + err.message);
+        btn.disabled = false; btn.textContent = '저장';
+      }
+    };
+  };
+
   // ── 대시보드 렌더 ─────────────────────────────────────────
-  window.renderDashboard = async function() {
-    const myGen = ++navGen;
-    const area = document.getElementById('content-area');
-    area.innerHTML = '<div class="loading-wrap"><div class="spinner"></div> 데이터 불러오는 중...</div>';
-
-    // 대시보드 수치는 전부 진행 중 캠페인(대기·접수·승인·예약) 기준 — live만 받으면 됨
-    const [allUsers, allSlots] = await Promise.all([
-      HI.getUsers(),
-      HI.getLive(),
-    ]);
-    if (myGen !== navGen) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단
-
+  // 카드·그래프만 따로 — 접수·상태가 바뀌면 이 부분만 다시 그림(아래 HI.subscribeLive)
+  let dashUsers = [];
+  function dashNumbers(allUsers, allSlots) {
     const todayStr = localYMD(new Date());
     const running = allSlots.filter(sl => isRunningSlot(sl, todayStr)), count = st => allSlots.filter(sl => sl.status === st).length;
     // 대행사별 일 목표 — 진행중 영업점 수도 여기서
@@ -458,8 +546,7 @@
     });
     const soon = ends.slice(0, 4).reduce((sum, e) => sum + e.n, 0), most = Math.max(1, ...ends.map(e => e.n));
     const card = (label, value, unit, cls = '') => `<div class="stat-card ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value.toLocaleString()}<span class="stat-unit">${unit}</span></div></div>`;
-
-    area.innerHTML = `
+    return `
       <div class="stat-grid" style="grid-template-columns:repeat(5,1fr)">
         ${card('진행중 캠페인', running.length, '개')}${card('진행중 일 목표', running.reduce((sum, sl) => sum + (sl.dailyTarget || 0), 0), '개')}${card('종료 예정(3일)', soon, '건', 'c-warn')}${card('대기', count('pending'), '건')}${card('접수', count('accepted'), '건')}
       </div>
@@ -471,7 +558,23 @@
           <div class="mn-cols">${ends.map((e, i) => `<div class="mn-col${i < 4 ? ' hot' : ''}"><b>${e.n}</b><span><i style="height:${e.n / most * 100}%"></i></span><em>${e.label}</em></div>`).join('')}</div></section>
         <section class="dash-card"><div class="dash-card-title">대행사별 일 목표</div>
           ${top.map(([name, n], i) => `<div class="mn-row${i ? '' : ' hot'}"><span title="${HI.esc(name)}">${HI.esc(name)}</span><u><i style="width:${n / (top[0][1] || 1) * 100}%"></i></u><b>${n.toLocaleString()}</b></div>`).join('') || '<div style="margin-top:19px;font-size:13px;color:var(--text2)">진행중인 캠페인이 없습니다</div>'}</section>
-      </div>
+      </div>`;
+  }
+  window.renderDashboard = async function() {
+    const myGen = ++navGen;
+    const area = document.getElementById('content-area');
+    area.innerHTML = '<div class="loading-wrap"><div class="spinner"></div> 데이터 불러오는 중...</div>';
+
+    // 대시보드 수치는 전부 진행 중 캠페인(대기·접수·승인·예약) 기준 — live만 받으면 됨
+    const [allUsers, allSlots] = await Promise.all([
+      HI.getUsers(),
+      HI.getLive(),
+    ]);
+    if (myGen !== navGen) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단
+    dashUsers = allUsers;
+
+    area.innerHTML = `
+      <div id="mn-live">${dashNumbers(allUsers, allSlots)}</div>
       <div class="bottom-grid">${renderSiteCard()}
         <div class="dash-card notes-card">
           <div class="dash-card-header">
@@ -725,6 +828,16 @@
     });
   };
 
+  // 페이지 실시간 반영 — subs = [[구독 함수, 값 넣기]…]. 바뀌면 0.3초 묶어 draw 한 번, 메뉴를 떠나면(root가 화면에서 빠짐) 구독 해제
+  window.pageLive = function(root, draw, subs) {
+    let timer = 0, offs = [];
+    offs = subs.map(([on, put]) => on(v => {
+      if (!root.isConnected) { offs.splice(0).forEach(off => off?.()); return; }
+      put(v);
+      timer ||= setTimeout(() => { timer = 0; if (root.isConnected) draw(); }, 300);
+    }));
+  };
+
   window.loadPage = async function(page, navEl, afterLoad) {
     const myGen = ++navGen;
     window.closeSidebar?.();
@@ -782,7 +895,11 @@
 
   // ── 사이드바 배지 (실시간) ────────────────────────────────
   const setBadge = (id, n) => { const el = document.getElementById(id); if (el) { el.textContent = n; el.style.display = n > 0 ? '' : 'none'; } };
-  HI.subscribeLive(slots => setBadge('pending-badge', slots.filter(s => s.status === 'pending').length));
+  HI.subscribeLive(slots => {
+    setBadge('pending-badge', slots.filter(s => s.status === 'pending').length);
+    const box = document.getElementById('mn-live');
+    if (box) box.innerHTML = dashNumbers(dashUsers, slots);
+  });
 
   // ── 쇼핑 관리 배지 — 접수(진행중 전환 전) 파랑(쇼핑관리 접수 배지 색) · 환불 요청 빨강. 상태 판정 = 쇼핑관리 slotState와 같음
   // hi-store.js는 브라우저가 10분 캐시 — 새 index + 옛 hi-store 조합이면 함수가 없어 페이지 전체가 멈추므로 ?. 로 호출
@@ -808,6 +925,7 @@
       const roleEl   = document.getElementById('sidebar-role');
       if (nameEl)   nameEl.textContent   = cur.name || cur.username;
       if (roleEl)   roleEl.textContent   = cur.role === 'admin' ? 'Super Admin' : '담당자';
+      HI.getMyProfile?.().then(showMe).catch(() => {});
       if (HI.canSeeCost(cur)) document.getElementById('nav-cost').style.display = '';
     }
     // 테스트 데이터(hi_test 등)에 붙어 있으면 눈에 띄게 표시 — 외부 서버 호출은 hi-store가 막음

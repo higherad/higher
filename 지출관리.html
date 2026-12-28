@@ -193,8 +193,10 @@
       + card('', 'openCostDayPopup()', `당일 지출액 (${todayStr})`, today.total, 'var(--info)', `${today.count}건`);
   }
 
+  let shownKw = '';   // 지금 목록에 적용된 검색어
   window.renderCost = function(keepPage) {
     if (!document.getElementById('cost-page')) return;
+    shownKw = document.getElementById('cf-kw').value;
     if (!keepPage) page = 1;
     allRows = buildAllRows();
     renderSummary();
@@ -381,6 +383,18 @@
       return;
     }
     renderCost();
+    window.pageLive?.(document.getElementById('cost-page'), () => {
+      if (document.getElementById('cf-kw').value !== shownKw) return;   // 검색어 입력 중 — 검색하면 새 값으로 나옴
+      renderCost(true);
+    }, [
+      [cb => HI.subscribeAll(cb), v => { slots = v; }],
+      [cb => HI.onPaidSetChange(cb), v => { paidSet = new Set(v); }],
+      [cb => HI.onRefundsChange(cb), v => { refunds = v; }],
+      [cb => HI.onSettleSnapshotsChange(cb), v => { settleSnaps = v; }],
+      [cb => HI.onCostSnapshotsChange?.(cb), v => { snaps = v; }],
+      [cb => HI.onCostsChange?.(cb), v => { costs = v; }],
+      [cb => HI.onUsersChange?.(cb), v => { users = v; }],
+    ]);
   })();
 })();
 </script>

@@ -117,6 +117,8 @@
   const PER = 20;
   let allSlots = [];
   let _slotsCacheLoaded = false;
+  let _shownKw = '';            // 지금 목록에 적용된 검색어
+  let _baseKeys = new Set();    // allSlots 중 실시간으로 받는 건(진행 중 + 최근 종료)
   let _alarms = {};   // 캠페인 종료 알림 {id: {slotKey, days, hour, by}} — 🔔 버튼 표시용, 목록 불러올 때·알림 추가/삭제 후 다시 읽음
 
   const stLabel = {
@@ -289,11 +291,13 @@
 
       const recentKeys = new Set(live.map(s => s._key));
       const base = [...live, ...recent.filter(s => !recentKeys.has(s._key))];
+      _baseKeys = new Set(base.map(s => s._key));
       allSlots = _withArchive ? HI.withClosed(base) : base;
       _slotsCacheLoaded = true;
     }
     if (!document.getElementById('slots-page')) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단
 
+    _shownKw = document.getElementById('f-kw').value;
     renderSummary();
     renderExpireSummary();
 
@@ -648,6 +652,22 @@
   };
 
   renderSlots(false);
+
+  // ── 실시간 반영 — 진행 중·최근 종료만 새 값으로 바꾸고, 그 이전 종료 기록은 갖고 있던 것 유지
+  // (이전 종료는 세션 1회 받은 값이라 다시 합치면 휴지통에서 지운 건이 되살아남)
+  let _live = null, _recent = null;
+  window.pageLive?.(document.getElementById('slots-page'), () => {
+    if (!_slotsCacheLoaded || !_live || !_recent) return;
+    const keys = new Set(_live.map(s => s._key));
+    const base = [..._live, ..._recent.filter(s => !keys.has(s._key))];
+    base.forEach(s => keys.add(s._key));
+    allSlots = [...base, ...allSlots.filter(s => !keys.has(s._key) && !_baseKeys.has(s._key))];
+    if (_withArchive) allSlots.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    _baseKeys = keys;
+    if (document.getElementById('f-kw').value !== _shownKw) return;   // 검색어 입력 중 — 검색하면 새 값으로 나옴
+    page = Math.min(page, Math.ceil(getFiltered().length / PER) || 1);
+    renderSlots(false);
+  }, [[cb => HI.subscribeLive(cb), v => { _live = v; }], [cb => HI.subscribeRecentClosed(cb), v => { _recent = v; }]]);
 
   // ── 휴지통 ─────────────────────────────────────────────────
   // 한 벌 저장소라 탭 없이 하나로

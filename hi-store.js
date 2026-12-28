@@ -13,7 +13,7 @@ import { getDatabase, ref, query, orderByChild, equalTo, startAt,
   set as _set, get as _get, push as _push, update as _update, remove as _remove, onValue as _onValue,
   onChildAdded, onChildChanged, onChildRemoved, onDisconnect, goOffline, goOnline, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js";
-import { getAuth, signInWithEmailAndPassword, signOut }
+import { getAuth, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider }
   from "https://www.gstatic.com/firebasejs/10.10.0/firebase-auth.js";
 
 const app = initializeApp({
@@ -261,6 +261,8 @@ const snapshotsCache      = makeValueCache(P.snapshots, v => v || {});
 const dispatchCache       = makeValueCache(P.dispatch, v => v || {});
 const prodsCache          = makeValueCache(`${P.products}/prods`, v => v || null);
 const prodGroupsCache     = makeValueCache(`${P.products}/groups`, v => v || null);
+const costsCache          = makeValueCache(P.costs, v => v || { reward: [], yupfl: {} });
+const costSnapshotsCache  = makeValueCache(P.costSnapshots, v => v || {});
 const usersCache          = makeValueCache(P.users, v => Object.entries(v || {}).map(([k, u]) => ({ ...u, _key: k })));
 
 // 종료·휴지통 전체 — 정산·진행현황·검색처럼 과거 기록이 필요한 화면만 세션당 1회 받음(실시간 아님)
@@ -502,6 +504,33 @@ const HI = {
       return { ok: false };
     } catch {
       return { ok: false };
+    }
+  },
+  // 내 프로필(hi/staff/{아이디} {role, name, photo: data:image 160px}) — 사이드바·회원정보 수정창
+  async getMyProfile() { return (await get(ref(db, `${P.staff}/${safeKey(HI.getCurrentUser().username)}`))).val() || {}; },
+  // 이름은 카톡 알림 받는 사람(people 키)·종료 알림 신청자(by)와 이어져 있어 같이 옮김 — 하나만 바뀌면 그 직원 알림이 끊김
+  async saveMyProfile({ name, photo }) {
+    const cu = HI.getCurrentUser(), me = safeKey(cu.username), updates = { [`${P.staff}/${me}/photo`]: photo || null };
+    const all = (await get(ref(db, P.staff))).val() || {}, old = all[me]?.name || '';
+    if (name !== old) {
+      if (Object.entries(all).some(([k, s]) => k !== me && s?.name === name)) throw new Error('다른 직원이 쓰는 이름입니다.');
+      updates[`${P.staff}/${me}/name`] = name;
+      const people = `${ROOT}/kakao_alerts/people`;
+      const [kakao, alarms] = old ? await Promise.all([get(ref(db, `${people}/${safeKey(old)}`)), HI.getCampaignAlarms()]) : [];
+      if (kakao?.exists()) { updates[`${people}/${name}`] = kakao.val(); updates[`${people}/${safeKey(old)}`] = null; }
+      Object.entries(alarms || {}).forEach(([id, a]) => { if (a.by === old) updates[`${P.alarms}/${id}/by`] = name; });
+    }
+    await update(ref(db), updates);
+    sessionStorage.setItem('ha_current_user', JSON.stringify({ ...cu, name }));
+  },
+  async changeMyPassword(current, next) {
+    try {
+      const user = auth.currentUser;
+      await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+      await updatePassword(user, next);
+    } catch (e) {
+      throw new Error({ 'auth/wrong-password': '현재 비밀번호가 맞지 않습니다.', 'auth/invalid-credential': '현재 비밀번호가 맞지 않습니다.',
+        'auth/weak-password': '새 비밀번호는 6자 이상이어야 합니다.', 'auth/too-many-requests': '여러 번 틀려 잠시 막혔습니다. 잠시 후 다시 해 주세요.' }[e.code] || e.message);
     }
   },
   logout() {
@@ -946,6 +975,7 @@ const HI = {
   // 회원 (키 = username)
   // ════════════════════════════════════════════════════════
   getUsers() { return once(usersCache); },
+  onUsersChange(cb) { return usersCache(cb); },
   async addUser(data) {
     const username = data.username || _push(ref(db, P.users)).key;  // 키 = 캠페인 userId, 로그인 계정이 없어 자동 생성
     const rec = {
@@ -1099,6 +1129,8 @@ const HI = {
     if (Object.keys(updates).length) await update(ref(db), updates);
     return Object.keys(updates).length;
   },
+  onCostsChange(cb) { return costsCache(cb); },
+  onCostSnapshotsChange(cb) { return costSnapshotsCache(cb); },
   saveCosts(c) { return set(ref(db, P.costs), c); },
   getPaidSet() { return once(paidCache); },
   onPaidSetChange(cb) { return paidCache(cb); },

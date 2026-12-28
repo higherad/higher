@@ -125,9 +125,11 @@
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   }
 
-  window.renderUsers = async function(resetPage = true, forceReload = false) {
+  let shownKw = '';   // 지금 목록에 적용된 검색어
+  window.renderUsers = async function(resetPage = true, forceReload = false, quiet = false) {
     if (resetPage) page = 1;
-    document.getElementById('user-body').innerHTML =
+    shownKw = document.getElementById('u-kw').value;
+    if (!quiet) document.getElementById('user-body').innerHTML =
       '<tr><td colspan="10"><div class="loading-wrap"><div class="spinner"></div> 불러오는 중...</div></td></tr>';
     // 회원 목록은 저장·삭제 직후 정확한 값이 필요해 매번 새로 받음(4.5KB라 저렴) — 슬롯·충전 계정만 캐시
     const usersPromise = HI.getUsers();
@@ -429,7 +431,12 @@
     ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
   };
 
-  renderUsers();
+  // 첫 목록이 나온 뒤부터 실시간 반영
+  renderUsers().then(() => window.pageLive?.(document.getElementById('user-page'), () => {
+    if (document.getElementById('u-kw').value !== shownKw) return;   // 검색어 입력 중 — 검색하면 새 값으로 나옴
+    page = Math.min(page, Math.ceil(getFiltered().length / PER) || 1);
+    renderUsers(false, false, true);
+  }, [[cb => HI.subscribeAll(cb), v => { allSlots = v; }], [cb => HI.onUsersChange?.(cb), () => { _chargesLoaded = false; }]]));
 })();
 </script>
 </div>
