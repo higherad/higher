@@ -851,7 +851,7 @@
       const rows=Object.entries(pendingRefunds).filter(([,p])=>done?!(p.remaining>0):p.remaining>0).sort((a,b)=>b[1].createdAt.localeCompare(a[1].createdAt));
       const pages=Math.ceil(rows.length/PR_PER)||1;
       prPage=Math.min(prPage,pages);
-      const pgBtn=(n,sign,name)=>`<button class="pg-btn" style="width:24px;height:24px;" data-pg="${n}" aria-label="${name}"${n<1||n>pages?' disabled':''}>${sign}</button>`;
+      const pgBtn=(n,sign,name)=>`<button style="border:none;background:none;box-shadow:none;padding:4px 6px;font-size:13px;font-weight:700;font-family:inherit;color:${n<1||n>pages?'var(--border)':'var(--text2)'};cursor:${n<1||n>pages?'default':'pointer'};" data-pg="${n}" aria-label="${name}"${n<1||n>pages?' disabled':''}>${sign}</button>`;
       modal.querySelector('#pr-pg').innerHTML=pages>1?pgBtn(prPage-1,'&lt;','이전 쪽')+`${prPage} / ${pages}`+pgBtn(prPage+1,'&gt;','다음 쪽'):'';
       const ymd=v=>v?escProd(new Date(v).toLocaleDateString('sv-SE')):'-';
       // 완료 탭: 대행사/등록 금액/등록일/완료일/상태(삭제 없음) — 비어 있어도 열 머리는 유지하고 안내 문구를 표 안에 표시
