@@ -387,23 +387,25 @@ async function adjustSettleSnapshot(slot, lostDays, lostSlots = 0) {
   });
 }
 
-// 휴지통 이동으로 묶음 금액이 환불보다 작아지면 넘친 만큼을 자동 차감했던 환불 예정에 되돌림(다음 묶음에서 다시 차감).
+// 휴지통 이동·일목표·일수·단가 수정으로 묶음 금액이 환불보다 작아지면 넘친 만큼을 자동 차감했던 환불 예정에 되돌림(다음 묶음에서 다시 차감).
 // 직접 넣은 환불은 안 건드림. applied 기록은 0이 돼도 남겨 같은 묶음에서 다시 떼지 않게 함
-// shortcut: 같은 묶음 캠페인 2건을 두 화면에서 동시에 지우면 두 번 되돌릴 수 있음, 실제로 겹치면 환불 예정 트랜잭션으로 교체
-async function releasePendingRefund(key, slot) {
-  const sk = HI.settleGroupKey(slot), refundPath = `${P.refunds}/${HI.refundGroupKey(slot)}`, snapPath = `${P.snapshots}/${sk}`;
+// before·after = 바뀌기 전·후 캠페인(묶음은 before 기준). 지난 날짜 묶음은 고정 금액으로 비교해 수정으로는 안 바뀜
+// shortcut: 같은 묶음 캠페인 2건을 두 화면에서 동시에 지우거나 고치면 두 번 되돌릴 수 있음, 실제로 겹치면 환불 예정 트랜잭션으로 교체
+async function releasePendingRefund(key, before, after) {
+  const sk = HI.settleGroupKey(before), refundPath = `${P.refunds}/${HI.refundGroupKey(before)}`, snapPath = `${P.snapshots}/${sk}`;
   const refund = Number((await get(ref(db, refundPath))).val()) || 0;
   if (!refund) return;
   const pend = Object.entries((await get(ref(db, P.pendingRefunds))).val() || {}).filter(([, p]) => p.applied?.[sk] > 0);
   if (!pend.length) return;
   const snap = (await get(ref(db, snapPath))).val();
-  let gross;
-  if (snap && minuteKey(slot.createdAt).slice(0, 10) < ymd(new Date())) gross = (snap.amount || 0) + (snap.refund || 0); // 지난 날짜 = 고정 금액
+  let gross, liveTarget = null;
+  if (snap && minuteKey(before.createdAt).slice(0, 10) < ymd(new Date())) gross = (snap.amount || 0) + (snap.refund || 0); // 지난 날짜 = 고정 금액
   else {
     const [live, recent, users] = await Promise.all([HI.getLive(), HI.getRecentClosed(), HI.getUsers()]);
-    gross = [...new Map([...recent, ...live].map(s => [s._key, s])).values()]
-      .filter(s => s._key !== key && HI.isBillable(s) && HI.settleGroupKey(s) === sk)
-      .reduce((a, s) => a + HI.slotBill(s, users.find(u => u.username === s.userId)).amount, 0);
+    const group = [...new Map([...recent, ...live, { ...after, _key: key }].map(s => [s._key, s])).values()]
+      .filter(s => HI.isBillable(s) && HI.settleGroupKey(s) === sk);
+    gross = group.reduce((a, s) => a + HI.slotBill(s, users.find(u => u.username === s.userId)).amount, 0);
+    liveTarget = group.reduce((a, s) => a + (s.dailyTarget || 0) * (s.days || 0), 0);
   }
   let over = refund - Math.max(0, gross), total = 0;
   const updates = {};
@@ -419,7 +421,8 @@ async function releasePendingRefund(key, slot) {
   updates[refundPath] = refund - total || null;
   if (snap?.refund > 0) {
     updates[`${snapPath}/refund`] = increment(-total);
-    updates[`${snapPath}/amount`] = increment(total);
+    updates[`${snapPath}/amount`] = liveTarget === null ? increment(total) : gross - (refund - total);
+    if (liveTarget !== null) updates[`${snapPath}/totalTarget`] = liveTarget;
   }
   await update(ref(db), updates);
 }
@@ -697,7 +700,12 @@ const HI = {
     return { ...rec, searchKeyword: data.searchKeyword || '', _key: key };
   },
   // 필드 수정·상태 변경 공용. 키워드 필드(searchKeyword·yupflKeyword·splitKeywords)도 그대로 넘기면 됨
-  updateCampaign(key, patch) { return writeCampaign(key, patch); },
+  async updateCampaign(key, patch) {
+    if (!['dailyTarget', 'days', 'unitPrice'].some(f => f in patch)) return writeCampaign(key, patch);
+    const cur = await readCampaign(key);
+    await writeCampaign(key, patch, cur);
+    if (HI.isBillable(cur.data)) await releasePendingRefund(key, cur.data, { ...cur.data, ...patch });
+  },
   // 자동 접수 표시 — 시작할 때 autoOwn(번호) 뒤 캠페인마다 autoRun 저장, 도는 동안 autoBeat, 끝나면 autoRun: null 저장(그 번호를 가진 탭만 됨)
   autoState,
   autoOwn(id) { myAutoRun = id; },
@@ -712,7 +720,7 @@ const HI = {
     if (HI.isBillable(cur.data)) {
       await adjustSettleSnapshot(cur.data, Number(cur.data.days) || 0, 1);
       await adjustCostSnapshot(key, cur.data, Number(cur.data.days) || 0, 1);
-      await releasePendingRefund(key, cur.data);
+      await releasePendingRefund(key, cur.data, { ...cur.data, status: 'deleted' });
     }
   },
   async restore(key) {

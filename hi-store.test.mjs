@@ -293,6 +293,17 @@ for (const [when, createdAt, hasSnap] of [['오늘', new Date().toISOString(), f
   setup(40500, 5000); // 35,500원은 직접 넣은 환불
   await HI.trash(x._key);
   assert.deepEqual(now().slice(0, 3), [35500, 54000, 0], `${when}: 자동 차감분까지만 되돌림`);
+  await HI.restore(x._key);
+  // 일목표·일수·단가를 줄여도 같음(지난 날짜 묶음은 금액이 고정이라 그대로)
+  const past = when === '지난 날짜';
+  for (const [patch, left] of [[{ dailyTarget: 100 }, 35100], [{ days: 1 }, 35100], [{ unitPrice: 20 }, 37700], [{ dailyTarget: 300 }, 40500], [{ memo: 'm' }, 40500]]) {
+    setup(40500, 40500);
+    await HI.updateCampaign(x._key, patch);
+    const kept = past ? 40500 : left;
+    assert.deepEqual(now(), [kept, 54000 - kept, kept, hasSnap ? 0 : undefined], `${when}: ${JSON.stringify(patch)} 수정`);
+    if (hasSnap && !past && patch.dailyTarget === 100) assert.equal(tree.hi.settle_snapshots[sk].totalTarget, 1300, '고정될 전체 목표도 같이');
+    await HI.updateCampaign(x._key, { dailyTarget: 200, days: 2, unitPrice: 27 });
+  }
   for (const s of [a, b, x]) await HI.permanentDelete(s._key);
   delete tree.hi.settle_snapshots; delete tree.hi.pending_refunds; delete tree.hi.billing.refunds;
 }
