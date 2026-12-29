@@ -297,17 +297,18 @@ async function readCampaign(key) {
 // ponytail: 이동은 읽기→쓰기 사이에 다른 세션이 같은 캠페인 필드를 바꾸면 그 변경이 덮일 수 있음(수백 ms 창).
 //           실제로 겹치면 runTransaction(캠페인 단위)로 교체.
 // 자동 접수 중 표시(autoRun {id: 실행 번호, at: 마지막 신호}) — status는 대기·접수 그대로. 도는 동안 그 탭 말고는 저장을 막음.
-// 신호가 AUTO_TTL_MS 넘게 없으면(PC 꺼짐·탭 닫힘) 'lost' = 잠금이 풀리고 화면엔 실패로 보임
+// 키워드 찾기 탭도 같은 표시를 kf: true로 씀(화면엔 '찾는 중').
+// 신호가 AUTO_TTL_MS 넘게 없으면(PC 꺼짐·탭 닫힘) 'lost' = 잠금이 풀리고 화면엔 실패로 보임. kf는 접수를 보낸 적이 없어 그냥 대기로
 const AUTO_TTL_MS = 12 * 60 * 1000;
 let myAutoRun = null;
 const isWaiting = status => status === 'pending' || status === 'accepted';
-const autoState = s => !s?.autoRun || !isWaiting(s.status) ? '' : Date.now() - Date.parse(s.autoRun.at) < AUTO_TTL_MS ? 'run' : 'lost';
+const autoState = s => !s?.autoRun?.id || !isWaiting(s.status) ? '' : Date.now() - Date.parse(s.autoRun.at) < AUTO_TTL_MS ? 'run' : s.autoRun.kf ? '' : 'lost';   // id 없음 = 지운 직후 늦게 도착한 신호
 
 async function writeCampaign(key, patch, cur = null) {
   const { kw, rest } = splitKw(patch);
   if (!cur && (Object.keys(rest).length || Object.keys(kw).length)) cur = await readCampaign(key);
   const mine = !!myAutoRun && cur?.data.autoRun?.id === myAutoRun;
-  if (!mine && autoState(cur?.data) === 'run') throw new Error('자동 접수가 진행 중인 캠페인이라 바꿀 수 없습니다. 끝난 뒤 다시 해 주세요.');
+  if (!mine && autoState(cur?.data) === 'run') throw new Error((cur.data.autoRun.kf ? '키워드 찾기' : '자동 접수') + '가 진행 중인 캠페인이라 바꿀 수 없습니다. 끝난 뒤 다시 해 주세요.');
   if ('status' in rest && rest.autoRun === undefined && !(mine && isWaiting(rest.status))) rest.autoRun = null;
   if ('status' in rest && rest.autoFail === undefined) rest.autoFail = null;   // 상태가 바뀌면 '실패' 표시(접수관리 isFailed)는 지움
   const updates = {};

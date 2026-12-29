@@ -26,7 +26,7 @@
   @media (hover:hover) { #receipt-page tbody tr:hover { background:var(--soft); } }   /* 마우스 있는 기기만 — 폰은 누른 뒤 hover가 남아 눌린 것처럼 보임 */
   .status-badge { display:inline-block; font-size:11px; font-weight:600; line-height:1.4; padding:2px 8px; border-radius:6px; white-space:nowrap; color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); }   /* 색은 --c 하나, 비율 배지(hi-store ratioBadgeHtml)와 같은 모양 */
   .s-pending { --c:var(--warn); } .s-accepted { --c:var(--accepted); } .s-active { --c:var(--accent); } .s-split { --c:var(--split); }
-  .s-auto { --c:var(--daily); } .s-failed, .s-force { --c:var(--danger); } .s-expired { --c:var(--muted); }
+  .s-auto { --c:var(--daily); } .s-find { --c:var(--reserved); } .s-failed, .s-force { --c:var(--danger); } .s-expired { --c:var(--muted); }
   .action-btn { padding:4px 10px; border-radius:6px; border:none; font-size:11px; font-weight:600; cursor:pointer; transition:.15s; }
   .btn-tint { color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); border:1px solid color-mix(in srgb, var(--c) 28%, var(--card)); border-radius:6px; font-weight:600; font-family:inherit; cursor:pointer; white-space:nowrap; }   /* 눌리는 옅은 색 버튼 = 배지와 같은 색 + 테두리, 색은 --c */
   .btn-approve { background:var(--accbg); color:#fff; }
@@ -527,17 +527,16 @@ window.toggleProdPanel = function(e) {
   // '실패' = 자동 접수·키워드 찾기가 끝났는데 안 된 대기·접수 건. 저장 상태(status)는 그대로라 기능은 대기·접수와 같고 화면에만 실패로 보임(autoFail = 사유)
   const AUTO_LOST = "중간에 끊김 — '접수 신청'으로 접수됐는지 확인";
   const isFailed = s => (!!s.autoFail || HI.autoState(s) === 'lost') && (s.status === 'pending' || s.status === 'accepted');
-  // '자동' = 자동 접수가 도는 중인 대기·접수 건 — 끝날 때까지 이 목록의 기능을 막음(저장은 hi-store writeCampaign이 막음)
+  // '자동' = 자동 접수, '찾는 중' = 키워드 찾기 탭이 도는 중인 대기·접수 건(카드·필터는 대기) — 끝날 때까지 이 목록의 기능을 막음(저장은 hi-store writeCampaign이 막음)
   const isAuto = s => HI.autoState(s) === 'run';
-  const viewStatus = s => isAuto(s) ? 'auto' : isFailed(s) ? 'failed' : s.status;
-  const markFailed = async (key, why) => {
-    try { await patchSlot(key, { autoFail: why }); }
-    catch (e) { console.error('실패 표시 저장 실패:', key, e); }
-  };
+  const isFinding = s => isAuto(s) && !!s.autoRun.kf;
+  const runName = s => isFinding(s) ? '키워드 찾기' : '자동 접수';
+  const viewStatus = s => isFinding(s) ? s.status : isAuto(s) ? 'auto' : isFailed(s) ? 'failed' : s.status;
   // 배지 밑에는 짧은 사유만, 전체 사유는 마우스 올리면
   const failShort = why => /^키워드 실패.*조회 실패/.test(why) ? '조회 실패' : /유효키워드 없음/.test(why) ? '키워드 없음' : why.split(/ — |: /)[0];
   // 상태 배지 — 옛 재접수 기록(isRequeue, 정산 제외)은 '재접수 | 상태'(색은 그 상태 색)
   const statusBadge = s => {
+    if (isFinding(s)) return '<span class="status-badge s-find" title="키워드 찾는 중 — 끝날 때까지 바꿀 수 없음">찾는 중</span>';
     if (isAuto(s)) return '<span class="status-badge s-auto" title="자동 접수 중 — 끝날 때까지 바꿀 수 없음">자동</span>';
     if (isFailed(s)) { const why = s.autoFail || AUTO_LOST; return `<div title="${escProd(why)}"><span class="status-badge s-failed">실패</span><div style="font-size:10px;color:var(--danger);margin-top:3px;white-space:nowrap;">${escProd(failShort(why))}</div></div>`; }
     const html = stMap[s.status] || s.status;
@@ -772,7 +771,7 @@ window.toggleProdPanel = function(e) {
     filteredAll    = all;
     const pending  = allSlots.filter(s => viewStatus(s) === 'pending').length;
     const accepted = allSlots.filter(s => viewStatus(s) === 'accepted').length;
-    document.getElementById('stat-auto').textContent     = allSlots.filter(isAuto).length.toLocaleString();
+    document.getElementById('stat-auto').textContent     = allSlots.filter(s => viewStatus(s) === 'auto').length.toLocaleString();
     document.getElementById('stat-failed').textContent   = allSlots.filter(isFailed).length.toLocaleString();
     const active   = allSlots.filter(s => s.status === 'active').length;
     document.getElementById('stat-pending').textContent  = pending.toLocaleString();
@@ -794,7 +793,7 @@ window.toggleProdPanel = function(e) {
     } else {
       body.innerHTML = page.map((s,i) => `
         <tr>
-          <td><input type="checkbox" class="row-check" data-key="${s._key}" ${isAuto(s) ? 'disabled title="자동 접수 중"' : ''}></td>
+          <td><input type="checkbox" class="row-check" data-key="${s._key}" ${isAuto(s) ? `disabled title="${runName(s)} 중"` : ''}></td>
           <td style="color:var(--text2)">${s.createdAt ? ymd(new Date(s.createdAt)) : '-'}</td>
           <td style="font-weight:600">${escProd(s.agencyId||'-')}</td>
           <td>${HI.ratioBadgeHtml(s.yupflRatio, s)}</td>
@@ -808,7 +807,7 @@ window.toggleProdPanel = function(e) {
           <td><strong>${s.dailyTarget ? s.dailyTarget.toLocaleString() : '-'}</strong>${HI.dailySplitHtml(s)}</td>
           <td>${statusBadge(s)}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span class="status-badge s-failed" title="· 분할 예약 ${s.scheduleFailed}건 등록 실패&#10;· 그날 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:var(--danger);color:#fff;padding:2px 8px;line-height:1.4;border-radius:6px;" title="· 비즈핏 캐시 차감 안 됨&#10;· 클릭하면 재시도" onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
           <td>
-            ${isAuto(s) ? '<span style="font-size:11px;color:var(--daily);">자동 접수 중</span>' : `<div style="display:flex;gap:5px;justify-content:center;">
+            ${isAuto(s) ? `<span style="font-size:11px;color:var(${isFinding(s) ? '--reserved);">키워드 찾는 중' : '--daily);">자동 접수 중'}</span>` : `<div style="display:flex;gap:5px;justify-content:center;">
               <button class="action-btn" style="background:var(--soft);color:var(--text2);" onclick="viewDetail('${s._key}')">상세</button>
               ${s.status==='pending' ? `
                 <button class="action-btn btn-tint" style="--c:var(--accepted)" onclick="acceptOne('${s._key}')">접수</button>
@@ -934,10 +933,10 @@ window.toggleProdPanel = function(e) {
   };
 
   // 상세 팝업의 키워드·블로그URL 입력칸 값이 바뀐 경우에만 저장 — acceptFromDetail/closeDetailModal 공용
-  // 반환 false = 상세를 열어 둔 사이 자동 접수가 시작돼 저장 안 함
+  // 반환 false = 상세를 열어 둔 사이 자동 접수·키워드 찾기가 시작돼 저장 안 함
   async function saveDetailFields(key) {
     const s0 = allSlots.find(x => x._key === key);
-    if (isAuto(s0)) { alert('자동 접수가 진행 중이라 상세에서 고친 내용은 저장하지 않았습니다.'); return false; }
+    if (isAuto(s0)) { alert(runName(s0) + '가 진행 중이라 상세에서 고친 내용은 저장하지 않았습니다.'); return false; }
     // 기본 필드(대행사/플레이스명/순위키워드/URL/MID/일목표/일수/단가/기간/메모) — 편집 가능
     const readField = (id, num) => {
       const el = document.getElementById(id);
@@ -1043,7 +1042,7 @@ window.toggleProdPanel = function(e) {
     if (_detailOpen) return;
     const s = allSlots.find(x => x._key === key);
     if (!s) return;
-    if (isAuto(s)) { alert('자동 접수가 진행 중인 캠페인입니다. 끝난 뒤 열어 주세요.'); return; }
+    if (isAuto(s)) { alert(runName(s) + '가 진행 중인 캠페인입니다. 끝난 뒤 열어 주세요.'); return; }
     _detailOpen = true;
     try { await HI.ensureKeywords([s]); } catch (e) { _detailOpen = false; alert('키워드를 불러오지 못했습니다. 다시 시도해 주세요.\n' + e.message); return; }
     const kwAB = detailKwAB(s);
@@ -2735,7 +2734,7 @@ window.toggleProdPanel = function(e) {
 
   // 대기 캠페인 목록(오래된 접수부터) — 키워드 찾기 탭은 MID로 묶어 앞에서 KF_MAX개 기본 체크,
   // 자동 접수 탭은 캠페인마다 한 줄이고 실제 접수까지 가므로 목록에서 체크해 온 것만 체크
-  let kfRun = null;   // { ac, stop } — 실행 중
+  let kfRun = null;   // { ac, stop, id, kf(키워드 찾기 탭) } — 실행 중
   function kfInit(ov, auto, keys) {
     const byMid = new Map();
     // 비고가 부산이면 키워드가 필요 없어 키워드 찾기 탭에선 뺌
@@ -2840,7 +2839,7 @@ window.toggleProdPanel = function(e) {
     const a = last.a.join(','), b = last.b.join(','), c = (last.c || []).join(','), kw = joinAB(a, b);
     const slots = x.slots.filter(s => { const l = liveSlot(s._key); return l?.status === 'pending' && (!isAuto(l) || l.autoRun.id === kfRun.id); });   // 도는 사이 다른 데서 바뀐 건 제외
     for (const s of slots) {
-      const updates = { searchKeyword: kw, searchKeywordA: a || null, searchKeywordB: b || null, searchKeywordC: c || null, status: 'accepted' };
+      const updates = { searchKeyword: kw, searchKeywordA: a || null, searchKeywordB: b || null, searchKeywordC: c || null, status: 'accepted', ...(kfRun.kf ? { autoRun: null } : {}) };   // 키워드 찾기 탭은 여기서 끝, 자동 접수는 접수까지 잠금 유지
       await patchSlot(s._key, updates);
     }
     // 시트 기입은 상세 '접수'와 같음 — 실패해도 전환은 그대로
@@ -2850,37 +2849,60 @@ window.toggleProdPanel = function(e) {
     return 'ok';
   }
   const failWhy = res => `키워드 실패 — ${res.replace(/^실패: /, '')}`;
+  // 도는 동안 4분마다 신호 — '자동'·'찾는 중' 잠금 유지(hi-store AUTO_TTL_MS 12분)
+  const lockBeat = heldKeys => setInterval(() => { const keys = heldKeys(); if (keys.length) HI.autoBeat(keys).catch(e => console.warn('진행 중 신호 저장 실패:', e)); }, 240000);
   async function kfStart(list, paint, runBtn) {
     const todo = list.filter(x => x.on);
     if (!todo.length) return alert('키워드를 찾을 캠페인을 선택해주세요.');
     const nSlots = todo.reduce((n, x) => n + x.slots.length, 0);
     if (!confirm(`대기 ${nSlots}건(MID ${todo.length}개) 키워드를 찾아 접수로 바꿀까요?\n· 한 건에 몇 분 걸림\n· 창을 닫으면 멈춤`)) return;
-    kfRun = { ac: new AbortController(), stop: false };
+    const id = Math.random().toString(36).slice(2);
+    kfRun = { ac: new AbortController(), stop: false, id, kf: true };
+    HI.autoOwn(id);
     runBtn.textContent = '■ 멈춤'; todo.forEach(x => x.res = '대기'); paint();
-    // 다시 도는 동안은 대기로 — 멈춰서 못 돌린 건은 끝에 원래 사유로 되돌림
-    const was = todo.flatMap(x => x.slots.map(s => liveSlot(s._key)).filter(s => s && isFailed(s)).map(s => ({ x, key: s._key, why: s.autoFail }))), tried = new Set();
-    await Promise.all(was.map(w => markFailed(w.key, null)));
-    const markPending = (key, why) => liveSlot(key)?.status === 'pending' && markFailed(key, why);   // 도는 사이 다른 데서 접수된 건은 뺌
-    // 기준 = 저장 설정(없으면 등록툴 설정)
-    const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules()]);
-    const useGuide = guideModeOn;   // 실행 시작 때 가이드_접수 켜짐이면 MID마다 분류별 가이드 가능 키워드·업체명 거르기, 꺼짐이면 저장 설정 그대로
-    const base = saved || j?.rules || null;
-    let ok = 0;
-    for (const x of todo) {
-      if (kfRun.stop) break;
-      // 쉬지 않고 이어 돌리면 프록시 IP가 네이버 429에 걸려 재시도로 느려지고 조회 실패가 쌓임 — MID 사이 15초 쉼
-      // ponytail: 고정 15초, 그래도 실패가 쌓이면 늘리거나 직전 failed 수에 맞춰 조절
-      if (x !== todo[0]) { x.res = '차단 방지 대기(15초)'; paint(); await kfSleep(15000, kfRun.ac); if (kfRun.stop) { x.res = '멈춤'; break; } }
-      const got = await kfFind(x, base, useGuide, paint);
-      if (got === 'stop') break;
-      tried.add(x);
-      if (got === 'ok') ok += x.done.length;
-      else await Promise.all(x.slots.map(s => markPending(s._key, failWhy(x.res))));
-    }
-    await Promise.all(was.filter(w => !tried.has(w.x)).map(w => markPending(w.key, w.why)));
+    // 도는 동안은 '찾는 중'(다른 곳 저장 막음) — 한 건 끝날 때마다 풀고, 못 돌린 건은 원래 실패 사유로 되돌림
+    const held = key => liveSlot(key)?.autoRun?.id === id, why = new Map(), keysOf = x => x.slots.map(s => s._key);
+    const release = async key => {
+      if (!held(key)) return;
+      try { await patchSlot(key, { autoRun: null, ...(liveSlot(key).status === 'pending' && why.get(key) ? { autoFail: why.get(key) } : {}) }); }
+      catch (e) { console.error('찾는 중 표시 지우기 실패:', key, e); }
+    };
+    const beat = lockBeat(() => todo.flatMap(keysOf).filter(held));
+    let ok = 0, err = null;
+    try {
+      await Promise.all(todo.flatMap(x => keysOf(x).map(async key => {
+        const s = liveSlot(key);
+        if (s?.status !== 'pending') return;
+        if (isFailed(s)) why.set(key, s.autoFail || AUTO_LOST);
+        try { await patchSlot(key, { autoRun: { id, at: new Date().toISOString(), kf: true }, autoFail: null }); }
+        catch (e) { x.res = '실패: ' + (e.message || e); }
+      })));
+      // 기준 = 저장 설정(없으면 등록툴 설정)
+      const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules()]);
+      const useGuide = guideModeOn;   // 실행 시작 때 가이드_접수 켜짐이면 MID마다 분류별 가이드 가능 키워드·업체명 거르기, 꺼짐이면 저장 설정 그대로
+      const base = saved || j?.rules || null;
+      let first = true;
+      for (const x of todo) {
+        if (kfRun.stop) break;
+        if (!keysOf(x).some(held)) { if (x.res === '대기') x.res = '건너뜀: 이미 대기 상태가 아님'; paint(); continue; }
+        // 쉬지 않고 이어 돌리면 프록시 IP가 네이버 429에 걸려 재시도로 느려지고 조회 실패가 쌓임 — MID 사이 15초 쉼
+        // ponytail: 고정 15초, 그래도 실패가 쌓이면 늘리거나 직전 failed 수에 맞춰 조절
+        if (!first) { x.res = '차단 방지 대기(15초)'; paint(); await kfSleep(15000, kfRun.ac); if (kfRun.stop) { x.res = '멈춤'; break; } }
+        first = false;
+        const got = await kfFind(x, base, useGuide, paint);
+        if (got === 'stop') break;
+        if (got === 'ok') ok += x.done.length;
+        else keysOf(x).forEach(key => why.set(key, failWhy(x.res)));
+        await Promise.all(keysOf(x).map(release));
+      }
+    } catch (e) { console.error('키워드 찾기 오류:', e); err = e; }
+    // 인터넷이 끊기면 저장이 안 끝나므로 10초까지만 기다림
+    await Promise.race([kfSleep(10000, new AbortController()), Promise.all(todo.flatMap(keysOf).map(release))]);
+    clearInterval(beat);
     todo.forEach(x => { if (x.res === '대기') x.res = ''; });
     kfRun = null; runBtn.textContent = '실행'; paint();
     renderReceipts(false);
+    if (err) alert('키워드 찾기가 중간에 멈췄습니다: ' + (err.message || err));
     if (ok) alert(`접수 전환 ${ok}건 완료`);
   }
 
@@ -3769,7 +3791,7 @@ window.toggleProdPanel = function(e) {
     kfRun = { ac: new AbortController(), stop: false, id };
     HI.autoOwn(id);
     const held = it => { const s = liveSlot(it.key); return s?.autoRun?.id === id && ['pending', 'accepted'].includes(s.status); };
-    const beat = setInterval(() => { const keys = items.filter(held).map(it => it.key); if (keys.length) HI.autoBeat(keys).catch(e => console.warn('자동 접수 신호 저장 실패:', e)); }, 240000);   // '자동' 잠금 유지(hi-store AUTO_TTL_MS 12분)
+    const beat = lockBeat(() => items.filter(held).map(it => it.key));
     st.stage = 'run'; st.notes = [];
     const realAlert = window.alert;
     window.alert = m => { if (!st.notes.includes(String(m))) st.notes.push(String(m)); };   // 알림창이 뜨면 사람이 닫을 때까지 멈추므로 결과 화면에 모음
