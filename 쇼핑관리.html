@@ -886,7 +886,7 @@
         // 단가별로 목표·환불 전 금액 합산
         const byUnit = {};
         list.forEach(is => { const p = byUnit[is.unitShown] = byUnit[is.unitShown] || { goal: 0, unit: is.unitShown || 0, gross: 0 }; p.goal += goal(is); p.gross += is.qty * is.price; });
-        const msg = HI.settleMsg({ camp: qty, parts: Object.values(byUnit).sort((a, b) => a.unit - b.unit), refund: rf, dep });
+        const msg = HI.settleMsg({ camp: qty, parts: Object.values(byUnit).sort((a, b) => a.unit - b.unit), refund: rf, refundLeft: Object.values(PENDING).reduce((a, x) => a + (x.payer === p ? x.remaining || 0 : 0), 0), dep });
         navigator.clipboard.writeText(msg).then(() => { this.classList.add('ok'); this.textContent = '✓ 복사됨'; setTimeout(() => { this.classList.remove('ok'); this.textContent = '복사'; }, 1500); });
       };
       body.appendChild(block);

@@ -1394,7 +1394,7 @@
         // 단가별로 목표·환불 전 금액 합산
         const byUnit={};
         list.forEach(r=>{const p=byUnit[r.unitPrice]=byUnit[r.unitPrice]||{goal:0,unit:r.unitPrice,gross:0};p.goal+=r.totalGoal;p.gross+=r.amount+r.refund;});
-        const msg=HI.settleMsg({camp:totalCamp,parts:Object.values(byUnit).sort((a,b)=>a.unit-b.unit),refund:totalRefund,dep:totalDep});
+        const msg=HI.settleMsg({camp:totalCamp,parts:Object.values(byUnit).sort((a,b)=>a.unit-b.unit),refund:totalRefund,refundLeft:Object.values(pendingRefunds).reduce((a,p)=>a+(p.agencyId===agency?p.remaining||0:0),0),dep:totalDep});
         navigator.clipboard.writeText(msg).then(()=>{
           const btn=this;
           btn.classList.add('ok');btn.textContent='✓ 복사됨';

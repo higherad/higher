@@ -266,6 +266,12 @@ assert.equal(HI.esc('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;
   assert.equal(title(HI.ratioBadgeHtml(rw, {})), undefined);
   assert.equal(title(HI.ratioBadgeHtml({ reward: 0, yupfl: 100, vendor: '부산' })), undefined);
 }
+// 입금 안내 문구 — 환불 잔액은 남아 있을 때만
+{
+  const o = { camp: 2, parts: [{ goal: 1100, unit: 27, gross: 29700 }], refund: 29700, dep: 0 };
+  assert.ok(HI.settleMsg({ ...o, refundLeft: 13500 }).includes('• 금액: 0원 (VAT 별도)\n\n• 환불 잔액: 13,500원\n\n• 은행'));
+  assert.ok(!HI.settleMsg(o).includes('잔액'));
+}
 const realGetLive = HI.getLive;
 HI.getLive = async () => Object.entries(tree.hi.campaigns.live || {}).map(([k, v]) => ({ ...v, _key: k })); // 가짜 DB엔 목록 이벤트가 없어 직접 읽음
 // 휴지통 이동 → 자동 차감한 환불이 묶음 금액을 넘으면 넘친 만큼 환불 예정으로 되돌림

@@ -515,7 +515,7 @@ const HI = {
   vat: vatOf,
   // 입금 안내 복사 문구(정산관리·쇼핑관리, 도구모음 단가 계산기와 같은 형식)
   // parts = 단가별 {goal, unit, gross(환불 전 금액)}, refund = 환불 합계, dep = 입금액(묶음별 올림 합)
-  settleMsg({ camp, parts, refund = 0, dep }) {
+  settleMsg({ camp, parts, refund = 0, refundLeft = 0, dep }) {
     const w = n => `${Math.round(n).toLocaleString()}원`, gross = parts.reduce((a, p) => a + p.gross, 0);
     const L = [`• 캠페인 수: ${camp.toLocaleString()}건`];
     // 목표 × 단가 = 금액이 맞을 때만 계산식, 아니면(옛 데이터 등) 목표·단가·금액 따로
@@ -526,6 +526,7 @@ const HI = {
       if (!refund) L.push(`• 금액: ${w(gross)} (VAT 별도)`);
     }
     if (refund) L.push(`• 환불 금액: -${w(refund)}`, `• 금액: ${w(Math.max(0, gross - refund))} (VAT 별도)`);
+    if (refundLeft > 0) L.push('', `• 환불 잔액: ${w(refundLeft)}`); // 아직 안 뗀 환불 예정
     return `${L.join('\n')}\n\n• 은행: IBK기업은행\n• 계좌: 666-045450-04-013\n• 예금주: 주식회사 하이어애드\n• 입금액: ${w(dep)} (VAT 포함)\n\n확인 후 입금 부탁드립니다.`;
   },
   // HTML 특수문자 이스케이프(화면 표시용)
