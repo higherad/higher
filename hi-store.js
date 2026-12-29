@@ -11,7 +11,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
 import { getDatabase, ref, query, orderByChild, orderByKey, equalTo, startAt,
   set as _set, get as _get, push as _push, update as _update, remove as _remove, onValue as _onValue,
-  onChildAdded, onChildChanged, onChildRemoved, onDisconnect, goOffline, goOnline, runTransaction }
+  onChildAdded, onChildChanged, onChildRemoved, onDisconnect, goOffline, goOnline, runTransaction, increment }
   from "https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, reauthenticateWithCredential, EmailAuthProvider }
   from "https://www.gstatic.com/firebasejs/10.10.0/firebase-auth.js";
@@ -387,6 +387,43 @@ async function adjustSettleSnapshot(slot, lostDays, lostSlots = 0) {
   });
 }
 
+// 휴지통 이동으로 묶음 금액이 환불보다 작아지면 넘친 만큼을 자동 차감했던 환불 예정에 되돌림(다음 묶음에서 다시 차감).
+// 직접 넣은 환불은 안 건드림. applied 기록은 0이 돼도 남겨 같은 묶음에서 다시 떼지 않게 함
+// shortcut: 같은 묶음 캠페인 2건을 두 화면에서 동시에 지우면 두 번 되돌릴 수 있음, 실제로 겹치면 환불 예정 트랜잭션으로 교체
+async function releasePendingRefund(key, slot) {
+  const sk = HI.settleGroupKey(slot), refundPath = `${P.refunds}/${HI.refundGroupKey(slot)}`, snapPath = `${P.snapshots}/${sk}`;
+  const refund = Number((await get(ref(db, refundPath))).val()) || 0;
+  if (!refund) return;
+  const pend = Object.entries((await get(ref(db, P.pendingRefunds))).val() || {}).filter(([, p]) => p.applied?.[sk] > 0);
+  if (!pend.length) return;
+  const snap = (await get(ref(db, snapPath))).val();
+  let gross;
+  if (snap && minuteKey(slot.createdAt).slice(0, 10) < ymd(new Date())) gross = (snap.amount || 0) + (snap.refund || 0); // 지난 날짜 = 고정 금액
+  else {
+    const [live, recent, users] = await Promise.all([HI.getLive(), HI.getRecentClosed(), HI.getUsers()]);
+    gross = [...new Map([...recent, ...live].map(s => [s._key, s])).values()]
+      .filter(s => s._key !== key && HI.isBillable(s) && HI.settleGroupKey(s) === sk)
+      .reduce((a, s) => a + HI.slotBill(s, users.find(u => u.username === s.userId)).amount, 0);
+  }
+  let over = refund - Math.max(0, gross), total = 0;
+  const updates = {};
+  for (const [id, p] of pend) {
+    const back = Math.min(over, p.applied[sk]);
+    if (back <= 0) break;
+    over -= back; total += back;
+    updates[`${P.pendingRefunds}/${id}/remaining`] = increment(back);
+    updates[`${P.pendingRefunds}/${id}/applied/${sk}`] = increment(-back);
+    updates[`${P.pendingRefunds}/${id}/completedAt`] = null;
+  }
+  if (!total) return;
+  updates[refundPath] = refund - total || null;
+  if (snap?.refund > 0) {
+    updates[`${snapPath}/refund`] = increment(-total);
+    updates[`${snapPath}/amount`] = increment(total);
+  }
+  await update(ref(db), updates);
+}
+
 // 지출관리 고정 금액도 같은 예외 — 캠페인 몫(고정 때 저장한 slots[key], 없으면 현재 원가로 계산) × 줄어든 일수 비율만큼 빼고(음수면 더함).
 // 묶음의 캠페인이 다 빠지면 count 0 → 지출관리에서 숨김
 async function adjustCostSnapshot(key, slot, lostDays, lostSlots = 0) {
@@ -675,6 +712,7 @@ const HI = {
     if (HI.isBillable(cur.data)) {
       await adjustSettleSnapshot(cur.data, Number(cur.data.days) || 0, 1);
       await adjustCostSnapshot(key, cur.data, Number(cur.data.days) || 0, 1);
+      await releasePendingRefund(key, cur.data);
     }
   },
   async restore(key) {

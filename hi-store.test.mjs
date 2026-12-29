@@ -10,7 +10,8 @@ function write(p, v) {
   const ks = parts(p), last = ks.pop();
   let n = tree;
   for (const k of ks) n = n[k] ??= {};
-  if (v === null || v === undefined) delete n[last]; else n[last] = structuredClone(v);
+  if (v?.inc !== undefined) n[last] = (n[last] || 0) + v.inc;
+  else if (v === null || v === undefined) delete n[last]; else n[last] = structuredClone(v);
 }
 const snap = (path, v) => ({ key: parts(path).pop(), exists: () => v !== undefined && v !== null, val: () => structuredClone(v ?? null) });
 let seq = 0;
@@ -23,7 +24,7 @@ const fb = {
     let v = read(r.path);
     const child = r.filters?.find(f => f.child)?.child, eq = r.filters?.find(f => 'eq' in f);
     if (child && eq && v) v = Object.fromEntries(Object.entries(v).filter(([, x]) => x[child] === eq.eq));
-    return snap(r.path, v && Object.keys(v).length === 0 ? undefined : v);
+    return snap(r.path, v && typeof v === 'object' && Object.keys(v).length === 0 ? undefined : v);
   },
   set: async (r, v) => write(r.path, v),
   update: async (r, obj) => { for (const [k, v] of Object.entries(obj)) write(`${r.path}/${k}`, v); },
@@ -31,7 +32,7 @@ const fb = {
   push: r => ({ path: `${r.path}/k${++seq}`, key: `k${++seq}` }),
   onValue: (r, cb) => { cb(snap(r.path, read(r.path))); return () => {}; }, onChildAdded() {}, onChildChanged() {}, onChildRemoved() {},
   onDisconnect: () => ({ remove() {}, cancel: () => Promise.resolve() }),
-  goOffline() {}, goOnline() {},
+  goOffline() {}, goOnline() {}, increment: inc => ({ inc }),
   runTransaction: async (r, fn) => { const nv = fn(read(r.path) ?? null); if (nv === undefined) return { committed: false }; write(r.path, nv); return { committed: true }; },
   signInWithEmailAndPassword: async () => ({ user: { uid: 'u' } }), signOut: async () => {},
 };
@@ -265,4 +266,35 @@ assert.equal(HI.esc('<a href="x">&</a>'), '&lt;a href=&quot;x&quot;&gt;&amp;&lt;
   assert.equal(title(HI.ratioBadgeHtml(rw, {})), undefined);
   assert.equal(title(HI.ratioBadgeHtml({ reward: 0, yupfl: 100, vendor: '부산' })), undefined);
 }
+const realGetLive = HI.getLive;
+HI.getLive = async () => Object.entries(tree.hi.campaigns.live || {}).map(([k, v]) => ({ ...v, _key: k })); // 가짜 DB엔 목록 이벤트가 없어 직접 읽음
+// 휴지통 이동 → 자동 차감한 환불이 묶음 금액을 넘으면 넘친 만큼 환불 예정으로 되돌림
+for (const [when, createdAt, hasSnap] of [['오늘', new Date().toISOString(), false], ['오늘 도장', new Date().toISOString(), true], ['지난 날짜', '2026-11-02T05:00:00.000Z', true]]) {
+  const add = (dailyTarget, days) => HI.addCampaign({ agencyId: 'R', userId: 'r1', mid: '9', unitPrice: 27, dailyTarget, days, createdAt });
+  const [a, b, x] = [await add(200, 2), await add(100, 7), await add(200, 2)];
+  const sk = HI.settleGroupKey(a), rk = HI.refundGroupKey(a);
+  const setup = (refund, applied) => {
+    tree.hi.billing = { ...tree.hi.billing, refunds: { [rk]: refund } };
+    tree.hi.pending_refunds = { p1: { agencyId: 'R', amount: 54000, remaining: 54000 - applied, applied: { [sk]: applied }, completedAt: 't' } };
+    tree.hi.settle_snapshots = hasSnap ? { [sk]: { amount: 40500 - refund, refund, totalTarget: 1500, slotCount: 3 } } : {};
+  };
+  const now = () => [tree.hi.billing.refunds[rk], tree.hi.pending_refunds.p1.remaining, tree.hi.pending_refunds.p1.applied[sk], tree.hi.settle_snapshots[sk]?.amount];
+  setup(40500, 40500);
+  await HI.trash(x._key);
+  assert.deepEqual(now(), [29700, 24300, 29700, hasSnap ? 0 : undefined], `${when}: 넘친 환불만 되돌림`);
+  assert.equal(tree.hi.pending_refunds.p1.completedAt, undefined, '다시 남은 금액이 생기면 완료 해제');
+  await HI.trash(a._key); await HI.trash(b._key);
+  assert.deepEqual(now(), [undefined, 54000, 0, hasSnap ? 0 : undefined], `${when}: 다 지우면 전액 되돌림`);
+  for (const s of [a, b, x]) await HI.restore(s._key);
+  setup(10000, 10000);
+  await HI.trash(x._key);
+  assert.deepEqual(now().slice(0, 3), [10000, 44000, 10000], `${when}: 환불이 묶음 금액 이하면 그대로`);
+  await HI.restore(x._key);
+  setup(40500, 5000); // 35,500원은 직접 넣은 환불
+  await HI.trash(x._key);
+  assert.deepEqual(now().slice(0, 3), [35500, 54000, 0], `${when}: 자동 차감분까지만 되돌림`);
+  for (const s of [a, b, x]) await HI.permanentDelete(s._key);
+  delete tree.hi.settle_snapshots; delete tree.hi.pending_refunds; delete tree.hi.billing.refunds;
+}
+HI.getLive = realGetLive;
 console.log('hi-store 자가검사 통과');
