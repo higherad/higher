@@ -654,6 +654,8 @@ const HI = {
   autoOwn(id) { myAutoRun = id; },
   autoBeat(keys) { const at = nowIso(); return update(ref(db), Object.fromEntries(keys.map(k => [`${P.live}/${k}/autoRun/at`, at]))); },
   approve(key, extra = {}) { return writeCampaign(key, { status: 'active', ...extra }); },
+  // 휴지통 목록 — 부를 때마다 서버 조회(status 인덱스), 최근 접수순
+  async getTrash() { return snapToArray(await get(query(ref(db, P.closed), orderByChild('status'), equalTo('deleted')))).sort(byCreated); },
   async trash(key) {
     const cur = await readCampaign(key);
     if (!cur || cur.data.status === 'deleted') return;

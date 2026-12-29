@@ -8,13 +8,6 @@
   #slots-page .rc-stat[onclick] { cursor:pointer; }
   #slots-page .rc-stat[onclick]:hover { border-color:#cbd5e1; background:var(--soft); }
   @media (max-width:1100px) { #slots-page .stat-bar { grid-template-columns:repeat(3,1fr); } }
-  @media (max-width:768px) {
-    /* 휴지통 팝업: 제목 줄 = 휴지통·건수 … 버튼, 설명은 다음 줄 */
-    #trash-modal .trash-head { padding:0 0 12px !important; flex-wrap:wrap; gap:8px; }
-    #trash-modal .trash-head > div:first-child { flex-wrap:wrap; gap:2px 8px !important; }
-    #trash-modal .trash-head > div:first-child > span:last-child { flex-basis:100%; }
-    #trash-modal #trash-table-area { padding-top:10px; }
-  }
   #slots-page .filter-bar {
     background:var(--card); border:1px solid var(--border); border-radius:10px;
     padding:12px 16px; display:flex; gap:8px; align-items:center; margin-bottom:12px; flex-wrap:wrap;
@@ -40,9 +33,6 @@
   .loading-wrap { display:flex;align-items:center;justify-content:center;height:200px;color:var(--muted);font-size:13px;gap:8px; }
   .spinner { width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite; }
   @keyframes spin { to{transform:rotate(360deg)} }
-  .trash-days-ok   { color:#059669; font-weight:700; }
-  .trash-days-warn { color:#d97706; font-weight:700; }
-  .trash-days-bad  { color:#dc2626; font-weight:700; }
   .status-badge { display:inline-block; font-size:11px; font-weight:600; line-height:1.4; padding:2px 8px; border-radius:6px; white-space:nowrap; color:var(--c); background:color-mix(in srgb, var(--c) 10%, var(--card)); }   /* 색은 --c 하나, 비율 배지(hi-store ratioBadgeHtml)와 같은 모양 */
   .s-active { --c:var(--accent); } .s-reserved { --c:var(--reserved); } .s-split { --c:var(--split); } .s-force { --c:var(--danger); }
   .s-pending { --c:var(--warn); } .s-wait { --c:var(--accepted); } .s-expired { --c:var(--muted); }
@@ -654,133 +644,6 @@
     renderSlots(false);
   }, [[cb => HI.subscribeLive(cb), v => { _live = v; }], [cb => HI.subscribeRecentClosed(cb), v => { _recent = v; }],
     [cb => HI.onCampaignAlarmsChange?.(cb), v => { _alarms = v; }]]);
-
-  // ── 휴지통 ─────────────────────────────────────────────────
-  // 한 벌 저장소라 탭 없이 하나로
-  const TRASH_DAYS = 30;
-
-  function _trashRemaining(deletedAt) {
-    if (!deletedAt) return TRASH_DAYS;
-    const expire = new Date(deletedAt).getTime() + TRASH_DAYS * 86400000;
-    return Math.max(0, Math.ceil((expire - Date.now()) / 86400000));
-  }
-
-  const _fmtDateOnly = iso => iso ? ymd(new Date(iso)) : '-';
-
-  window.openTrashView = async function() {
-    if (document.getElementById('trash-modal')) return;
-    const overlay = document.createElement('div');
-    overlay.id = 'trash-modal';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9500;display:flex;align-items:flex-start;justify-content:center;padding:40px 20px;overflow-y:auto;';
-    overlay.innerHTML = `
-      <div style="background:var(--card);border-radius:16px;width:100%;max-width:1100px;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden;">
-        <div class="trash-head" style="padding:20px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <span style="font-size:17px;font-weight:700;">휴지통</span>
-            <span id="trash-count" style="font-size:13px;font-weight:600;color:var(--text2);"></span>
-            <span style="font-size:12px;color:var(--muted);">삭제 후 ${TRASH_DAYS}일간 보관 · 기간 만료 시 자동 영구삭제</span>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <button onclick="emptyTrash()" style="padding:7px 14px;border:none;border-radius:6px;background:var(--danger);color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">전체 영구삭제</button>
-            <button onclick="document.getElementById('trash-modal').remove()" style="padding:7px 14px;border:1px solid var(--border);border-radius:6px;background:var(--card);font-size:12px;cursor:pointer;font-family:inherit;">닫기</button>
-          </div>
-        </div>
-        <div id="trash-table-area" style="min-height:200px;">
-          <div class="loading-wrap"><div class="spinner"></div> 불러오는 중...</div>
-        </div>
-      </div>`;
-    document.body.appendChild(overlay);
-    await _renderTrashContent();
-  };
-
-  // 이미 받아둔 allSlots 재사용 — 삭제/복구 시 각 함수가 allSlots를 직접 patch해 최신 유지
-  async function _renderTrashContent() {
-    const area = document.getElementById('trash-table-area');
-    if (!area) return;
-    // 종료일이 오래된 캠페인도 최근에 삭제됐을 수 있어 종료 전체를 받은 뒤 찾음
-    await loadSlotsHistory();
-    const trashed = allSlots.filter(s => s.status === 'deleted');
-
-    // 30일 초과 항목 자동 영구삭제
-    const now = Date.now();
-    const expired = trashed.filter(s => s.deletedAt && now > new Date(s.deletedAt).getTime() + TRASH_DAYS * 86400000);
-    if (expired.length) {
-      await Promise.all(expired.map(s => HI.permanentDelete(s._key)));
-      const expiredKeys = new Set(expired.map(s => s._key));
-      allSlots = allSlots.filter(s => !expiredKeys.has(s._key));
-    }
-    const active = trashed.filter(s => !expired.includes(s));
-    const cnt = document.getElementById('trash-count');
-    if (cnt) cnt.textContent = `${active.length}건`;
-
-    if (!active.length) {
-      area.innerHTML = `<div style="padding:60px 0;text-align:center;color:var(--muted);font-size:13px;">휴지통이 비어 있습니다.</div>`;
-      return;
-    }
-
-    area.innerHTML = `
-      <div class="tbl-wrap" data-card="플레이스명"><table style="width:100%;border-collapse:collapse;font-size:12px;">
-        <thead>
-          <tr>
-            <th style="background:var(--head);color:#fff;padding:10px;font-weight:500;text-align:center;white-space:nowrap;border-right:1px solid var(--headline);">접수일시</th>
-            <th style="background:var(--head);color:#fff;padding:10px;font-weight:500;text-align:center;white-space:nowrap;border-right:1px solid var(--headline);">대행사</th>
-            <th style="background:var(--head);color:#fff;padding:10px;font-weight:500;text-align:center;white-space:nowrap;border-right:1px solid var(--headline);">비율</th>
-            <th style="background:var(--head);color:#fff;padding:10px;font-weight:500;text-align:center;white-space:nowrap;border-right:1px solid var(--headline);">플레이스명</th>
-            <th style="background:var(--head);color:#fff;padding:10px;font-weight:500;text-align:center;white-space:nowrap;border-right:1px solid var(--headline);">MID</th>
-            <th style="background:var(--head);color:#fff;padding:10px;font-weight:500;text-align:center;white-space:nowrap;border-right:1px solid var(--headline);">삭제일시</th>
-            <th style="background:var(--head);color:#fff;padding:10px;font-weight:500;text-align:center;white-space:nowrap;border-right:1px solid var(--headline);">남은 기간</th>
-            <th style="background:var(--head);color:#fff;padding:10px;font-weight:500;text-align:center;white-space:nowrap;">액션</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${active.map(s => {
-            const rem = _trashRemaining(s.deletedAt);
-            const remCls = rem > 14 ? 'trash-days-ok' : rem > 7 ? 'trash-days-warn' : 'trash-days-bad';
-            return `<tr style="border-bottom:1px solid var(--border);">
-              <td style="padding:10px;text-align:center;color:var(--text2);">${_fmtDateOnly(s.createdAt)}</td>
-              <td style="padding:10px;text-align:center;font-weight:600;">${s.agencyId||'-'}</td>
-              <td style="padding:10px;text-align:center;">${HI.ratioBadgeHtml(s.yupflRatio, s)}</td>
-              <td style="padding:10px;text-align:center;">${s.storeName||'-'}</td>
-              <td style="padding:10px;text-align:center;font-size:11px;color:var(--text2);">${s.mid||'-'}</td>
-              <td style="padding:10px;text-align:center;color:var(--text2);">${_fmtDateOnly(s.deletedAt)}</td>
-              <td style="padding:10px;text-align:center;"><span class="${remCls}">${rem}일</span></td>
-              <td style="padding:10px;text-align:center;">
-                <div style="display:flex;gap:5px;justify-content:center;">
-                  <button onclick="restoreFromTrash('${s._key}')" class="action-btn btn-tint" style="--c:var(--accent)">복구</button>
-                  <button onclick="permanentDeleteFromTrash('${s._key}')" class="action-btn btn-tint" style="--c:var(--danger)">영구삭제</button>
-                </div>
-              </td>
-            </tr>`;
-          }).join('')}
-        </tbody>
-      </table></div>`;
-  }
-
-  window.restoreFromTrash = async function(key) {
-    if (!confirm('이 캠페인을 복구할까요?')) return;
-    const slot = allSlots.find(s => s._key === key);
-    await HI.restore(key);
-    if (slot) { slot.status = slot.originalStatus || 'pending'; delete slot.deletedAt; delete slot.originalStatus; }
-    await _renderTrashContent();
-    renderSlots(false); // allSlots를 이미 위에서 patch했으므로 강제 재조회 불필요
-  };
-
-  window.permanentDeleteFromTrash = async function(key) {
-    if (!confirm('영구 삭제할까요?\n· 복구 불가\n· 정산 데이터도 삭제')) return;
-    await HI.permanentDelete(key);
-    allSlots = allSlots.filter(s => s._key !== key);
-    await _renderTrashContent();
-  };
-
-  window.emptyTrash = async function() {
-    const trashed = allSlots.filter(s => s.status === 'deleted');
-    if (!trashed.length) { alert('휴지통이 이미 비어 있습니다.'); return; }
-    if (!confirm(`휴지통 ${trashed.length}건을 영구 삭제할까요?\n· 복구 불가\n· 정산 데이터도 삭제`)) return;
-    const trashedKeys = new Set(trashed.map(s => s._key));
-    await Promise.all(trashed.map(s => HI.permanentDelete(s._key)));
-    allSlots = allSlots.filter(s => !trashedKeys.has(s._key));
-    await _renderTrashContent();
-  };
 
 })();
 </script>
