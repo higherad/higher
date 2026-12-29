@@ -525,7 +525,7 @@ window.toggleProdPanel = function(e) {
     force_stopped: '<span class="status-badge s-force">강제종료</span>',
   };
   // '실패' = 자동 접수·키워드 찾기가 끝났는데 안 된 대기·접수 건. 저장 상태(status)는 그대로라 기능은 대기·접수와 같고 화면에만 실패로 보임(autoFail = 사유)
-  const AUTO_LOST = "자동 접수가 중간에 끊김 — '접수 신청'으로 접수됐는지 확인";
+  const AUTO_LOST = "중간에 끊김 — '접수 신청'으로 접수됐는지 확인";
   const isFailed = s => (!!s.autoFail || HI.autoState(s) === 'lost') && (s.status === 'pending' || s.status === 'accepted');
   // '자동' = 자동 접수가 도는 중인 대기·접수 건 — 끝날 때까지 이 목록의 기능을 막음(저장은 hi-store writeCampaign이 막음)
   const isAuto = s => HI.autoState(s) === 'run';
@@ -534,10 +534,12 @@ window.toggleProdPanel = function(e) {
     try { await patchSlot(key, { autoFail: why }); }
     catch (e) { console.error('실패 표시 저장 실패:', key, e); }
   };
+  // 배지 밑에는 짧은 사유만, 전체 사유는 마우스 올리면
+  const failShort = why => /^키워드 실패.*조회 실패/.test(why) ? '조회 실패' : /유효키워드 없음/.test(why) ? '키워드 없음' : why.split(/ — |: /)[0];
   // 상태 배지 — 옛 재접수 기록(isRequeue, 정산 제외)은 '재접수 | 상태'(색은 그 상태 색)
   const statusBadge = s => {
     if (isAuto(s)) return '<span class="status-badge s-auto" title="자동 접수 중 — 끝날 때까지 바꿀 수 없음">자동</span>';
-    if (isFailed(s)) return `<span class="status-badge s-failed">실패</span><div style="font-size:10px;color:var(--danger);margin-top:3px;white-space:normal;">${escProd(s.autoFail || AUTO_LOST)}</div>`;
+    if (isFailed(s)) { const why = s.autoFail || AUTO_LOST; return `<div title="${escProd(why)}"><span class="status-badge s-failed">실패</span><div style="font-size:10px;color:var(--danger);margin-top:3px;white-space:nowrap;">${escProd(failShort(why))}</div></div>`; }
     const html = stMap[s.status] || s.status;
     return s.isRequeue && stMap[s.status]
       ? html.replace('<span ', '<span title="· 정산 제외" ').replace(/>([^<]+)<\/span>$/, '>재접수 | $1</span>') : html;
