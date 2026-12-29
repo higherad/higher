@@ -13,7 +13,7 @@ import { getDatabase, ref, query, orderByChild, orderByKey, equalTo, startAt,
   set as _set, get as _get, push as _push, update as _update, remove as _remove, onValue as _onValue,
   onChildAdded, onChildChanged, onChildRemoved, onDisconnect, goOffline, goOnline, runTransaction }
   from "https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js";
-import { getAuth, signInWithEmailAndPassword, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider }
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, updatePassword, reauthenticateWithCredential, EmailAuthProvider }
   from "https://www.gstatic.com/firebasejs/10.10.0/firebase-auth.js";
 
 const app = initializeApp({
@@ -35,6 +35,20 @@ window.addEventListener('pageshow', e => { if (e.persisted) goOnline(db); });
 
 // 새로고침 직후 세션 복원 전에 읽으면 규칙(auth != null)에 걸림 — 모든 접근은 authReady 이후
 const authReady = auth.authStateReady();
+// 화면의 로그인 표시(sessionStorage)는 탭마다 따로, 실제 로그인(Firebase)은 모든 탭 공용 — 다른 탭 로그아웃·비밀번호 변경으로
+// 실제 로그인만 풀리면 표시를 지우고 로그인 화면으로 보냄(안 그러면 화면은 멀쩡한데 저장·접수가 전부 실패)
+onAuthStateChanged(auth, user => {
+  if (user || sessionStorage.getItem('ha_admin_auth') !== '1') return;
+  sessionStorage.removeItem('ha_admin_auth');
+  sessionStorage.removeItem('ha_current_user');
+  alert('로그인이 풀렸습니다. 다시 로그인해 주세요.');
+  location.href = 'admin-login.html';
+});
+async function idToken() {
+  await authReady;
+  if (!auth.currentUser) throw new Error('로그인이 풀렸습니다. 다시 로그인해 주세요.');
+  return auth.currentUser.getIdToken();
+}
 async function get(r)       { await authReady; return _get(r); }
 async function set(r, v)    { await authReady; return _set(r, v); }
 async function update(r, v) { await authReady; return _update(r, v); }
@@ -157,11 +171,9 @@ function withoutNulls(o) {
 
 // ── 텔레그램 (/notify) ────────
 async function callServer(path, body) {
-  await authReady;
-  const idToken = await auth.currentUser.getIdToken();
   const res = await fetch(`${CLOUD_RUN}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${idToken}` },
+    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${await idToken()}` },
     body: JSON.stringify(body || {}),
   });
   if (!res.ok) {
@@ -480,8 +492,7 @@ const HI = {
   esc: v => String(v ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
   // 직원 전용 서버(higherad-direct-proxy 등) 호출용 로그인 토큰 헤더
   async authHeaders() {
-    await authReady;
-    return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${await auth.currentUser.getIdToken()}` };
+    return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${await idToken()}` };
   },
   authReady,
   ROOT,

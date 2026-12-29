@@ -15,7 +15,7 @@ function write(p, v) {
 const snap = (path, v) => ({ key: parts(path).pop(), exists: () => v !== undefined && v !== null, val: () => structuredClone(v ?? null) });
 let seq = 0;
 const fb = {
-  initializeApp: () => ({}), getDatabase: () => ({}), getAuth: () => ({ authStateReady: () => Promise.resolve(), currentUser: { getIdToken: async () => 't' } }),
+  onAuthStateChanged: () => {}, initializeApp: () => ({}), getDatabase: () => ({}), getAuth: () => ({ authStateReady: () => Promise.resolve(), currentUser: { getIdToken: async () => 't' } }),
   ref: (_db, path = '') => ({ path }),
   query: (r, ...f) => ({ path: r.path, filters: f }),
   orderByChild: f => ({ child: f }), equalTo: v => ({ eq: v }), startAt: v => ({ start: v }), orderByKey: () => ({}), limitToLast: () => ({}),
