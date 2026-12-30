@@ -836,14 +836,6 @@ const HI = {
     return { endDate };
   },
 
-  // 비즈핏 강제종료 성공 후 같은 MID의 진행 중(승인) 캠페인 처리 — 상태 force_stopped + 원래 종료일·강제종료일 기록
-  // (일수·금액은 안 바꿈, 다음 날 자동 종료)
-  async forceStopMid(mid, today = ymd(new Date())) {
-    const camps = (await HI.getByMid(mid)).filter(s => s.mid === mid && s.status === 'active' && !(s.startDate > today));
-    for (const s of camps) await writeCampaign(s._key, { status: 'force_stopped', origEndDate: s.endDate || '', forceStoppedAt: today });
-    return { stopped: camps.length };
-  },
-
   // ── 원자적 선점 ───────────────────────────────────────────
   // 비즈핏 캐시 차감 선점 — 서버 /bizfit-refund는 받은 요청을 전부 실제 차감. force = 사람이 '재시도'(결과 불명 선점 덮어씀)
   async claimBizfitDeduct(keys, force = false) {

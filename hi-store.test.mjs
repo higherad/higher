@@ -137,13 +137,13 @@ await HI.stampChargeAndPaid([o1]);
 assert.equal(tree.hi.settle_snapshots[gk].amount, 123, '고정 금액은 건드리지 않음');
 assert.equal(tree.hi.settle_snapshots[gk].chargeConfirmedByName, '관리자');
 
-// ── 강제종료: 같은 MID 진행 중만 force_stopped, 재접수는 안 만듦, 다음 날 종료 ──
+// ── 강제종료(접수관리 환불 창이 쓰는 값): 새 캠페인 없음, 다음 날 종료 ──
 const f1 = await HI.addCampaign({ agencyId: 'A', userId: 'u1', mid: '777', searchKeyword: 'fk', days: 10, dailyTarget: 50, unitPrice: 20,
   startDate: '2026-10-10', endDate: '2026-10-19' });
 const fPending = await HI.addCampaign({ agencyId: 'A', userId: 'u1', mid: '777', days: 5, dailyTarget: 10, startDate: '2026-10-14', endDate: '2026-10-18' });
 await HI.updateCampaign(f1._key, { status: 'active' });
 const liveCount = Object.keys(tree.hi.campaigns.live).length;
-assert.deepEqual(await HI.forceStopMid('777', '2026-10-14'), { stopped: 1 });
+await HI.updateCampaign(f1._key, { status: 'force_stopped', origEndDate: f1.endDate, forceStoppedAt: '2026-10-14' });
 assert.equal(Object.keys(tree.hi.campaigns.live).length, liveCount, '새 캠페인을 만들지 않음');
 const fs1 = tree.hi.campaigns.live[f1._key];
 assert.equal(fs1.status, 'force_stopped');

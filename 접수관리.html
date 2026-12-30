@@ -7944,7 +7944,7 @@ window.toggleProdPanel = function(e) {
   // 접수 양식을 그대로 올리면(일목표·비고 열이 있거나 '환불' 표시가 있으면) '환불' 칸이 있는 행만 읽음
   // 영업점을 고르고 엑셀(업체명·MID, 강제종료 열이 있으면 O인 행만, 영업점 열에 값이 있는 행은 그 값)을 올려 그 영업점·MID의 진행 캠페인을 전부 종료
   // · 풀스택: 그 MID의 사이트 주문·예약을 먼저 취소(사이트는 바로 멈춤) — 종료를 먼저 하면 매시 동기화가 되살릴 수 있음
-  // · 분할: 대기 조각 전부 취소 후 종료 · 승인: higherad-bizfit-stop /find-campaigns → /process-stream 강제종료 → HI.forceStopMid(다음 날 종료)
+  // · 분할: 대기 조각 전부 취소 후 종료 · 승인: higherad-bizfit-stop /find-campaigns → /process-stream 강제종료 → 고른 영업점 캠페인만 force_stopped(다음 날 종료)
   // · '환불 예정 등록'이 켜져 있으면 종료된 캠페인마다 내일부터 남은 일수 금액(HI.stopRefund)을 환불 예정에 등록
   const BIZFIT_STOP_SERVER = 'https://higherad-bizfit-stop-938928195180.asia-northeast3.run.app';
   function loadXlsx() {
@@ -7961,11 +7961,15 @@ window.toggleProdPanel = function(e) {
     if (!agency) return { camps: [], err: '영업점을 선택해 주세요' };
     const today = ymd(new Date());
     const running = allSlots.filter(s => s.mid === mid && ['active', 'split'].includes(s.status));
-    const own = running.filter(s => s.agencyId === agency);
+    const own = running.filter(s => s.agencyId === agency), others = running.filter(s => s.agencyId !== agency);
+    const hasFs = s => !!((Number(s.yupflTarget) > 0 && (!s.yupflByVendor || s.yupflByVendor['풀스택'] > 0)) || s.fullstackOrder);
+    // 풀스택 주문엔 영업점이 없음 — 같은 MID를 다른 영업점도 진행 중이면 주문을 안 건드리고, 이 영업점 것일 수 있으면 직원이 직접.
+    // fullstackDaily는 MID 단위 값이라 다른 영업점 풀스택으로 설명되면 무시
+    const share = own.length > 0 && others.length > 0;
     const camps = own.map(s => ({ key: s._key, keyword: s.rankKeyword || '', target: Number(s.dailyTarget) || 0, split: s.status === 'split', start: s.startDate, end: s.endDate,
-      fs: !!((Number(s.yupflTarget) > 0 && (!s.yupflByVendor || s.yupflByVendor['풀스택'] > 0)) || s.fullstackOrder || s.fullstackDaily), biz: !(s.fsRevived || (Number(s.yupflTarget) > 0 && Number(s.yupflTarget) >= Number(s.dailyTarget))), ...HI.stopRefund(s, userById.get(s.userId)) }));
-    if (own.length && running.length > own.length) return { camps, err: '같은 MID에 다른 영업점 캠페인 있음' };
-    if (!refund) return { camps, err: '' };
+      fs: hasFs(s) || (!!s.fullstackDaily && !(share && others.some(hasFs))), biz: !(s.fsRevived || (Number(s.yupflTarget) > 0 && Number(s.yupflTarget) >= Number(s.dailyTarget))), ...HI.stopRefund(s, userById.get(s.userId)) }));
+    if (share && camps.some(c => c.fs)) return { camps, share, err: '다른 영업점도 있어 풀스택 구분 불가 — 직접 종료 필요' };
+    if (!refund) return { camps, share, err: '' };
     const otherVendor = s => Object.entries(s.yupflByVendor || {}).some(([v, n]) => n > 0 && v !== '풀스택') || (Number(s.yupflRatio?.yupfl) > 0 && s.yupflRatio.vendor && s.yupflRatio.vendor !== '풀스택');
     const err = !own.length ? (running.length ? '다른 영업점의 캠페인' : '진행 중인 캠페인 없음')
       : own.some(s => pendingRefunds[HI.stopRefundId(s._key)]) ? '이미 환불 등록됨'
@@ -7973,7 +7977,7 @@ window.toggleProdPanel = function(e) {
       : own.some(s => s.status === 'active' && s.startDate > today) ? '시작 전 캠페인 — 직접 종료 필요'
       : camps.some(x => x.days && !(x.amount > 0)) ? '단가 없음'
       : camps.every(x => !x.days) ? '내일부터 남은 일수 없음' : '';
-    return { camps, err };
+    return { camps, share, err };
   }
 
   // ── 분류 설정: 분류별 키워드 — 접수·승인 때 순위키워드에 키워드가 들어 있으면 그 분류를 캠페인에 저장(hi-store writeCampaign)
@@ -8171,9 +8175,9 @@ window.toggleProdPanel = function(e) {
     // recheck = 막혔던 행이 풀리면 다시 체크(영업점·스위치를 바꿨을 때만 — 실행 직전엔 안 보고 실행되지 않게 안 함)
     const plan = (x, recheck = false) => {
       if (x.started || x.status === 'success') return;
-      const { camps, err } = fsPlan(x.mid, x.agency, refundOn, pendingRefunds);
+      const { camps, share, err } = fsPlan(x.mid, x.agency, refundOn, pendingRefunds);
       const checked = !err && (x.checked || (recheck && x.status === 'blocked'));
-      Object.assign(x, { camps, checked, status: err ? 'blocked' : 'ready', result: err });
+      Object.assign(x, { camps, share, checked, status: err ? 'blocked' : 'ready', result: err });
     };
     $('#fs-tpl').onclick = async () => {
       await loadXlsx();
@@ -8223,14 +8227,15 @@ window.toggleProdPanel = function(e) {
     const FS_CHUNK = 3;
     // 풀스택 사이트 주문·예약 조회 — 직접 넣은 주문도 찾게 캠페인 기간의 모든 시작일로. 실패하면 풀스택이 있는 행만 막음
     async function loadOrders(list) {
-      const todo = list.filter(x => x.camps.length && !x.fsDone), keys = new Set();
+      const todo = list.filter(x => x.camps.length && !x.fsDone && !x.share), keys = new Set();
       todo.forEach(x => x.camps.forEach(c => { for (const d = new Date(`${c.start}T00:00:00`); ymd(d) <= c.end; d.setDate(d.getDate() + 1)) keys.add(`${x.mid}|${ymd(d)}`); }));
       if (!keys.size) return;
       let t = null, why = '';
       try { t = await HI.fullstack('targets', { keys: [...keys].map(k => k.split('|')) }); } catch (err) { why = err.message; }
+      list.forEach(x => { x.skip = false; });
       todo.forEach(x => {
         x.orders = [...(t?.campaigns || []).map(o => ({ ...o, kind: 'campaign', id: o.seq })), ...(t?.reservations || []).map(o => ({ ...o, kind: 'reservation' }))].filter(o => String(o.mid) === x.mid);
-        if (!t && x.camps.some(c => c.fs)) { x.status = 'fail'; x.result = `풀스택 사이트 조회 실패: ${why}`; }
+        if (!t && x.camps.some(c => c.fs)) { x.skip = true; x.status = 'fail'; x.result = `풀스택 사이트 조회 실패: ${why}`; }
       });
     }
     async function cancelOrders(x) {
@@ -8289,8 +8294,9 @@ window.toggleProdPanel = function(e) {
       try {
         const act = x.camps.filter(c => !c.split);
         if (!x.forced) {
-          const r = await HI.forceStopMid(x.mid);
-          if (act.length && !r.stopped) throw new Error('진행 중 캠페인을 못 찾음');
+          const today = ymd(new Date()), stop = act.filter(c => !(c.start > today)); // 시작 전 건은 상태를 안 바꿈
+          for (const c of stop) await HI.updateCampaign(c.key, { status: 'force_stopped', origEndDate: c.end || '', forceStoppedAt: today });
+          if (act.length && !stop.length) throw new Error('진행 중 캠페인을 못 찾음');
           x.forced = true;
         }
         for (const c of act) await refundCamp(x, c);
@@ -8314,7 +8320,7 @@ window.toggleProdPanel = function(e) {
       if (!chunk.length) return;
       const okMids = new Set();
       try {
-        // 영업점·MID가 같은 진행 캠페인을 찾아 전부 종료(같은 MID 진행 캠페인을 모두 멈추는 HI.forceStopMid와 같은 범위)
+        // 영업점·MID가 같은 진행 캠페인을 찾아 전부 종료
         const targets = [];
         for (const x of chunk) {
           const fr = await fetch(`${BIZFIT_STOP_SERVER}/find-campaigns`, { method: 'POST', headers: await HI.authHeaders(), body: JSON.stringify({ mid: x.mid, agency: x.agency }) });
@@ -8371,12 +8377,12 @@ window.toggleProdPanel = function(e) {
       if (!sel.length) { render(); alert('실행할 항목이 없습니다.'); return; }
       if (sel.some(x => !x.agency)) { alert('영업점을 먼저 선택해주세요.'); return; }
       $('#fs-run').disabled = true;
+      const some = (list, f) => list.slice(0, 10).map(f).join('\n') + (list.length > 10 ? `\n외 ${list.length - 10}건` : '');
       await loadOrders(sel);
-      const go = sel.filter(x => x.status !== 'fail' || !x.result.startsWith('풀스택 사이트 조회')), failedN = sel.length - go.length;
-      if (failedN) alert(`풀스택 사이트 조회에 실패해 ${failedN}건은 빼고 진행합니다.`);
+      const go = sel.filter(x => !x.skip), failedN = sel.length - go.length;
+      if (failedN) alert(`풀스택 주문을 확인하지 못한 ${failedN}건은 빼고 진행합니다.\n${some(sel.filter(x => x.skip), x => `· ${x.name || x.mid}: ${x.result}`)}`);
       if (!go.length) { render(); return; }
       const orders = go.flatMap(x => x.fsDone ? [] : x.orders || []), noOrder = go.filter(x => !x.fsDone && x.camps.some(c => c.fs) && !x.orders?.length);
-      const some = (list, f) => list.slice(0, 10).map(f).join('\n') + (list.length > 10 ? `\n외 ${list.length - 10}건` : '');
       const agencies = new Set(go.map(x => x.agency)), mine = new Set(entries.flatMap(x => x.camps.map(c => c.key))); // 이 창에서 방금 등록한 건은 경고에서 뺌
       const already = refundOn ? Object.values(pendingRefunds).filter(p => p.remaining > 0 && agencies.has(p.agencyId) && !mine.has(p.slotKey)) : [];
       if (!confirm(`${go.length}건을 종료${refundOn ? `하고 환불 예정 ${go.reduce((a, x) => a + x.camps.reduce((b, c) => b + (c.refunded ? 0 : c.amount), 0), 0).toLocaleString()}원을 등록` : ''}합니다.\n되돌릴 수 없습니다. 진행할까요?`
