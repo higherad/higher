@@ -2691,9 +2691,10 @@ window.toggleProdPanel = function(e) {
   }
 
   // ── 상단 '키워드 찾기' 팝업 — 탭 2개: 키워드 찾기(찾아서 접수 전환까지, 접수 신청은 사람) · 자동 접수(고른 캠페인을 설정 창 → 키워드 찾기 → 사이트 접수까지)
-  // 키워드 찾기 탭: 대기(pending)·MID 있는 캠페인을 MID 단위로 차례로 찾아 검색량 있음 = A급, 없음 = B급으로 채우고 접수 전환(같은 MID 대기 캠페인 전부)
+  // 키워드 찾기 탭: 대기(pending)·MID 있는 캠페인을 MID 단위로 KF_LANES개씩 나란히 찾아 검색량 있음 = A급, 없음 = B급으로 채우고 접수 전환(같은 MID 대기 캠페인 전부)
   //   KF_MAX = 권장 개수(기본 체크·안내만, 제한 없음). 규칙은 저장 설정(hi/np_rules), 없으면 등록툴 설정. 유효키워드 0개면 전환 안 함. 다른 사람이 쓰는 중이면 30초마다 다시 시도
   const KF_MAX = 50;
+  const KF_LANES = 5;   // 한 번에 나란히 찾는 MID 수(서버 상한 MAX_JOBS = 이것 + Plan-B 1건)
   const kfTabsHtml = tab => `<div class="rx-tabs">${[['kf', '키워드 찾기'], ['auto', '자동 접수']].map(([t, name]) => `<button type="button" class="rx-tab${t === tab ? ' on' : ''}" data-tab="${t}">${name}</button>`).join('')}
     <button type="button" id="kf-set-btn" class="np-tb" style="margin-left:auto;align-self:center;font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--card);cursor:pointer;font-family:inherit;">⚙ 키워드 설정</button></div>`;
   // keys = 자동 접수 탭에서 처음 체크할 캠페인(없으면 목록에서 체크한 것)
@@ -2705,7 +2706,7 @@ window.toggleProdPanel = function(e) {
       <div class="modal-box" style="width:min(96vw,620px);">
         ${kfTabsHtml(tab)}
         <div style="font-size:12px;color:var(--text2);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:9px 12px;margin-bottom:10px;">
-          ${auto ? '대기 캠페인의 키워드를 찾고 사이트 접수까지 이어서 합니다' : '대기 캠페인의 키워드를 찾아 접수로 전환합니다 (검색량 있음 → A급 · 없음 → B급)'}<br>한 번에 ${KF_MAX}개까지 권장 · 실행 중엔 다른 사람이 키워드 찾기를 쓸 수 없어요
+          ${auto ? '대기 캠페인의 키워드를 찾고 사이트 접수까지 이어서 합니다' : '대기 캠페인의 키워드를 찾아 접수로 전환합니다 (검색량 있음 → A급 · 없음 → B급)'}<br>한 번에 ${KF_MAX}개까지 권장 · ${KF_LANES}개씩 동시에 찾아요
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
           <span style="font-size:12px;font-weight:600;"><span id="kf-sum"></span></span>
@@ -2820,13 +2821,20 @@ window.toggleProdPanel = function(e) {
   }
   function kfStop() { if (!kfRun) return; kfRun.stop = true; kfRun.ac.abort(); }
   const kfSleep = (ms, ac) => new Promise(r => { const t = setTimeout(r, ms); ac.signal.addEventListener('abort', () => { clearTimeout(t); r(); }, { once: true }); });
+  // items를 KF_LANES개씩 나란히 — 멈춤이면 새로 시작 안 함. 하나라도 오류면 모두 멈추고, 도는 것이 다 끝난 뒤 그 오류를 던짐(kfRun을 비운 뒤에 도는 건이 없게)
+  async function kfLanes(items, fn) {
+    const q = [...items]; let err = null;
+    await Promise.all(Array.from({ length: KF_LANES }, async () => {
+      while (q.length && !kfRun.stop) { try { await fn(q.shift()); } catch (e) { err ||= e; kfStop(); } }
+    }));
+    if (err) throw err;
+  }
   // MID 하나를 찾아 그 대기 캠페인(x.slots)에 채우고 접수로 전환 — 일괄·자동 접수 공용. 반환 'ok'(x.done = 전환한 캠페인 키) | 'fail' | 'none'(조회는 됐는데 0개) | 'stop'
   async function kfFind(x, base, useGuide, paint) {
     x.res = '찾는 중…'; paint();
     let last, detail = null;
     const rules = (useGuide ? npRulesForCat(base, x.slots.find(s => s.category)?.category) : base) || undefined;
     for (;;) {   // 다른 사람 사용 중이면 같은 MID 다시
-      kfRun.ac = new AbortController();
       last = await npFindStream({ mid: x.mid, rules }, kfRun.ac, m => { if (m.type === 'progress') { x.res = m.text; paint(); } else if (m.type === 'detail') detail = m.detail; });
       if (kfRun.stop) break;
       if (last?.type === 'error' && /진행 중/.test(last.message)) { x.res = '다른 사람이 키워드 찾기 중 — 30초 뒤 다시'; paint(); await kfSleep(30000, kfRun.ac); if (kfRun.stop) break; continue; }
@@ -2881,20 +2889,14 @@ window.toggleProdPanel = function(e) {
       const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules()]);
       const useGuide = guideModeOn;   // 실행 시작 때 가이드_접수 켜짐이면 MID마다 분류별 가이드 가능 키워드·업체명 거르기, 꺼짐이면 저장 설정 그대로
       const base = saved || j?.rules || null;
-      let first = true;
-      for (const x of todo) {
-        if (kfRun.stop) break;
-        if (!keysOf(x).some(held)) { if (x.res === '대기') x.res = '건너뜀: 이미 대기 상태가 아님'; paint(); continue; }
-        // 쉬지 않고 이어 돌리면 프록시 IP가 네이버 429에 걸려 재시도로 느려지고 조회 실패가 쌓임 — MID 사이 15초 쉼
-        // ponytail: 고정 15초, 그래도 실패가 쌓이면 늘리거나 직전 failed 수에 맞춰 조절
-        if (!first) { x.res = '차단 방지 대기(15초)'; paint(); await kfSleep(15000, kfRun.ac); if (kfRun.stop) { x.res = '멈춤'; break; } }
-        first = false;
+      await kfLanes(todo, async x => {
+        if (!keysOf(x).some(held)) { if (x.res === '대기') x.res = '건너뜀: 이미 대기 상태가 아님'; paint(); return; }
         const got = await kfFind(x, base, useGuide, paint);
-        if (got === 'stop') break;
+        if (got === 'stop') return;
         if (got === 'ok') ok += x.done.length;
         else keysOf(x).forEach(key => why.set(key, failWhy(x.res)));
         await Promise.all(keysOf(x).map(release));
-      }
+      });
     } catch (e) { console.error('키워드 찾기 오류:', e); err = e; }
     // 인터넷이 끊기면 저장이 안 끝나므로 10초까지만 기다림
     await Promise.race([kfSleep(10000, new AbortController()), Promise.all(todo.flatMap(keysOf).map(release))]);
@@ -3866,15 +3868,12 @@ window.toggleProdPanel = function(e) {
     st.paint();
     if (!byMid.size) return;
     const [j, saved] = await Promise.all([npFetchRules().catch(() => null), npSavedRules()]);
-    let first = true;
-    for (const { mid, useGuide, its } of byMid.values()) {
+    await kfLanes(byMid.values(), async ({ mid, useGuide, its }) => {
       const x = { mid, slots: its.map(it => liveSlot(it.key)).filter(Boolean), res: '' };
       let got = 'fail';
       for (let n = 1; n <= AUTO_KW_TRIES && got === 'fail'; n++) {
         const show = () => { its.forEach(it => { it.st = `${n > 1 ? `[${n}/${AUTO_KW_TRIES}] ` : ''}${x.res}`; }); st.paint(); };
-        if (!first) { x.res = '차단 방지 대기(15초)'; show(); await kfSleep(15000, kfRun.ac); }
-        first = false;
-        if (kfRun.stop) return;
+        if (n > 1) { x.res = '15초 뒤 다시'; show(); await kfSleep(15000, kfRun.ac); if (kfRun.stop) return; }
         got = await kfFind(x, saved || j?.rules || null, useGuide, show);
         if (got === 'stop') return;
       }
@@ -3884,7 +3883,7 @@ window.toggleProdPanel = function(e) {
         else if (!it.got) { it.st = '확인 필요 — 이미 대기 상태가 아님'; it.tried = it.skip = true; }
       });
       st.paint();
-    }
+    });
   }
 
   async function autoSubmit(st, items) {
