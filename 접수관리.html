@@ -1241,7 +1241,7 @@ window.toggleProdPanel = function(e) {
   const NP_ENGINE_TAILS = ['단체', '발렛', '가족모임', '포장', '배달', '근처', '주변'];
   function npRulesForCat(base, cat) {
     const allow = guideAllow[cat];
-    if (!base || !allow?.length) return base;
+    if (!base || !allow) return base;   // 빈 목록(병원처럼 재료 종류만 적힌 분류) = 붙일 수 있는 낱말 없음 → 꼬리 전부 뺌
     const ok = w => allow.includes(w), tails = base.tailSets || {};
     const drop = [...new Set([...Object.values(tails).flat().flatMap(t => t.split(/\s+/)), ...NP_ENGINE_TAILS])]
       .filter(w => !ok(w) && !allow.some(a => a.includes(w)));
