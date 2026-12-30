@@ -1190,16 +1190,20 @@ const HI = {
   // 환불 예정 — 대행사별로 미리 등록하면 이후 정산 묶음에 자동 차감
   // {agencyId, amount, remaining, createdAt, createdBy, applied:{묶음키: 차감액}, completedAt}
   onPendingRefundsChange(cb) { return pendingRefundsCache(cb); },
-  // slotKey = 강제종료 환불(캠페인당 1건) — 키를 고정하고 이미 있으면 안 써서 재시도해도 두 번 등록되지 않음
+  // slotKey = 환불 창에서 종료한 캠페인 — 영업점·날짜별 1건에 합산. slots에 이미 있는 캠페인은 안 더해서 재시도해도 두 번 등록되지 않음
   async addPendingRefund(agencyId, amount, slotKey = '') {
     const u = HI.getCurrentUser() || {};
     const rec = { agencyId, amount, remaining: amount, createdAt: nowIso(), createdBy: u.name || u.username || '' };
     if (!slotKey) return set(_push(ref(db, P.pendingRefunds)), rec);
     await authReady;
-    await runTransaction(ref(db, `${P.pendingRefunds}/${HI.stopRefundId(slotKey)}`), cur => cur ? undefined : { ...rec, slotKey });
+    const id = `stop_${ymd(new Date())}_${encodeURIComponent(agencyId).replace(/\./g, '%2E')}`; // 경로에 못 쓰는 글자([ ] . 등) 변환
+    await runTransaction(ref(db, `${P.pendingRefunds}/${id}`), cur => {
+      if (!cur) return { ...rec, slots: { [slotKey]: amount } };
+      if (cur.slots?.[slotKey]) return undefined;
+      return { ...cur, amount: cur.amount + amount, remaining: cur.remaining + amount, completedAt: null, slots: { ...cur.slots, [slotKey]: amount } };
+    });
     await writeCampaign(slotKey, { refundAmount: amount }); // 목록 '환불' 배지
   },
-  stopRefundId(slotKey) { return `stop_${slotKey}`; },
   // 오늘 종료할 때 환불 몫 — 비즈핏이 다음 날 종료되므로 내일(시작 전이면 시작일)부터 종료일까지
   stopRefund(slot, user, today = ymd(new Date())) {
     const t = new Date(`${today}T00:00:00`);
@@ -1208,11 +1212,12 @@ const HI = {
     const days = slot.endDate >= from ? Math.round((new Date(`${slot.endDate}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000) + 1 : 0;
     return { from, days, amount: HI.slotBill({ ...slot, days }, user).amount };
   },
-  // 아직 하나도 차감 안 된 강제종료 환불을 지우면 캠페인의 '환불' 배지도 뗌
+  // 아직 하나도 차감 안 된 강제종료 환불을 지우면 합산된 캠페인들의 '환불' 배지도 뗌(slotKey = 캠페인당 1건이던 기록)
   async deletePendingRefund(id) {
     const r = ref(db, `${P.pendingRefunds}/${id}`), p = (await get(r)).val();
     await remove(r);
-    if (p?.slotKey && p.remaining === p.amount && await readCampaign(p.slotKey)) await writeCampaign(p.slotKey, { refundAmount: null });
+    if (!p || p.remaining !== p.amount) return;
+    for (const k of p.slots ? Object.keys(p.slots) : p.slotKey ? [p.slotKey] : []) if (await readCampaign(k)) await writeCampaign(k, { refundAmount: null });
   },
   refundBadgeHtml(s) {
     return s.refundAmount > 0 ? ` <span class="status-badge s-force" title="환불 예정 ${Number(s.refundAmount).toLocaleString()}원 등록">환불</span>` : '';

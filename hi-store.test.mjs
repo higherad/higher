@@ -314,19 +314,27 @@ for (const [when, createdAt, hasSnap] of [['오늘', new Date().toISOString(), f
   delete tree.hi.settle_snapshots; delete tree.hi.pending_refunds; delete tree.hi.billing.refunds;
 }
 HI.getLive = realGetLive;
-// 강제종료 환불 — 다음 날(시작 전이면 시작일)부터 종료일까지, 같은 캠페인은 한 번만 등록
+// 강제종료 환불 — 다음 날(시작 전이면 시작일)부터 종료일까지. 등록은 영업점·날짜별 1건에 합산, 같은 캠페인은 한 번만
 {
   const s = { dailyTarget: 200, days: 7, startDate: '2026-12-29', endDate: '2027-01-04', unitPrice: 27 };
   assert.deepEqual(HI.stopRefund(s, null, '2026-12-30'), { from: '2026-12-31', days: 5, amount: 27000 });
   assert.equal(HI.stopRefund(s, null, '2026-12-20').days, 7, '시작 전이면 전체');
   assert.equal(HI.stopRefund(s, null, '2027-01-04').amount, 0, '마지막 날이면 0');
   const k1 = (await HI.addCampaign({ ...s, agencyId: 'A', userId: 'u', mid: '1', storeName: 'x' }))._key;
-  await HI.addPendingRefund('A', 27000, k1); await HI.addPendingRefund('A', 27000, k1);
-  assert.equal(Object.keys(tree.hi.pending_refunds).length, 1, '재시도해도 1건');
+  const k2 = (await HI.addCampaign({ ...s, agencyId: 'A', userId: 'u', mid: '2', storeName: 'y' }))._key;
+  const recs = () => Object.entries(tree.hi.pending_refunds);
+  await HI.addPendingRefund('[단독]A.b', 27000, k1); await HI.addPendingRefund('[단독]A.b', 27000, k1);
+  assert.deepEqual(recs().map(([, p]) => [p.amount, p.remaining]), [[27000, 27000]], '재시도해도 한 번만');
+  assert.ok(!/[.#$\[\]\/]/.test(recs()[0][0]), '경로에 못 쓰는 글자 없음');
+  await HI.addPendingRefund('[단독]A.b', 5400, k2);
+  assert.deepEqual(recs().map(([, p]) => [p.amount, p.remaining]), [[32400, 32400]], '같은 영업점은 합산 1건');
+  await HI.addPendingRefund('B', 100, k2);
+  assert.equal(recs().length, 2, '다른 영업점은 따로');
   assert.equal(tree.hi.campaigns.live[k1].refundAmount, 27000, '환불 배지');
-  await HI.deletePendingRefund(HI.stopRefundId(k1));
+  await HI.deletePendingRefund(recs().find(([, p]) => p.agencyId === '[단독]A.b')[0]);
   assert.equal(tree.hi.campaigns.live[k1].refundAmount, undefined, '등록을 지우면 배지도 뗌');
-  await HI.permanentDelete(k1);
+  assert.equal(tree.hi.campaigns.live[k2].refundAmount, undefined, '합산된 캠페인 전부');
+  await HI.permanentDelete(k1); await HI.permanentDelete(k2);
   delete tree.hi.pending_refunds;
 }
 console.log('hi-store 자가검사 통과');

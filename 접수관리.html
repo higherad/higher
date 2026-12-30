@@ -7957,6 +7957,7 @@ window.toggleProdPanel = function(e) {
     });
   }
   // 영업점·MID → 종료할 캠페인과 환불 금액. err가 있으면 실행 안 함(직원 확인)
+  const refundSlots = p => p.slots ? Object.keys(p.slots) : p.slotKey ? [p.slotKey] : []; // 환불 예정 1건에 합산된 캠페인 키(수동 등록은 빈 배열)
   function fsPlan(mid, agency, refund, pendingRefunds) {
     if (!agency) return { camps: [], err: '영업점을 선택해 주세요' };
     const today = ymd(new Date());
@@ -7972,7 +7973,7 @@ window.toggleProdPanel = function(e) {
     if (!refund) return { camps, share, err: '' };
     const otherVendor = s => Object.entries(s.yupflByVendor || {}).some(([v, n]) => n > 0 && v !== '풀스택') || (Number(s.yupflRatio?.yupfl) > 0 && s.yupflRatio.vendor && s.yupflRatio.vendor !== '풀스택');
     const err = !own.length ? (running.length ? '다른 영업점의 캠페인' : '진행 중인 캠페인 없음')
-      : own.some(s => pendingRefunds[HI.stopRefundId(s._key)]) ? '이미 환불 등록됨'
+      : own.some(s => Object.values(pendingRefunds).some(p => refundSlots(p).includes(s._key))) ? '이미 환불 등록됨'
       : own.some(otherVendor) ? '부산·프리미엄 포함 — 직접 종료 필요'
       : own.some(s => s.status === 'active' && s.startDate > today) ? '시작 전 캠페인 — 직접 종료 필요'
       : camps.some(x => x.days && !(x.amount > 0)) ? '단가 없음'
@@ -8384,7 +8385,7 @@ window.toggleProdPanel = function(e) {
       if (!go.length) { render(); return; }
       const orders = go.flatMap(x => x.fsDone ? [] : x.orders || []), noOrder = go.filter(x => !x.fsDone && x.camps.some(c => c.fs) && !x.orders?.length);
       const agencies = new Set(go.map(x => x.agency)), mine = new Set(entries.flatMap(x => x.camps.map(c => c.key))); // 이 창에서 방금 등록한 건은 경고에서 뺌
-      const already = refundOn ? Object.values(pendingRefunds).filter(p => p.remaining > 0 && agencies.has(p.agencyId) && !mine.has(p.slotKey)) : [];
+      const already = refundOn ? Object.values(pendingRefunds).filter(p => p.remaining > 0 && agencies.has(p.agencyId) && !(refundSlots(p).length && refundSlots(p).every(k => mine.has(k)))) : [];
       if (!confirm(`${go.length}건을 종료${refundOn ? `하고 환불 예정 ${go.reduce((a, x) => a + x.camps.reduce((b, c) => b + (c.refunded ? 0 : c.amount), 0), 0).toLocaleString()}원을 등록` : ''}합니다.\n되돌릴 수 없습니다. 진행할까요?`
         + (orders.length ? `\n\n풀스택 주문 ${orders.length}건 바로 취소\n${some(orders, o => `· ${o.name} 일 ${o.daily}건 ${o.start}~${o.end || `${o.days}일`}`)}` : '')
         + (noOrder.length ? `\n\n⚠️ 풀스택 진행 주문 없음(이미 취소·완료)\n${some(noOrder, x => `· ${x.name || x.mid}`)}` : '')
