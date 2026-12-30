@@ -1212,7 +1212,7 @@ const HI = {
     const days = slot.endDate >= from ? Math.round((new Date(`${slot.endDate}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000) + 1 : 0;
     return { from, days, amount: HI.slotBill({ ...slot, days }, user).amount };
   },
-  // 아직 하나도 차감 안 된 강제종료 환불을 지우면 합산된 캠페인들의 '환불' 배지도 뗌(slotKey = 캠페인당 1건이던 기록)
+  // 아직 하나도 차감 안 된 환불 창 등록을 지우면 합산된 캠페인들의 '환불' 배지도 뗌(slotKey = 캠페인당 1건이던 기록)
   async deletePendingRefund(id) {
     const r = ref(db, `${P.pendingRefunds}/${id}`), p = (await get(r)).val();
     await remove(r);

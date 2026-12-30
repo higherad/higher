@@ -318,6 +318,7 @@
     <option value="active">승인</option>
     <option value="force_stopped">강제종료</option>
     <option value="expired">종료</option>
+    <option value="refund">환불</option>
   </select>
   <select id="filter-slot-type" onchange="renderReceipts()">
     <option value="">전체 등급</option>
@@ -706,7 +707,7 @@ window.toggleProdPanel = function(e) {
     const splitFilter = document.getElementById('filter-split').value;
     return allSlots.filter(s => {
       if (s.status === 'deleted') return false;
-      if (status && viewStatus(s) !== status) return false;
+      if (status === 'refund' ? !(s.refundAmount > 0) : status && viewStatus(s) !== status) return false;
       if (gradeFilter && !matchGrade(s, gradeFilter)) return false;
       if (splitFilter && ratioLabelOf(s) !== splitFilter) return false;
       if (kwTerms.length && !kwTerms.some(t => [s.agencyId,s.userId,s.storeName,s.mid].some(v=>(v||'').toLowerCase().includes(t)))) return false;
@@ -770,9 +771,9 @@ window.toggleProdPanel = function(e) {
     }
     if (!document.getElementById('receipt-page')) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단
 
-    // 종료 30일+ 이전 기록은 기본 목록에 없음 — 검색·날짜 필터를 쓰면 이 메뉴에 불러와 다시 렌더
+    // 종료 30일+ 이전 기록은 기본 목록에 없음 — 검색·날짜·환불 필터를 쓰면 이 메뉴에 불러와 다시 렌더
     if (!_withArchive && (document.getElementById('receipt-search').value.trim()
-        || document.getElementById('filter-date-from').value || document.getElementById('filter-start-date').value)) {
+        || document.getElementById('filter-status').value === 'refund' || document.getElementById('filter-date-from').value || document.getElementById('filter-start-date').value)) {
       includeArchive().then(() => renderReceipts(false)).catch(e => console.error('이전 기록 로딩 실패:', e));
     }
     const all      = getFiltered();
@@ -6817,7 +6818,7 @@ window.toggleProdPanel = function(e) {
     }
     renderSplitScheduleList();
   };
-  // 🔄 — 캐시한 등급 목록을 버리고 충전 계정으로 다시 조회(체크·비율은 유지)
+  // 새로고침 아이콘 — 캐시한 등급 목록을 버리고 충전 계정으로 다시 조회(체크·비율은 유지)
   window.refreshBulkResplitGrades = function() {
     _ssBulk.gradeGroups = null; _ssBulk.open = false;
     return toggleBulkResplitPanel();
@@ -7940,9 +7941,9 @@ window.toggleProdPanel = function(e) {
     await _renderTrashContent();
   };
 
-  // ── 🛑 환불 = 강제종료 + 환불 예정 등록 (버튼은 index.html 타이틀 오른쪽) ──
+  // ── 환불 = 강제종료 + 환불 예정 등록 (버튼은 index.html 상단, ban 아이콘) ──
   // 접수 양식을 그대로 올리면(일목표·비고 열이 있거나 '환불' 표시가 있으면) '환불' 칸이 있는 행만 읽음
-  // 영업점을 고르고 엑셀(업체명·MID, 강제종료 열이 있으면 O인 행만, 영업점 열에 값이 있는 행은 그 값)을 올려 그 영업점·MID의 진행 캠페인을 전부 종료
+  // 영업점을 고르고 엑셀(MID·비고 '환불', 강제종료 열이 있으면 O인 행만. 영업점 열은 안 읽음)을 올려 그 영업점·MID의 진행 캠페인을 전부 종료
   // · 풀스택: 그 MID의 사이트 주문·예약을 먼저 취소(사이트는 바로 멈춤) — 종료를 먼저 하면 매시 동기화가 되살릴 수 있음
   // · 분할: 대기 조각 전부 취소 후 종료 · 승인: higherad-bizfit-stop /find-campaigns → /process-stream 강제종료 → 고른 영업점 캠페인만 force_stopped(다음 날 종료)
   // · '환불 예정 등록'이 켜져 있으면 종료된 캠페인마다 내일부터 남은 일수 금액(HI.stopRefund)을 환불 예정에 등록
@@ -8098,7 +8099,7 @@ window.toggleProdPanel = function(e) {
         <table style="width:100%;font-size:12px;border-collapse:collapse;">
           <thead><tr style="background:var(--bg);">
             <th style="width:30px;padding:6px;"><input type="checkbox" id="fs-all"></th>
-            <th style="padding:6px;text-align:left;">업체명</th><th style="padding:6px;text-align:left;">MID</th>
+            <th style="padding:6px;text-align:left;">영업점</th><th style="padding:6px;text-align:left;">MID</th>
             <th style="padding:6px;text-align:left;">진행 중</th><th style="padding:6px;">환불</th><th style="padding:6px;text-align:left;">상태</th>
           </tr></thead>
           <tbody id="fs-body"></tbody>
@@ -8118,7 +8119,7 @@ window.toggleProdPanel = function(e) {
       $('#fs-body').innerHTML = entries.length ? entries.map((e, i) => `
         <tr style="border-top:1px solid var(--border);${e.status==='blocked'?'opacity:.55;':''}">
           <td style="padding:6px;text-align:center;"><input type="checkbox" data-i="${i}" ${e.checked?'checked':''} ${e.status==='blocked'||running?'disabled':''}></td>
-          <td style="padding:6px;font-weight:600;">${escProd(e.name || '-')}<div style="font-size:11px;font-weight:400;color:var(--text2);">${escProd(e.agency || '-')}</div></td>
+          <td style="padding:6px;font-weight:600;">${escProd(e.agency || '-')}</td>
           <td style="padding:6px;">${escProd(e.mid)}</td>
           <td style="padding:6px;">${e.camps.map(c => `<div style="margin:2px 0;white-space:nowrap;">${statusBadge({ status: c.split ? 'split' : 'active' })} ${escProd(c.keyword)} <span style="color:var(--text2);">${c.target.toLocaleString()} × ${c.days}일${c.fs ? ' · 풀스택' : ''}</span></div>`).join('') || '-'}</td>
           <td style="padding:6px;text-align:center;font-weight:700;">${refundOn && e.camps.length ? `${fsSum(e).toLocaleString()}원` : '-'}</td>
@@ -8157,7 +8158,7 @@ window.toggleProdPanel = function(e) {
     };
     const setAgency = name => {
       agency = name;
-      entries.forEach(x => { if (x.pickAgency && !x.started && x.status !== 'success') x.agency = name; plan(x, true); });
+      entries.forEach(x => { if (!x.started && x.status !== 'success') x.agency = name; plan(x, true); });
       render();
     };
     $('#fs-refund').onchange = e => { refundOn = e.target.checked; entries.forEach(x => plan(x, true)); render(); };
@@ -8183,8 +8184,8 @@ window.toggleProdPanel = function(e) {
     $('#fs-tpl').onclick = async () => {
       await loadXlsx();
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet([['업체명','MID']]);
-      ws['!cols'] = [{wch:24},{wch:14}];
+      const ws = XLSX.utils.aoa_to_sheet([['MID','비고(환불)']]);
+      ws['!cols'] = [{wch:14},{wch:14}];
       XLSX.utils.book_append_sheet(wb, ws, '환불');
       XLSX.writeFile(wb, '환불_양식.xlsx');
     };
@@ -8200,25 +8201,24 @@ window.toggleProdPanel = function(e) {
         const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', range });
         const hdr = (rows[0] || []).map(h => String(h || '').replace(/\s+/g, ''));
         const col = re => hdr.findIndex(h => re.test(h));
-        const ci = { name: col(/업체명|상호명/), agency: col(/영업점/), mid: col(/mid|pid/i), force: col(/강제종료/), target: col(/일목표/) };
+        const ci = { mid: col(/mid|pid/i), force: col(/강제종료/), target: col(/일목표/) };
         if (ci.mid < 0) { alert('양식이 맞지 않습니다.\n없는 열: MID'); return; }
         const cell = (row, i) => i < 0 ? '' : String(row[i] ?? '').trim();
         const isRefund = row => row.some(v => String(v).trim() === '환불');
         const refundOnly = ci.target >= 0 || col(/비고/) >= 0 || rows.slice(1).some(isRefund);
         let added = 0, skipped = 0, normal = 0;
         for (const row of rows.slice(1)) {
-          const typed = cell(row, ci.agency), mid = cell(row, ci.mid), name = cell(row, ci.name);
-          if (!mid && !typed && !name) continue;
+          const mid = cell(row, ci.mid);
+          if (row.every(v => !String(v).trim())) continue;
           if (refundOnly && !isRefund(row)) { normal++; continue; }
           if (!mid || (ci.force >= 0 && cell(row, ci.force).toUpperCase() !== 'O')) { skipped++; continue; }
-          const rowAgency = typed || agency;
-          if (entries.some(x => x.mid === mid && x.agency === rowAgency)) { skipped++; continue; }
-          const x = { name, agency: rowAgency, pickAgency: !typed, mid, checked: true, status: 'ready', result: '', camps: [] };
+          if (entries.some(x => x.mid === mid && x.agency === agency)) { skipped++; continue; }
+          const x = { agency, mid, checked: true, status: 'ready', result: '', camps: [] };
           plan(x);
           entries.push(x);
           added++;
         }
-        if (!added && normal) alert("'환불' 표시가 있는 행이 없습니다.");
+        if (!added && normal) alert("'환불' 표시가 있는 행이 없습니다.\n비고(환불) 칸에 '환불'이라고 적어주세요.");
         log(`엑셀: ${added}건 추가${normal ? `, 환불 아닌 행 ${normal}건 제외` : ''}${skipped ? `, ${skipped}건 건너뜀(MID 없음·중복·강제종료 O 아님)` : ''}`);
         render();
       } catch (err) { alert('엑셀 읽기 실패: ' + err.message); }
@@ -8306,7 +8306,7 @@ window.toggleProdPanel = function(e) {
     }
     function fsDone(x) {
       x.status = 'success'; x.result = refundOn && x.camps.length ? `환불 예정 ${fsSum(x).toLocaleString()}원 등록` : '종료';
-      log(`✅ ${x.name || x.mid} — ${x.result}`);
+      log(`✅ ${x.mid} — ${x.result}`);
     }
     async function fsRunChunk(all) {
       for (const x of all) {
@@ -8381,14 +8381,14 @@ window.toggleProdPanel = function(e) {
       const some = (list, f) => list.slice(0, 10).map(f).join('\n') + (list.length > 10 ? `\n외 ${list.length - 10}건` : '');
       await loadOrders(sel);
       const go = sel.filter(x => !x.skip), failedN = sel.length - go.length;
-      if (failedN) alert(`풀스택 주문을 확인하지 못한 ${failedN}건은 빼고 진행합니다.\n${some(sel.filter(x => x.skip), x => `· ${x.name || x.mid}: ${x.result}`)}`);
+      if (failedN) alert(`풀스택 주문을 확인하지 못한 ${failedN}건은 빼고 진행합니다.\n${some(sel.filter(x => x.skip), x => `· ${x.mid}: ${x.result}`)}`);
       if (!go.length) { render(); return; }
       const orders = go.flatMap(x => x.fsDone ? [] : x.orders || []), noOrder = go.filter(x => !x.fsDone && x.camps.some(c => c.fs) && !x.orders?.length);
       const agencies = new Set(go.map(x => x.agency)), mine = new Set(entries.flatMap(x => x.camps.map(c => c.key))); // 이 창에서 방금 등록한 건은 경고에서 뺌
       const already = refundOn ? Object.values(pendingRefunds).filter(p => p.remaining > 0 && agencies.has(p.agencyId) && !(refundSlots(p).length && refundSlots(p).every(k => mine.has(k)))) : [];
       if (!confirm(`${go.length}건을 종료${refundOn ? `하고 환불 예정 ${go.reduce((a, x) => a + x.camps.reduce((b, c) => b + (c.refunded ? 0 : c.amount), 0), 0).toLocaleString()}원을 등록` : ''}합니다.\n되돌릴 수 없습니다. 진행할까요?`
         + (orders.length ? `\n\n풀스택 주문 ${orders.length}건 바로 취소\n${some(orders, o => `· ${o.name} 일 ${o.daily}건 ${o.start}~${o.end || `${o.days}일`}`)}` : '')
-        + (noOrder.length ? `\n\n⚠️ 풀스택 진행 주문 없음(이미 취소·완료)\n${some(noOrder, x => `· ${x.name || x.mid}`)}` : '')
+        + (noOrder.length ? `\n\n⚠️ 풀스택 진행 주문 없음(이미 취소·완료)\n${some(noOrder, x => `· ${x.mid}`)}` : '')
         + (already.length ? `\n\n⚠️ 이미 등록된 환불 예정이 있습니다. 같은 건이면 취소하세요.\n${already.map(p => `· ${p.agencyId} ${p.remaining.toLocaleString()}원`).join('\n')}` : ''))) { render(); return; }
       running = true; stopRequested = false;
       window.addEventListener('beforeunload', warnLeave);

@@ -314,7 +314,7 @@ for (const [when, createdAt, hasSnap] of [['오늘', new Date().toISOString(), f
   delete tree.hi.settle_snapshots; delete tree.hi.pending_refunds; delete tree.hi.billing.refunds;
 }
 HI.getLive = realGetLive;
-// 강제종료 환불 — 다음 날(시작 전이면 시작일)부터 종료일까지. 등록은 영업점·날짜별 1건에 합산, 같은 캠페인은 한 번만
+// 환불 창 등록 — 다음 날(시작 전이면 시작일)부터 종료일까지. 등록은 영업점·날짜별 1건에 합산, 같은 캠페인은 한 번만
 {
   const s = { dailyTarget: 200, days: 7, startDate: '2026-12-29', endDate: '2027-01-04', unitPrice: 27 };
   assert.deepEqual(HI.stopRefund(s, null, '2026-12-30'), { from: '2026-12-31', days: 5, amount: 27000 });

@@ -63,6 +63,7 @@
     <option value="split">분할</option>
     <option value="force_stopped">강제종료</option>
     <option value="expired">종료</option>
+    <option value="refund">환불</option>
   </select>
   <select id="ef-range" onchange="renderSlots()">
     <option value="all" selected>종료 전체</option>
@@ -100,7 +101,7 @@
   let _slotsCacheLoaded = false;
   let _shownKw = '';            // 지금 목록에 적용된 검색어
   let _baseKeys = new Set();    // allSlots 중 실시간으로 받는 건(진행 중 + 최근 종료)
-  let _alarms = {};   // 캠페인 종료 알림 {id: {slotKey, days, hour, by}} — 🔔 버튼 표시용, 실시간(HI.onCampaignAlarmsChange)·알림 추가/삭제 후 다시 읽음
+  let _alarms = {};   // 캠페인 종료 알림 {id: {slotKey, days, hour, by}} — 종 아이콘 버튼 표시용, 실시간(HI.onCampaignAlarmsChange)·알림 추가/삭제 후 다시 읽음
 
   // 글자 옆 선 아이콘(lucide, 상단 버튼과 같은 모양) — 문자열로 넣어 createIcons를 다시 안 불러도 보임. 이름은 'folder-open' 형식
   const ic = (name, size = 14) => {
@@ -159,6 +160,7 @@
     let rows = allSlots.filter(s => {
       if (status === 'reserved') { if (!isReserved(s, todayStr)) return false; }
       else if (status === 'active') { if (s.status !== 'active' || isReserved(s, todayStr)) return false; }
+      else if (status === 'refund') { if (!(s.refundAmount > 0) || s.status === 'deleted') return false; }
       else if (status) { if (s.status !== status) return false; }
       // 전체: 이미 진행됐거나 끝난 캠페인만(대기/접수는 제외)
       else { if (!['active','split','expired','force_stopped'].includes(s.status)) return false; }
@@ -290,9 +292,9 @@
     renderSummary();
     renderExpireSummary();
 
-    // 종료 30일+ 이전 기록은 기본 목록에 없음 — 검색·종료 필터를 쓰면 이 메뉴에 불러와 다시 렌더
+    // 종료 30일+ 이전 기록은 기본 목록에 없음 — 검색·종료·환불 필터를 쓰면 이 메뉴에 불러와 다시 렌더
     const fStatus = document.getElementById('f-status').value;
-    if (!_withArchive && (document.getElementById('f-kw').value.trim() || ['expired','force_stopped'].includes(fStatus))) {
+    if (!_withArchive && (document.getElementById('f-kw').value.trim() || ['expired','force_stopped','refund'].includes(fStatus))) {
       loadSlotsHistory();
     }
     const all   = getFiltered();
