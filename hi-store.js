@@ -1198,13 +1198,33 @@ const HI = {
   // 환불 예정 — 대행사별로 미리 등록하면 이후 정산 묶음에 자동 차감
   // {agencyId, amount, remaining, createdAt, createdBy, applied:{묶음키: 차감액}, completedAt}
   onPendingRefundsChange(cb) { return pendingRefundsCache(cb); },
-  async addPendingRefund(agencyId, amount) {
+  // slotKey = 강제종료 환불(캠페인당 1건) — 키를 고정하고 이미 있으면 안 써서 재시도해도 두 번 등록되지 않음
+  async addPendingRefund(agencyId, amount, slotKey = '') {
     const u = HI.getCurrentUser() || {};
-    await set(_push(ref(db, P.pendingRefunds)), {
-      agencyId, amount, remaining: amount, createdAt: nowIso(), createdBy: u.name || u.username || '',
-    });
+    const rec = { agencyId, amount, remaining: amount, createdAt: nowIso(), createdBy: u.name || u.username || '' };
+    if (!slotKey) return set(_push(ref(db, P.pendingRefunds)), rec);
+    await authReady;
+    await runTransaction(ref(db, `${P.pendingRefunds}/${HI.stopRefundId(slotKey)}`), cur => cur ? undefined : { ...rec, slotKey });
+    await writeCampaign(slotKey, { refundAmount: amount }); // 목록 '환불' 배지
   },
-  deletePendingRefund(id) { return remove(ref(db, `${P.pendingRefunds}/${id}`)); },
+  stopRefundId(slotKey) { return `stop_${slotKey}`; },
+  // 오늘 종료할 때 환불 몫 — 비즈핏이 다음 날 종료되므로 내일(시작 전이면 시작일)부터 종료일까지
+  stopRefund(slot, user, today = ymd(new Date())) {
+    const t = new Date(`${today}T00:00:00`);
+    t.setDate(t.getDate() + 1);
+    const from = slot.startDate > ymd(t) ? slot.startDate : ymd(t);
+    const days = slot.endDate >= from ? Math.round((new Date(`${slot.endDate}T00:00:00`) - new Date(`${from}T00:00:00`)) / 86400000) + 1 : 0;
+    return { from, days, amount: HI.slotBill({ ...slot, days }, user).amount };
+  },
+  // 아직 하나도 차감 안 된 강제종료 환불을 지우면 캠페인의 '환불' 배지도 뗌
+  async deletePendingRefund(id) {
+    const r = ref(db, `${P.pendingRefunds}/${id}`), p = (await get(r)).val();
+    await remove(r);
+    if (p?.slotKey && p.remaining === p.amount && await readCampaign(p.slotKey)) await writeCampaign(p.slotKey, { refundAmount: null });
+  },
+  refundBadgeHtml(s) {
+    return s.refundAmount > 0 ? ` <span class="status-badge s-force" title="환불 예정 ${Number(s.refundAmount).toLocaleString()}원 등록">환불</span>` : '';
+  },
   // 묶음 하나에서 min(남은 금액, 묶음 금액)만 원자적으로 떼어감 — 여러 세션이 동시에 돌아도 같은 묶음엔 1번만
   async claimPendingRefund(id, groupKey, groupAmount) {
     await authReady;

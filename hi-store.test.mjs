@@ -314,4 +314,19 @@ for (const [when, createdAt, hasSnap] of [['오늘', new Date().toISOString(), f
   delete tree.hi.settle_snapshots; delete tree.hi.pending_refunds; delete tree.hi.billing.refunds;
 }
 HI.getLive = realGetLive;
+// 강제종료 환불 — 다음 날(시작 전이면 시작일)부터 종료일까지, 같은 캠페인은 한 번만 등록
+{
+  const s = { dailyTarget: 200, days: 7, startDate: '2026-12-29', endDate: '2027-01-04', unitPrice: 27 };
+  assert.deepEqual(HI.stopRefund(s, null, '2026-12-30'), { from: '2026-12-31', days: 5, amount: 27000 });
+  assert.equal(HI.stopRefund(s, null, '2026-12-20').days, 7, '시작 전이면 전체');
+  assert.equal(HI.stopRefund(s, null, '2027-01-04').amount, 0, '마지막 날이면 0');
+  const k1 = (await HI.addCampaign({ ...s, agencyId: 'A', userId: 'u', mid: '1', storeName: 'x' }))._key;
+  await HI.addPendingRefund('A', 27000, k1); await HI.addPendingRefund('A', 27000, k1);
+  assert.equal(Object.keys(tree.hi.pending_refunds).length, 1, '재시도해도 1건');
+  assert.equal(tree.hi.campaigns.live[k1].refundAmount, 27000, '환불 배지');
+  await HI.deletePendingRefund(HI.stopRefundId(k1));
+  assert.equal(tree.hi.campaigns.live[k1].refundAmount, undefined, '등록을 지우면 배지도 뗌');
+  await HI.permanentDelete(k1);
+  delete tree.hi.pending_refunds;
+}
 console.log('hi-store 자가검사 통과');

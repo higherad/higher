@@ -805,7 +805,7 @@ window.toggleProdPanel = function(e) {
           <td style="color:var(--text2)">${s.startDate||'-'}</td>
           <td style="color:var(--text2)">${s.endDate||'-'}</td>
           <td><strong>${s.dailyTarget ? s.dailyTarget.toLocaleString() : '-'}</strong>${HI.dailySplitHtml(s)}</td>
-          <td>${statusBadge(s)}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span class="status-badge s-failed" title="· 분할 예약 ${s.scheduleFailed}건 등록 실패&#10;· 그날 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:var(--danger);color:#fff;padding:2px 8px;line-height:1.4;border-radius:6px;" title="· 비즈핏 캐시 차감 안 됨&#10;· 클릭하면 재시도" onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
+          <td>${statusBadge(s)}${HI.refundBadgeHtml?.(s) || ''}${s.status==='force_stopped' && s.forceStoppedAt ? `<div style="font-size:10px;color:var(--muted);">${s.forceStoppedAt.slice(5)} 강제종료 · 다음 날 종료</div>` : ''}${s.scheduleFailed ? ` <span class="status-badge s-failed" title="· 분할 예약 ${s.scheduleFailed}건 등록 실패&#10;· 그날 몫 확인 필요">⚠️ 예약실패 ${s.scheduleFailed}</span>` : ''}${bizfitDeductPending(s) ? ` <button class="action-btn" style="background:var(--danger);color:#fff;padding:2px 8px;line-height:1.4;border-radius:6px;" title="· 비즈핏 캐시 차감 안 됨&#10;· 클릭하면 재시도" onclick="retryBizfitDeduct('${s._key}', this)">⚠️ 차감 재시도</button>` : ''}</td>
           <td>
             ${isAuto(s) ? `<span style="font-size:11px;color:var(${isFinding(s) ? '--reserved);">키워드 찾는 중' : '--daily);">자동 접수 중'}</span>` : `<div style="display:flex;gap:5px;justify-content:center;">
               <button class="action-btn" style="background:var(--soft);color:var(--text2);" onclick="viewDetail('${s._key}')">상세</button>
@@ -923,7 +923,7 @@ window.toggleProdPanel = function(e) {
     const s = allSlots.find(x => x._key === key);
     if (s?.status !== 'active' && s?.status !== 'expired') return {};
     return { campaignType: null, campaignTypeShown: null, fullstackType: null, fullstackShown: null, fullstackDaily: null, bizfitDaily: null, busanDaily: null, fsRevived: null, fsMemoPending: null, yupflTarget: null, yupflByVendor: null, yupflAmount: null, vendorProducts: null,
-      ...(s.status === 'expired' ? { scheduleFailed: null, normalDoneProducts: null } : {}) };
+      ...(s.status === 'expired' ? { scheduleFailed: null, normalDoneProducts: null, refundAmount: null } : {}) };
   };
   window.acceptOne = async function(key) {
     const patch = { status: 'accepted', ...unapprovePatch(key) };
@@ -1085,7 +1085,7 @@ window.toggleProdPanel = function(e) {
         <div class="modal-row" style="margin-bottom:14px;text-align:center;">
           <div>
             <div style="font-size:12px;color:var(--text2);font-weight:600;margin-bottom:5px">상태</div>
-            <div>${statusBadge(s)}</div>
+            <div>${statusBadge(s)}${HI.refundBadgeHtml?.(s) || ''}</div>
           </div>
           <div>
             <div style="font-size:12px;color:var(--text2);font-weight:600;margin-bottom:5px">등급</div>
@@ -7932,10 +7932,12 @@ window.toggleProdPanel = function(e) {
     await _renderTrashContent();
   };
 
-  // ── 🛑 강제종료 (버튼은 index.html 타이틀 오른쪽) ──
-  // 엑셀(영업점/MID, 강제종료 열이 있으면 O인 행만, Pcode 열은 무시)을 올려
-  // higherad-bizfit-stop /find-campaigns로 영업점·MID가 같은 진행 캠페인을 찾아 /process-stream으로 전부 강제종료. 모두 성공한 MID는 HI.forceStopMid로
-  // 진행 중 캠페인을 강제종료 상태로 바꿈(다음 날 종료). 같은 MID에 예약(split)이 있으면 실행 불가
+  // ── 🛑 환불 = 강제종료 + 환불 예정 등록 (버튼은 index.html 타이틀 오른쪽) ──
+  // 접수 양식을 그대로 올리면(일목표·비고 열이 있거나 '환불' 표시가 있으면) '환불' 칸이 있는 행만 읽음
+  // 영업점을 고르고 엑셀(업체명·MID, 강제종료 열이 있으면 O인 행만, 영업점 열에 값이 있는 행은 그 값)을 올려 그 영업점·MID의 진행 캠페인을 전부 종료
+  // · 풀스택: 그 MID의 사이트 주문·예약을 먼저 취소(사이트는 바로 멈춤) — 종료를 먼저 하면 매시 동기화가 되살릴 수 있음
+  // · 분할: 대기 조각 전부 취소 후 종료 · 승인: higherad-bizfit-stop /find-campaigns → /process-stream 강제종료 → HI.forceStopMid(다음 날 종료)
+  // · '환불 예정 등록'이 켜져 있으면 종료된 캠페인마다 내일부터 남은 일수 금액(HI.stopRefund)을 환불 예정에 등록
   const BIZFIT_STOP_SERVER = 'https://higherad-bizfit-stop-938928195180.asia-northeast3.run.app';
   function loadXlsx() {
     if (window.XLSX) return Promise.resolve();
@@ -7946,8 +7948,25 @@ window.toggleProdPanel = function(e) {
       document.head.appendChild(sc);
     });
   }
-  const fsSplitBlocked = mid => allSlots.some(s => s.mid === mid && s.status === 'split');
-  const fsActiveCount  = mid => allSlots.filter(s => s.mid === mid && s.status === 'active').length;
+  // 영업점·MID → 종료할 캠페인과 환불 금액. err가 있으면 실행 안 함(직원 확인)
+  function fsPlan(mid, agency, refund, pendingRefunds) {
+    if (!agency) return { camps: [], err: '영업점을 선택해 주세요' };
+    const today = ymd(new Date());
+    const running = allSlots.filter(s => s.mid === mid && ['active', 'split'].includes(s.status));
+    const own = running.filter(s => s.agencyId === agency);
+    const camps = own.map(s => ({ key: s._key, keyword: s.rankKeyword || '', target: Number(s.dailyTarget) || 0, split: s.status === 'split', start: s.startDate, end: s.endDate,
+      fs: !!((Number(s.yupflTarget) > 0 && (!s.yupflByVendor || s.yupflByVendor['풀스택'] > 0)) || s.fullstackOrder || s.fullstackDaily), biz: !(s.fsRevived || (Number(s.yupflTarget) > 0 && Number(s.yupflTarget) >= Number(s.dailyTarget))), ...HI.stopRefund(s, userById.get(s.userId)) }));
+    if (own.length && running.length > own.length) return { camps, err: '같은 MID에 다른 영업점 캠페인 있음' };
+    if (!refund) return { camps, err: '' };
+    const otherVendor = s => Object.entries(s.yupflByVendor || {}).some(([v, n]) => n > 0 && v !== '풀스택') || (Number(s.yupflRatio?.yupfl) > 0 && s.yupflRatio.vendor && s.yupflRatio.vendor !== '풀스택');
+    const err = !own.length ? (running.length ? '다른 영업점의 캠페인' : '진행 중인 캠페인 없음')
+      : own.some(s => pendingRefunds[HI.stopRefundId(s._key)]) ? '이미 환불 등록됨'
+      : own.some(otherVendor) ? '부산·프리미엄 포함 — 직접 종료 필요'
+      : own.some(s => s.status === 'active' && s.startDate > today) ? '시작 전 캠페인 — 직접 종료 필요'
+      : camps.some(x => x.days && !(x.amount > 0)) ? '단가 없음'
+      : camps.every(x => !x.days) ? '내일부터 남은 일수 없음' : '';
+    return { camps, err };
+  }
 
   // ── 분류 설정: 분류별 키워드 — 접수·승인 때 순위키워드에 키워드가 들어 있으면 그 분류를 캠페인에 저장(hi-store writeCampaign)
   window.openKwCategoryModal = async function() {
@@ -8043,48 +8062,60 @@ window.toggleProdPanel = function(e) {
 
   window.openForceStopModal = function() {
     if (document.getElementById('fs-modal')) return;
-    let entries = [], running = false, stopRequested = false;
+    let entries = [], running = false, stopRequested = false, pendingRefunds = {}, agency = '', users = [], refundOn = true;
+    const fsSum = x => x.camps.reduce((a, c) => a + c.amount, 0);
+    const unsubRefunds = HI.onPendingRefundsChange(v => { pendingRefunds = v; });
     const overlay = document.createElement('div');
     overlay.className = 'modal-overlay';
     overlay.id = 'fs-modal';
     overlay.innerHTML = `
-      <div class="modal-box" style="width:min(96vw,760px);max-height:84vh;overflow-y:auto;">
+      <div class="modal-box" style="width:min(96vw,860px);max-height:84vh;overflow-y:auto;">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-          <div class="modal-title" style="margin-bottom:0;">🛑 강제종료</div>
+          <div class="modal-title" style="margin-bottom:0;">🛑 환불</div>
           <button type="button" id="fs-tpl" class="action-btn" style="background:var(--soft);color:var(--text2);">양식 받기</button>
           <label class="action-btn" style="background:var(--accbg);color:#fff;cursor:pointer;">📂 엑셀 올리기<input type="file" id="fs-file" accept=".xlsx,.xls" style="display:none"></label>
         </div>
         <div style="font-size:11px;color:var(--text2);margin-bottom:10px;line-height:1.6;">
-          · 성공한 MID의 진행 중 캠페인은 <b>강제종료</b> → 다음 날 자동 종료
+          · 영업점을 고른 뒤 엑셀 올리기(업체명·MID)<br>
+          · 그 MID의 진행 캠페인 전부 종료, 분할은 오늘 대기분까지 취소, 풀스택 주문은 바로 취소<br>
+          · 승인 건은 다음 날 종료, 환불은 내일부터 남은 일수로 계산
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;font-weight:600;cursor:pointer;">
+          <span class="ha-switch"><input type="checkbox" id="fs-refund" checked><span class="ha-switch-track"></span></span> 환불 예정 등록
+        </label>
+        <div class="rex-branch-input-wrap" id="fs-ag-wrap" style="margin-bottom:12px;">
+          <input id="fs-agency" type="text" aria-label="영업점" placeholder="영업점명 또는 아이디 검색..." autocomplete="off">
+          <div id="fs-ag-list" style="display:none;position:fixed;background:var(--card);border:1.5px solid var(--accent);border-radius:9px;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:1;overflow-y:auto;"></div>
         </div>
         <table style="width:100%;font-size:12px;border-collapse:collapse;">
           <thead><tr style="background:var(--bg);">
             <th style="width:30px;padding:6px;"><input type="checkbox" id="fs-all"></th>
-            <th style="padding:6px;text-align:left;">영업점</th><th style="padding:6px;text-align:left;">MID</th>
-            <th style="padding:6px;">진행 중</th><th style="padding:6px;text-align:left;">상태</th>
+            <th style="padding:6px;text-align:left;">업체명</th><th style="padding:6px;text-align:left;">MID</th>
+            <th style="padding:6px;text-align:left;">진행 중</th><th style="padding:6px;">환불</th><th style="padding:6px;text-align:left;">상태</th>
           </tr></thead>
           <tbody id="fs-body"></tbody>
         </table>
         <div id="fs-log" style="margin-top:10px;font-size:11px;color:var(--text2);"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
           <button class="btn-cancel" id="fs-close">닫기</button>
-          <button id="fs-run" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">강제종료 실행</button>
+          <button id="fs-run" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">환불 실행</button>
         </div>
       </div>`;
     document.body.appendChild(overlay);
     const $ = sel => overlay.querySelector(sel);
     const log = msg => { $('#fs-log').innerHTML = `<div>${new Date().toLocaleTimeString('ko-KR',{hour12:false})} ${escProd(msg)}</div>`; }; // 최신 한 줄만(행별 결과는 표 상태 칸에 남음)
-    const ST = { ready:'대기', running:'⏳ 진행 중', success:'✅ 완료', fail:'❌ 실패', blocked:'⛔ 예약 진행 중 — 강제종료 불가' };
+    const ST = { ready:'대기', running:'⏳ 진행 중', success:'✅ 완료', fail:'❌ 실패', blocked:'⚠️ 확인 필요' };
     function render() {
       $('#fs-body').innerHTML = entries.length ? entries.map((e, i) => `
         <tr style="border-top:1px solid var(--border);${e.status==='blocked'?'opacity:.55;':''}">
           <td style="padding:6px;text-align:center;"><input type="checkbox" data-i="${i}" ${e.checked?'checked':''} ${e.status==='blocked'||running?'disabled':''}></td>
-          <td style="padding:6px;font-weight:600;">${escProd(e.agency)}</td>
+          <td style="padding:6px;font-weight:600;">${escProd(e.name || '-')}<div style="font-size:11px;font-weight:400;color:var(--text2);">${escProd(e.agency || '-')}</div></td>
           <td style="padding:6px;">${escProd(e.mid)}</td>
-          <td style="padding:6px;text-align:center;">${fsActiveCount(e.mid)}건</td>
+          <td style="padding:6px;">${e.camps.map(c => `<div style="margin:2px 0;white-space:nowrap;">${statusBadge({ status: c.split ? 'split' : 'active' })} ${escProd(c.keyword)} <span style="color:var(--text2);">${c.target.toLocaleString()} × ${c.days}일${c.fs ? ' · 풀스택' : ''}</span></div>`).join('') || '-'}</td>
+          <td style="padding:6px;text-align:center;font-weight:700;">${refundOn && e.camps.length ? `${fsSum(e).toLocaleString()}원` : '-'}</td>
           <td style="padding:6px;">${ST[e.status]}${e.result?`<div style="font-size:10px;color:var(--muted);">${escProd(e.result)}</div>`:''}</td>
-        </tr>`).join('') : '<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);">엑셀을 올려 주세요.</td></tr>';
-      const sel = entries.filter(e => e.checked && e.status !== 'blocked');
+        </tr>`).join('') : '<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--muted);">엑셀을 올려 주세요.</td></tr>';
+      const sel = entries.filter(e => e.checked && e.status !== 'blocked' && e.status !== 'success');
       // 실행 중엔 같은 버튼이 '중단'으로 바뀜(누르면 진행 중인 묶음까지만 처리하고 멈춤)
       const run = $('#fs-run');
       run.disabled = running ? stopRequested : !sel.length;
@@ -8092,23 +8123,61 @@ window.toggleProdPanel = function(e) {
       run.style.background = running ? '#fff' : '#dc2626';
       run.style.color = running ? '#dc2626' : '#fff';
       run.style.border = running ? '1px solid #dc2626' : 'none';
-      run.textContent = !running ? `강제종료 실행${sel.length ? ` (${sel.length})` : ''}` : stopRequested ? '중단하는 중...' : '중단';
+      run.textContent = !running ? `환불 실행${sel.length ? ` (${sel.length})` : ''}` : stopRequested ? '중단하는 중...' : '중단';
+      $('#fs-agency').disabled = $('#fs-refund').disabled = running;
       $('#fs-close').disabled = running; // 실행 중엔 닫기 자체를 못 누르게
       $('#fs-close').style.opacity = running ? '.4' : '';
       $('#fs-close').style.cursor = running ? 'not-allowed' : '';
     }
     $('#fs-body').addEventListener('change', e => { const i = e.target.dataset.i; if (i != null) { entries[i].checked = e.target.checked; render(); } });
     $('#fs-all').onchange = e => { entries.forEach(x => { if (x.status !== 'blocked' && x.status !== 'success') x.checked = e.target.checked; }); render(); };
-    $('#fs-close').onclick = () => { if (!running) overlay.remove(); };
+    $('#fs-close').onclick = () => { if (!running) { unsubRefunds?.(); overlay.remove(); } };
     // 실행 중 새로고침·탭 닫기 경고 — 끊기면 비즈핏 종료 뒤 캠페인 반영(강제종료 상태)이 안 됨
     const warnLeave = e => { e.preventDefault(); e.returnValue = ''; };
+    // 영업점 선택 — 접수 창과 같은 회원 목록·검색. 고른 이름을 비즈핏 영업점으로 보냄
+    const agEl = $('#fs-agency'), agList = $('#fs-ag-list');
+    const chargeId = u => userBizfitUidMap.get(u.username) || '';
+    const agLabel = u => `${u.agency || u.username}${chargeId(u) ? `  (${chargeId(u)})` : ''}`;
+    const showAgencies = () => {
+      const q = agEl.value.trim().toLowerCase();
+      const f = q && !agency ? users.filter(u => rexMatchSearch(u.agency || '', q) || rexMatchSearch(chargeId(u), q)) : users;
+      agList.innerHTML = f.map(u => `<div class="rex-branch-option" data-u="${escProd(u.username)}">${escProd(agLabel(u))}</div>`).join('')
+        || '<div style="padding:9px 14px;font-size:12px;color:var(--muted);">검색 결과 없음</div>';
+      const b = $('#fs-ag-wrap').getBoundingClientRect();
+      Object.assign(agList.style, { display: 'block', left: `${b.left}px`, top: `${b.bottom + 4}px`, width: `${b.width}px`, maxHeight: `${Math.max(120, Math.min(260, innerHeight - b.bottom - 16))}px` });
+    };
+    const setAgency = name => {
+      agency = name;
+      entries.forEach(x => { if (x.pickAgency && !x.started && x.status !== 'success') x.agency = name; plan(x, true); });
+      render();
+    };
+    $('#fs-refund').onchange = e => { refundOn = e.target.checked; entries.forEach(x => plan(x, true)); render(); };
+    HI.getUsers().then(v => { users = v; }).catch(err => alert('영업점 목록 불러오기 실패: ' + err.message));
+    agEl.onclick = showAgencies;
+    agEl.oninput = () => { if (agency) setAgency(''); showAgencies(); };
+    agEl.onblur = () => { agList.style.display = 'none'; };
+    agList.onmousedown = e => { // blur보다 먼저 선택
+      e.preventDefault();
+      const u = users.find(v => v.username === e.target.closest('[data-u]')?.dataset.u);
+      if (!u) return;
+      agEl.value = agLabel(u); agList.style.display = 'none';
+      setAgency(u.agency || u.username);
+    };
+    // 종료 대상·금액을 지금 기준으로 다시 계산(종료를 시작한 행은 그대로 — 재시도는 남은 단계만)
+    // recheck = 막혔던 행이 풀리면 다시 체크(영업점·스위치를 바꿨을 때만 — 실행 직전엔 안 보고 실행되지 않게 안 함)
+    const plan = (x, recheck = false) => {
+      if (x.started || x.status === 'success') return;
+      const { camps, err } = fsPlan(x.mid, x.agency, refundOn, pendingRefunds);
+      const checked = !err && (x.checked || (recheck && x.status === 'blocked'));
+      Object.assign(x, { camps, checked, status: err ? 'blocked' : 'ready', result: err });
+    };
     $('#fs-tpl').onclick = async () => {
       await loadXlsx();
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet([['영업점','MID']]);
-      ws['!cols'] = [{wch:18},{wch:14}];
-      XLSX.utils.book_append_sheet(wb, ws, '강제종료');
-      XLSX.writeFile(wb, '강제종료_양식.xlsx');
+      const ws = XLSX.utils.aoa_to_sheet([['업체명','MID']]);
+      ws['!cols'] = [{wch:24},{wch:14}];
+      XLSX.utils.book_append_sheet(wb, ws, '환불');
+      XLSX.writeFile(wb, '환불_양식.xlsx');
     };
     $('#fs-file').onchange = async e => {
       const file = e.target.files[0]; e.target.value = '';
@@ -8120,29 +8189,125 @@ window.toggleProdPanel = function(e) {
         const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
         if (range.e.r > 5000) range.e.r = 5000; // 서식만 있는 빈 셀로 !ref가 커지면 느려짐
         const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', range });
-        const hdr = (rows[0] || []).map(h => String(h || '').trim());
+        const hdr = (rows[0] || []).map(h => String(h || '').replace(/\s+/g, ''));
         const col = re => hdr.findIndex(h => re.test(h));
-        const ci = { agency: col(/영업점/), mid: col(/mid/i), force: col(/강제종료/) };
-        const missing = [['영업점', ci.agency], ['MID', ci.mid]].filter(([, i]) => i < 0).map(([n]) => n);
-        if (missing.length) { alert(`양식이 맞지 않습니다.\n없는 열: ${missing.join(', ')}`); return; }
-        let added = 0, skipped = 0;
+        const ci = { name: col(/업체명|상호명/), agency: col(/영업점/), mid: col(/mid|pid/i), force: col(/강제종료/), target: col(/일목표/) };
+        if (ci.mid < 0) { alert('양식이 맞지 않습니다.\n없는 열: MID'); return; }
+        const cell = (row, i) => i < 0 ? '' : String(row[i] ?? '').trim();
+        const isRefund = row => row.some(v => String(v).trim() === '환불');
+        const refundOnly = ci.target >= 0 || col(/비고/) >= 0 || rows.slice(1).some(isRefund);
+        let added = 0, skipped = 0, normal = 0;
         for (const row of rows.slice(1)) {
-          const agency = String(row[ci.agency] || '').trim(), mid = String(row[ci.mid] || '').trim();
-          if (ci.force >= 0 && String(row[ci.force] || '').trim().toUpperCase() !== 'O') { if (agency || mid) skipped++; continue; }
-          if (!agency || !mid) { if (agency || mid) skipped++; continue; }
-          if (entries.some(x => x.mid === mid && x.agency === agency)) { skipped++; continue; }
-          const blocked = fsSplitBlocked(mid);
-          entries.push({ agency, mid, checked: !blocked, status: blocked ? 'blocked' : 'ready', result: '' });
+          const typed = cell(row, ci.agency), mid = cell(row, ci.mid), name = cell(row, ci.name);
+          if (!mid && !typed && !name) continue;
+          if (refundOnly && !isRefund(row)) { normal++; continue; }
+          if (!mid || (ci.force >= 0 && cell(row, ci.force).toUpperCase() !== 'O')) { skipped++; continue; }
+          const rowAgency = typed || agency;
+          if (entries.some(x => x.mid === mid && x.agency === rowAgency)) { skipped++; continue; }
+          const x = { name, agency: rowAgency, pickAgency: !typed, mid, checked: true, status: 'ready', result: '', camps: [] };
+          plan(x);
+          entries.push(x);
           added++;
         }
-        log(`엑셀: ${added}건 추가${skipped ? `, ${skipped}건 건너뜀(빈 칸·중복·강제종료 O 아님)` : ''}`);
+        if (!added && normal) alert("'환불' 표시가 있는 행이 없습니다.");
+        log(`엑셀: ${added}건 추가${normal ? `, 환불 아닌 행 ${normal}건 제외` : ''}${skipped ? `, ${skipped}건 건너뜀(MID 없음·중복·강제종료 O 아님)` : ''}`);
         render();
       } catch (err) { alert('엑셀 읽기 실패: ' + err.message); }
     };
     // 강제종료 서버는 받은 건을 끝까지 처리하므로(연결을 끊어도 계속됨) 3건씩 나눠 보내고, 중단하면 다음 묶음을 안 보냄.
     // 묶음마다 비즈핏 성공 MID를 바로 캠페인에 반영(중단·이탈해도 끝난 건은 반영돼 있게)
     const FS_CHUNK = 3;
-    async function fsRunChunk(chunk) {
+    // 풀스택 사이트 주문·예약 조회 — 직접 넣은 주문도 찾게 캠페인 기간의 모든 시작일로. 실패하면 풀스택이 있는 행만 막음
+    async function loadOrders(list) {
+      const todo = list.filter(x => x.camps.length && !x.fsDone), keys = new Set();
+      todo.forEach(x => x.camps.forEach(c => { for (const d = new Date(`${c.start}T00:00:00`); ymd(d) <= c.end; d.setDate(d.getDate() + 1)) keys.add(`${x.mid}|${ymd(d)}`); }));
+      if (!keys.size) return;
+      let t = null, why = '';
+      try { t = await HI.fullstack('targets', { keys: [...keys].map(k => k.split('|')) }); } catch (err) { why = err.message; }
+      todo.forEach(x => {
+        x.orders = [...(t?.campaigns || []).map(o => ({ ...o, kind: 'campaign', id: o.seq })), ...(t?.reservations || []).map(o => ({ ...o, kind: 'reservation' }))].filter(o => String(o.mid) === x.mid);
+        if (!t && x.camps.some(c => c.fs)) { x.status = 'fail'; x.result = `풀스택 사이트 조회 실패: ${why}`; }
+      });
+    }
+    async function cancelOrders(x) {
+      if (x.fsDone || !x.orders?.length) return;
+      const ids = kind => x.orders.filter(o => o.kind === kind).map(o => o.id);
+      try { for (const c of x.camps.filter(c => c.split && !c.stopped)) await splitPieces(c); } // 분할에서 막힐 건이면 풀스택도 취소하지 않음
+      catch (err) { x.status = 'fail'; x.result = err.message; return; }
+      x.started = true; // 일부만 취소돼도 재시도는 남은 주문만(실행 때마다 다시 조회)
+      try {
+        const res = await HI.fullstack('cancel', { campaignSeqs: ids('campaign'), reservationIds: ids('reservation') });
+        const bad = x.orders.filter(o => !(res.results || []).some(r => r.kind === o.kind && String(r.id) === String(o.id) && r.ok));
+        if (bad.length) throw new Error(bad.map(o => (res.results || []).find(r => r.kind === o.kind && String(r.id) === String(o.id))?.memo || '결과 없음 — 사이트 확인 필요').join(', '));
+        x.fsDone = true;
+      } catch (err) { x.status = 'fail'; x.result = `풀스택 취소 실패: ${err.message}`; }
+    }
+    // 캠페인별 마무리 — 끝난 단계를 c(캠페인)에 남겨 재시도 때 건너뜀
+    async function splitPieces(c) { // 이 캠페인 예약 조각(최신). 환불이면 남은 예약 날짜가 환불 일수와 같은지도 확인
+      _ssEntries = scheduleEntriesFrom(await HI.getScheduleDispatchOnce());
+      const mine = Object.values(_ssEntries).filter(e => e.slotKey === c.key);
+      const today = ymd(new Date()), dateOf = e => (e.payload?.rowData || [])[0]?.예약일 || '';
+      if (refundOn && !c.canceling) {
+        if (mine.some(e => isScheduleDone(e.status) && !['failed', 'cancelled'].includes(e.status) && dateOf(e) > today)) throw new Error('내일 이후 분이 이미 접수됨 — 비즈핏 확인 필요');
+        const left = new Set(mine.filter(e => !isScheduleDone(e.status)).map(dateOf).filter(d => d > today)).size;
+        if (left !== c.days) throw new Error(`남은 예약 ${left}일과 환불 ${c.days}일이 다름`);
+      }
+      return { mine, dateOf };
+    }
+    async function endSplit(c) {
+      const { mine, dateOf } = await splitPieces(c);
+      const pend = mine.filter(e => !isScheduleDone(e.status));
+      if (pend.length) { c.cut = pend.map(dateOf); c.kept = mine.filter(e => isScheduleDone(e.status)).map(dateOf); }
+      c.canceling = true;
+      if (!await endSplitPending(c.key)) await HI.endScheduled(c.key, c.cut || [], c.kept || []); // 조각만 취소되고 종료가 실패했던 건의 재시도
+    }
+    async function refundCamp(x, c) {
+      if (!refundOn || c.refunded || !c.days) return;
+      await HI.addPendingRefund(x.agency, c.amount, c.key);
+      c.refunded = true;
+    }
+    // 분할 캠페인 종료 — 비즈핏 강제종료보다 먼저(그사이 새 조각이 등록되지 않게)
+    async function finishSplits(x) {
+      for (const c of x.camps.filter(c => c.split)) {
+        try {
+          if (!c.stopped) { await endSplit(c); c.stopped = true; }
+          x.started = true;
+          await refundCamp(x, c);
+        } catch (err) {
+          if (c.canceling) x.started = true;
+          x.status = 'fail'; x.result = `${c.keyword}: ${c.stopped ? '종료됨, 환불 등록 실패 — ' : ''}${err.message}`;
+          return;
+        }
+      }
+      if (x.camps.length && x.camps.every(c => c.split)) fsDone(x);
+    }
+    async function finishActives(x) {
+      try {
+        const act = x.camps.filter(c => !c.split);
+        if (!x.forced) {
+          const r = await HI.forceStopMid(x.mid);
+          if (act.length && !r.stopped) throw new Error('진행 중 캠페인을 못 찾음');
+          x.forced = true;
+        }
+        for (const c of act) await refundCamp(x, c);
+        fsDone(x);
+      } catch (err) { x.status = 'fail'; x.result = `${x.bizDone ? '비즈핏은 종료됨, ' : ''}${x.forced ? '환불 등록' : '캠페인 반영'} 실패: ${err.message}`; }
+    }
+    function fsDone(x) {
+      x.status = 'success'; x.result = refundOn && x.camps.length ? `환불 예정 ${fsSum(x).toLocaleString()}원 등록` : '종료';
+      log(`🛑 ${x.name || x.mid} — ${x.result}`);
+    }
+    async function fsRunChunk(all) {
+      for (const x of all) {
+        await cancelOrders(x);
+        if (x.status === 'running') await finishSplits(x);
+        // 풀스택만 있는 승인 건은 비즈핏에 캠페인이 없어 바로 마무리
+        const act = x.camps.filter(c => !c.split);
+        if (x.status === 'running' && (x.bizDone || (act.length && !act.some(c => c.biz)))) await finishActives(x);
+        render();
+      }
+      const chunk = all.filter(x => x.status === 'running');
+      if (!chunk.length) return;
       const okMids = new Set();
       try {
         // 영업점·MID가 같은 진행 캠페인을 찾아 전부 종료(같은 MID 진행 캠페인을 모두 멈추는 HI.forceStopMid와 같은 범위)
@@ -8189,28 +8354,39 @@ window.toggleProdPanel = function(e) {
         }
       } catch (err) { log(`❌ ${err.message}`); }
       chunk.forEach(x => { if (x.status === 'running') { x.status = 'fail'; x.result = x.result || '결과 없음 — 비즈핏에서 직접 확인 필요'; } });
-      for (const mid of okMids) {
-        try {
-          const r = await HI.forceStopMid(mid);
-          log(`🛑 ${mid} — 캠페인 ${r.stopped}건 강제종료`);
-        } catch (err) { log(`⚠️ ${mid} — 비즈핏은 종료됐지만 캠페인 반영 실패: ${err.message} — 이 MID 캠페인 상태를 직접 확인해 주세요`); }
+      for (const x of chunk.filter(x => x.status === 'success' && okMids.has(x.mid))) {
+        x.bizDone = x.started = true;
+        await finishActives(x);
+        render();
       }
     }
     $('#fs-run').onclick = async () => {
       if (running) { stopRequested = true; log('중단 요청 — 진행 중인 건까지만 처리하고 멈춰요'); render(); return; }
-      // 실행 직전 예약 상태 재확인(목록이 실시간이라 업로드 뒤 예약이 생겼을 수 있음)
-      entries.forEach(x => { if (x.status !== 'success' && fsSplitBlocked(x.mid)) { x.status = 'blocked'; x.checked = false; } });
+      entries.forEach(x => plan(x)); // 실행 직전 재확인(업로드 뒤 캠페인이 바뀌었을 수 있음)
       const sel = entries.filter(x => x.checked && x.status !== 'blocked' && x.status !== 'success');
       if (!sel.length) { render(); alert('실행할 항목이 없습니다.'); return; }
-      if (!confirm(`${sel.length}건을 비즈핏에서 강제종료합니다.\n되돌릴 수 없습니다. 진행할까요?`)) return;
+      if (sel.some(x => !x.agency)) { alert('영업점을 먼저 선택해주세요.'); return; }
+      $('#fs-run').disabled = true;
+      await loadOrders(sel);
+      const go = sel.filter(x => x.status !== 'fail' || !x.result.startsWith('풀스택 사이트 조회')), failedN = sel.length - go.length;
+      if (failedN) alert(`풀스택 사이트 조회에 실패해 ${failedN}건은 빼고 진행합니다.`);
+      if (!go.length) { render(); return; }
+      const orders = go.flatMap(x => x.fsDone ? [] : x.orders || []), noOrder = go.filter(x => !x.fsDone && x.camps.some(c => c.fs) && !x.orders?.length);
+      const some = (list, f) => list.slice(0, 10).map(f).join('\n') + (list.length > 10 ? `\n외 ${list.length - 10}건` : '');
+      const agencies = new Set(go.map(x => x.agency)), mine = new Set(entries.flatMap(x => x.camps.map(c => c.key))); // 이 창에서 방금 등록한 건은 경고에서 뺌
+      const already = refundOn ? Object.values(pendingRefunds).filter(p => p.remaining > 0 && agencies.has(p.agencyId) && !mine.has(p.slotKey)) : [];
+      if (!confirm(`${go.length}건을 종료${refundOn ? `하고 환불 예정 ${go.reduce((a, x) => a + x.camps.reduce((b, c) => b + (c.refunded ? 0 : c.amount), 0), 0).toLocaleString()}원을 등록` : ''}합니다.\n되돌릴 수 없습니다. 진행할까요?`
+        + (orders.length ? `\n\n풀스택 주문 ${orders.length}건 바로 취소\n${some(orders, o => `· ${o.name} 일 ${o.daily}건 ${o.start}~${o.end || `${o.days}일`}`)}` : '')
+        + (noOrder.length ? `\n\n⚠️ 풀스택 진행 주문 없음(이미 취소·완료)\n${some(noOrder, x => `· ${x.name || x.mid}`)}` : '')
+        + (already.length ? `\n\n⚠️ 이미 등록된 환불 예정이 있습니다. 같은 건이면 취소하세요.\n${already.map(p => `· ${p.agencyId} ${p.remaining.toLocaleString()}원`).join('\n')}` : ''))) { render(); return; }
       running = true; stopRequested = false;
       window.addEventListener('beforeunload', warnLeave);
-      sel.forEach(x => { x.status = 'running'; x.result = ''; });
+      go.forEach(x => { x.status = 'running'; x.result = ''; });
       render();
-      log(`▶ 시작 — ${sel.length}건`);
-      for (let i = 0; i < sel.length; i += FS_CHUNK) {
+      log(`▶ 시작 — ${go.length}건`);
+      for (let i = 0; i < go.length; i += FS_CHUNK) {
         if (stopRequested) break;
-        await fsRunChunk(sel.slice(i, i + FS_CHUNK));
+        await fsRunChunk(go.slice(i, i + FS_CHUNK));
       }
       const stopped = sel.filter(x => x.status === 'running');
       stopped.forEach(x => { x.status = 'ready'; x.result = '중단됨 — 실행 안 함'; });
