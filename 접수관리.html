@@ -1489,9 +1489,12 @@ window.toggleProdPanel = function(e) {
   }
   // /find 한 번 — NDJSON 줄마다 onMsg, 마지막 줄을 돌려줌. 멈춤(ac.abort) = {type:'stopped'}, 연결 실패 = {type:'error'}
   async function npFindStream(body, ac, onMsg) {
+    // 멈춤·새로고침·연결 끊김을 서버에 직접 알림 — 안 알리면 서버가 끝까지 돌며 자리를 차지해 다음 조회가 못 들어감
+    const run = Math.random().toString(36).slice(2) + Date.now(), stop = () => navigator.sendBeacon(`${NP_FINDER}/stop`, run);
     let last = null;
+    window.addEventListener('pagehide', stop);
     try {
-      const res = await fetch(`${NP_FINDER}/find`, { method: 'POST', headers: await HI.authHeaders(), body: JSON.stringify(body), signal: ac.signal });
+      const res = await fetch(`${NP_FINDER}/find`, { method: 'POST', headers: await HI.authHeaders(), body: JSON.stringify({ ...body, run }), signal: ac.signal });
       const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
       for (;;) {
         const { value, done } = await reader.read(); if (done) break;
@@ -1500,6 +1503,7 @@ window.toggleProdPanel = function(e) {
         for (const ln of lines) { if (!ln.trim()) continue; last = JSON.parse(ln); onMsg(last); if (ac.signal.aborted) return { type: 'stopped' }; }
       }
     } catch (e) { return ac.signal.aborted ? { type: 'stopped' } : { type: 'error', message: e.message || String(e) }; }
+    finally { window.removeEventListener('pagehide', stop); if (!/^(done|error)$/.test(last?.type)) stop(); }
     return last;
   }
   window.npSelOne = (i, on) => { const kw = npVisible()[i].kw; on ? np.sel.add(kw) : np.sel.delete(kw); npRender(); };
