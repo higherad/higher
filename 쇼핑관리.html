@@ -1264,7 +1264,10 @@
   $('shop-mc').querySelector('[data-k=longDays]').oninput = mcShort;
   const mcFill = c => { mcInputs().forEach(el => { el.value = c[el.dataset.k] ?? MACRO_DEF[el.dataset.k]; el.classList.remove('bad'); }); mcShort(); };
   const mcFillAccts = list => { $('sh-mc-accts').innerHTML = ''; const a = Object.values(list || {}); [...a, ...Array(Math.max(0, 2 - a.length)).fill({})].forEach(mcAcct); };
+  // 저장값을 받기 전에 열면 기본값이 채워져 저장 시 계정·휴무일이 지워짐
+  const cfgReady = () => loaded || (alert('설정을 불러오는 중입니다. 잠시 후 다시 눌러 주세요.'), false);
   window.openShopMacroCfg = () => {
+    if (!cfgReady()) return;
     mcFill(MACRO_CFG); mcFillAccts(MACRO_CFG.accounts); $('shop-mc').querySelectorAll('.sh-mc-det').forEach(d => d.open = false);
     $('shop-mc').classList.add('show');
   };
@@ -1298,6 +1301,7 @@
     $('sh-oc-cut').classList.remove('bad'); $('sh-oc-hol').classList.remove('bad');
   };
   window.openShopOrderCfg = () => {
+    if (!cfgReady()) return;
     ocFill(ORDER_CFG);
     $('shop-oc').classList.add('show');
   };

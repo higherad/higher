@@ -199,6 +199,7 @@
 
   /* ── 구분 설정 팝업 ── */
   window.acOpenGroupsPopup=function(){
+    if(!_groupsLoaded) return alert('구분 설정을 아직 불러오지 못했습니다. 잠시 후 다시 눌러 주세요. 계속되면 새로고침해 주세요.');
     renderEditor();
     document.getElementById('ac-groups-overlay').style.display='flex';
   };
@@ -208,6 +209,7 @@
 
   /* ── 구분 편집기 ── */
   let _groups=DEFAULTS;
+  let _groupsLoaded=false;  // 저장된 구분을 받기 전(또는 실패)에 고치면 기본값이 저장된 구분을 덮음
   // 업체 정렬: 영문·숫자 먼저(abc) → 한글(가나다), 앞의 [단독]·(주)·주식회사는 빼고 비교
   const storeKey=s=>String(s).replace(/^(\[[^\]]*\]|\([^)]*\)|주식회사)\s*/,'');
   const storeCmp=(a,b)=>{const x=storeKey(a),y=storeKey(b),lx=/^[a-z0-9]/i.test(x),ly=/^[a-z0-9]/i.test(y);
@@ -880,6 +882,7 @@
       const data=await fbLoad();
       if (!document.getElementById('ac-wrap')) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단
       if(data.groups&&Array.isArray(data.groups)&&data.groups.length) _groups=data.groups;
+      _groupsLoaded=true;
       renderEditor();
       // 일별/월별 아카이브 미리 로드 (전일 탭 + 실시간 탭의 '이번달 합계' 컬럼용)
       const daily=await fbLoadDaily();

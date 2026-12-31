@@ -1661,6 +1661,7 @@ window.toggleProdPanel = function(e) {
   const ap = slot => (autoMix.get(slot?._key) || prods).filter(p => p.active);
 
   let prodGroups = [];
+  let prodsLoaded = false;   // 저장된 상품 설정을 받기 전엔 저장 금지 — 기본값이 공용 설정·그룹을 덮음
   let activeProdGroupId = null;
   let defaultProdsState = null;
   let _prodModalId = null;
@@ -1723,9 +1724,11 @@ window.toggleProdPanel = function(e) {
           if (!gotG) { gotG = true; first(); } else renderPS();
         });
       });
+      prodsLoaded = true;
     } catch(e) { console.error('loadProdSettings 오류:', e); }
   }
   function saveProdSettings() {
+    if (!prodsLoaded) return alert('상품 설정을 불러오는 중이라 저장하지 않았습니다. 잠시 후 다시 해 주세요.');
     const snapGroups = JSON.parse(JSON.stringify(prodGroups));
     const snapProds  = JSON.parse(JSON.stringify(prods));
     HI.saveProds(snapProds).catch(e => console.error('상품 설정 저장 실패:', e));
@@ -8416,8 +8419,7 @@ window.toggleProdPanel = function(e) {
   };
 
 
-  // 최초 로드
-  renderReceipts(false).then(() => { _liveSyncOn = true; });
+  // 최초 로드 — 상품 설정을 받은 뒤 목록을 그림(먼저 그리면 기본 비율로 배분·접수될 수 있음)
   // 회원 단가·정산 자동 처리 설정도 실시간 — 다른 직원이 회원 관리에서 바꾸면 바로 반영(접수 때 고정된 단가가 있는 건은 그대로)
   window.pageLive?.(document.getElementById('receipt-page'), onLiveChange, [[cb => HI.onUsersChange?.(cb), users => {
     users.forEach(u => { userPriceMap.set(u.username, u.unitPrice || 0); userById.set(u.username, u); });
@@ -8427,6 +8429,8 @@ window.toggleProdPanel = function(e) {
     if (!document.getElementById('receipt-page')) return; // 대기 중 다른 메뉴로 이동한 경우 렌더 중단
     saveProdDefault();
     renderPS();
+    await renderReceipts(false);
+    _liveSyncOn = true;
   })();
 
   // lock 전체 상태 프리페치 — 첫 상세 클릭 시 네트워크 없이 즉시 확인(SDK 인증 조회 — 잠금 노드는 스태프 전용)
