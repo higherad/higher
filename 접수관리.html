@@ -2706,7 +2706,7 @@ window.toggleProdPanel = function(e) {
   const KF_LANES = 5;   // 한 번에 나란히 찾는 MID 수(서버 상한 MAX_JOBS = 이것 + Plan-B 1건)
   const kfTabsHtml = tab => `<div class="rx-tabs">${[['kf', '키워드 찾기'], ['auto', '자동 접수']].map(([t, name]) => `<button type="button" class="rx-tab${t === tab ? ' on' : ''}" data-tab="${t}">${name}</button>`).join('')}
     <button type="button" id="kf-set-btn" class="np-tb" style="margin-left:auto;align-self:center;font-size:12px;padding:5px 10px;border:1px solid var(--border);border-radius:6px;background:var(--card);cursor:pointer;font-family:inherit;">${ic('settings', 12)} 키워드 설정</button></div>`;
-  // keys = 자동 접수 탭에서 처음 체크할 캠페인(없으면 목록에서 체크한 것)
+  // keys = 자동 접수 탭에서 처음 체크할 캠페인(안 넘기면 목록에서 체크한 것, 그것도 없으면 앞 KF_MAX개)
   window.openKeywordModal = function(tab = 'kf', keys = getCheckedKeys()) {
     const auto = tab === 'auto';
     const overlay = document.createElement('div');
@@ -2743,7 +2743,7 @@ window.toggleProdPanel = function(e) {
   };
 
   // 대기 캠페인 목록(오래된 접수부터) — 키워드 찾기 탭은 MID로 묶어 앞에서 KF_MAX개 기본 체크,
-  // 자동 접수 탭은 캠페인마다 한 줄이고 실제 접수까지 가므로 목록에서 체크해 온 것만 체크
+  // 자동 접수 탭은 캠페인마다 한 줄, 목록에서 체크해 온 게 있으면 그것만 · 없으면 똑같이 앞에서 KF_MAX개 기본 체크
   let kfRun = null;   // { ac, stop, id, kf(키워드 찾기 탭) } — 실행 중
   function kfInit(ov, auto, keys) {
     const byMid = new Map();
@@ -2753,14 +2753,15 @@ window.toggleProdPanel = function(e) {
       .sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0))
       .forEach(s => { const k = auto ? s._key : s.mid; if (!byMid.has(k)) byMid.set(k, []); byMid.get(k).push(s); });
     const list = [...byMid.values()].map(slots => ({ mid: slots[0].mid, slots, on: false, res: '' }));
-    (auto ? list.filter(x => keys.has(x.slots[0]._key)) : list.slice(0, KF_MAX)).forEach(x => x.on = true);
+    const checkDefault = () => (auto && keys.size ? list.filter(x => keys.has(x.slots[0]._key)) : list.slice(0, KF_MAX)).forEach(x => x.on = true);
+    checkDefault();
     const tb = ov.querySelector('#kf-rows'), sum = ov.querySelector('#kf-sum'), all = ov.querySelector('#kf-all'), runBtn = ov.querySelector('#kf-run-btn'), qEl = ov.querySelector('#kf-q');
-    // MID 검색(콤마 여러 개) — 찾은 MID만 보이고 그것만 체크. 비우면 처음처럼 앞 KF_MAX개
+    // MID 검색(콤마 여러 개) — 찾은 MID만 보이고 그것만 체크. 비우면 처음 체크로
     let qMids = [];
     const visible = () => qMids.length ? list.filter(x => qMids.includes(x.mid)) : list;
     qEl.oninput = () => {
       qMids = kwSplit(qEl.value);
-      const vis = visible(); list.forEach(x => x.on = false); if (qMids.length) vis.forEach(x => x.on = true); else if (!auto) vis.slice(0, KF_MAX).forEach(x => x.on = true); paint();
+      const vis = visible(); list.forEach(x => x.on = false); if (qMids.length) vis.forEach(x => x.on = true); else checkDefault(); paint();
     };
     const paint = () => {
       const vis = visible(), n = list.filter(x => x.on).length;
